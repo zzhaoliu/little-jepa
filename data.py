@@ -13,7 +13,18 @@ def data_maker(world, n_records):
                               -> hold push q for ticks_per_act -> render C
     -> frames (n, 3, res, res), pushes (n, 2, 2) = [p, q], states (n, 3, 4) at A, B, C
     """
-    raise NotImplementedError
+    n_pushes = 2                                   # [A, B, C] = 2 pushes between 3 frames
+    state = world.sample_states(n_records)         # any position, any speed: corners too
+    states, pushes = [state], []
+    for _ in range(n_pushes):
+        push = world.sample_actions(n_records)     # a random push, inside the world's box
+        for _ in range(world.ticks_per_act):       # held for k ticks, like respond does
+            state = world.step(state, push)
+        states.append(state)
+        pushes.append(push)
+    states = np.stack(states, axis=1)              # (n, 3, 4)
+    frames = np.stack([world.render(states[:, t]) for t in range(n_pushes + 1)], axis=1)
+    return frames, np.stack(pushes, axis=1), states
 
 
 def cut_observations(frames, pushes):
@@ -25,11 +36,17 @@ def cut_observations(frames, pushes):
       push     = q (N, 2), the action the predictor gets
     Written with the frames-per-observation as a parameter, never fixed indices.
     """
-    raise NotImplementedError
+    n = frames.shape[1] - 1                        # frames per observation (2), read from the data
+    obs_now = (frames[:, :n], pushes[:, n - 2])    # [A, B] + the push that led to B
+    obs_next = (frames[:, 1:], pushes[:, n - 1])   # [B, C] + the push that led to C
+    return obs_now, obs_next, pushes[:, n - 1]     # the predictor gets that same push
 
 
 def batches(frames, pushes, batch_size, rng=None):
     """Loader: endless iterator of random batches of records (numpy, nothing converted).
     frames (n, 3, res, res), pushes (n, 2, 2) -> yields (frames (B, 3, res, res), pushes (B, 2, 2)).
     States are NOT passed in: training never sees them."""
-    raise NotImplementedError
+    rng = rng if rng is not None else np.random.default_rng(0)
+    while True:                                    # endless: the trainer decides how many steps
+        i = rng.integers(0, len(frames), batch_size)
+        yield frames[i], pushes[i]
