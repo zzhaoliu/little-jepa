@@ -44,7 +44,7 @@ Every function's inputs and outputs: name, shape, dtype. N = batch size.
 ## World (point mass): class `PointMassWorld`, all below are methods
 | method | inputs | outputs | notes |
 |---|---|---|---|
-| `PointMassWorld(res=32, blob_px=1, ticks_per_act=5, friction=0.8, dt=0.1)` | settings | a world | settings fixed for its whole life (convention 5) |
+| `PointMassWorld(res=32, blob_px=1, ticks_per_act=5, friction=0.8, dt=0.1, seed=0)` | settings; seed = the world's own dice | a world | settings fixed for its whole life (convention 5) |
 | `action_low`, `action_high` | (attributes) | (2,) each, float32: [-1, -1], [1, 1] | the box, for the planner |
 | **sim face** | | | |
 | `step(state, action)` | state (N, 4) [x, y, vx, vy]; action (N, 2) [ax, ay] | next_state (N, 4) | ONE tick |
