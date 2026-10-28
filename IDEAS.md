@@ -1,0 +1,45 @@
+# Parking lot
+
+Questions and ideas that are NOT the current task. Write them here, then let go.
+
+## From practice_notebook.ipynb
+- Action limits (-1, 1): can a small push limit keep the agent stuck in a local minimum?
+- Latent distance order != physical distance order: actions that look closer in latent
+  space can move the dot further away. Fix by shaping the latent space, or by planning
+  further ahead (until the goal is reached)?
+- Is SIGReg's isotropic Gaussian a cause of the local-minimum problem, a fix for it, or neither?
+- Why does the agent take curved routes (seen in 11_viewer) when a straight line exists?
+- Can every latent point the planner imagines map back to a real, reachable state?
+- Can the planner itself be trained (a neural planner) to find the shortest physical route?
+- Resolution: if a step changes too few pixels, is the signal too weak for the encoder?
+- Does the dataset need true states, or only frames? (needed for probes and scoring?)
+- Data coverage: sample everything the world allows (corners!). But real worlds can't be
+  fully covered: how does an agent notice "I was never trained on this" and retrain itself?
+- Does an unbalanced training distribution hurt the world model?
+- Self-improving loop: explore, test predictions, retrain when bad, repeat.
+
+## Parked plans
+- Milestones / pass-fail gates (drafted 2026-10-28, parked until the architecture is done):
+  world shapes OK, probe R^2 >= 0.9 for x,y, multi-step prediction holds, 20/20 reached
+  (score with true distance, stop with latent distance).
+- numpy (world) vs torch (agent): should the world use torch too? Decision: don't
+  decide now. Build it, see what breaks, then diagnose.
+- Test later: without the previous action (2 frames only), do NEAR goals (precise stop) or FAR goals
+  (compounding) suffer more? My guess: far. Claude's guess: near (replanning corrects far errors).
+- Chains of pushes (T > 1) in training, so the predictor learns to imagine from its own
+  guesses (jepa_worlds: 3-push chains were essential in the maze). Parked 2026-10-28:
+  too much at once. Revisit if multi-step imagination drifts.
+- Should frames/actions be standardised (mean 0, std 1) before the nets? Pixels are mostly
+  ~0, actions span -1..1. Try later if training is unstable.
+- Build intuition for knobs (D, SIGReg lambda, CEM samples, ...): small sweeps, one knob
+  at a time, once the agent runs. Goal: diagnose a non-learning model myself.
+- Large D + SIGReg: SIGReg forces ALL D dims to be filled (isotropic Gaussian). With only 4
+  true numbers, what fills the extra dims? Pixel details? Does it hurt planning distance?
+- Stop-grad AND SIGReg together? Not proven harmful. Costs: target branch stops teaching the
+  encoder; SIGReg on z_target gives no gradient (my old gridworld bug); two collapse fixes at
+  once make it hard to tell which one works. Possible experiment once (a) works.
+- BIG: goals from instructions. Today a goal is a picture, but if I could already make the
+  goal picture, I wouldn't need the agent. A real agent must turn ANY instruction
+  (language, a pointed finger, a sketch) into a latent goal z_goal it can plan toward.
+  (LeCun's AMI paper has a "configurator" + cost module for this; read when the
+  picture-goal agent works.)
