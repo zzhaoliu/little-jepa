@@ -4,7 +4,9 @@ Contract: CONTRACTS.md, section "Brain". torch float32 only, batch-first (conven
 numpy never enters here; the Agent converts at its door).
 The parts don't know about each other; the Agent wires them together.
 """
+import numpy as np
 import torch
+from my_sigreg import sigreg as _my_sigreg
 
 
 class Encoder(torch.nn.Module):
@@ -15,10 +17,12 @@ class Encoder(torch.nn.Module):
 
     def __init__(self, res=32, D=16, hidden=256):
         super().__init__()
-        raise NotImplementedError
+        self.net = torch.nn.Sequential(
+            torch.nn.Linear(2 * res * res + 2, hidden), torch.nn.ReLU(),   # 2 frames + push in
+            torch.nn.Linear(hidden, D))                                    # z out
 
     def forward(self, frames, prev_push):
-        raise NotImplementedError
+        return self.net(torch.cat([frames.flatten(1), prev_push], dim=1))  # (N, 2*res*res + 2) -> (N, D)
 
 
 class Predictor(torch.nn.Module):
@@ -26,16 +30,18 @@ class Predictor(torch.nn.Module):
 
     def __init__(self, D=16, action_dim=2, hidden=128):
         super().__init__()
-        raise NotImplementedError
+        self.net = torch.nn.Sequential(
+            torch.nn.Linear(D + action_dim, hidden), torch.nn.ReLU(),
+            torch.nn.Linear(hidden, D))
 
     def forward(self, z, push):
-        raise NotImplementedError
+        return self.net(torch.cat([z, push], dim=1))                       # (N, D + 2) -> (N, D)
 
 
 def sigreg(z, dirs):
     """z (N, D), dirs (D, M) random unit directions -> scalar, 0 when z looks like an
     isotropic Gaussian. May simply reuse my_sigreg.py."""
-    raise NotImplementedError
+    return _my_sigreg(z, dirs.to(z.device))                     # my own Epps-Pulley version
 
 
 class CEM:
@@ -47,11 +53,32 @@ class CEM:
     `n_iters` times. Returns only the FIRST push (MPC: the agent replans every step).
     """
 
-    def __init__(self, horizon=10, n_samples=300, n_elites=30, n_iters=5):
-        raise NotImplementedError
+    def __init__(self, horizon=10, n_samples=300, n_elites=30, n_iters=5, init_std=0.5, min_std=0.05):
+        self.horizon, self.n_samples, self.n_elites = horizon, n_samples, n_elites
+        self.n_iters, self.init_std, self.min_std = n_iters, init_std, min_std
 
+    @torch.no_grad()                                           # planning never calls backward
     def __call__(self, z_now, z_goal, predictor, action_low, action_high):
-        raise NotImplementedError
+        N, S, H = len(z_now), self.n_samples, self.horizon
+        low, high = action_low.to(z_now.device), action_high.to(z_now.device)
+        mu = torch.zeros(N, H, 2, device=z_now.device)        # start: "no preference"
+        std = self.init_std * torch.ones(N, H, 2, device=z_now.device)   # 0.5: 1.0 wasted samples on clipped full pushes (oracle 13 -> 16/20)
+        for _ in range(self.n_iters):
+            # 1. sample S push sequences per dot, kept inside the box   (N, S, H, 2)
+            acts = (mu[:, None] + std[:, None] * torch.randn(N, S, H, 2, device=z_now.device))
+            acts = torch.max(torch.min(acts, high), low)
+            # 2. imagine each sequence with the predictor; cost = distance to goal at EVERY step
+            z = z_now.repeat_interleave(S, dim=0)              # (N*S, D)
+            goal = z_goal.repeat_interleave(S, dim=0)
+            cost = torch.zeros(N * S, device=z_now.device)
+            for h in range(H):
+                z = predictor(z, acts[:, :, h].reshape(N * S, 2))
+                cost += ((z - goal) ** 2).sum(dim=1)           # sum over steps: arriving early is cheaper
+            # 3. keep the best n_elites, refit the sampling distribution to them
+            best = cost.view(N, S).topk(self.n_elites, dim=1, largest=False).indices   # (N, E)
+            elites = acts[torch.arange(N)[:, None], best]       # (N, E, H, 2): each dot picks its own rows
+            mu, std = elites.mean(dim=1), elites.std(dim=1).clamp(min=self.min_std)  # floor: never 0
+        return torch.max(torch.min(mu[:, 0], high), low)       # MPC: only the FIRST push
 
 
 class OraclePredictor:
@@ -60,7 +87,10 @@ class OraclePredictor:
     Converts torch -> numpy -> torch inside (the one place the brain touches the world)."""
 
     def __init__(self, world):
-        raise NotImplementedError
+        self.world = world
 
     def __call__(self, z, push):
-        raise NotImplementedError
+        state, a = z.cpu().numpy(), push.cpu().numpy()          # brain -> world (the one exception)
+        for _ in range(self.world.ticks_per_act):               # one push = k real ticks
+            state = self.world.step(state, a)
+        return torch.from_numpy(state).to(z.device)             # world -> brain

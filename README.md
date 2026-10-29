@@ -20,7 +20,7 @@ Run from this folder, e.g. `/Users/zhaoliu/Projects/JEPA-WM/.venv/bin/python -m 
 - ARCHITECTURE.md (what the parts are), CONTRACTS.md (shapes + 9 conventions),
   STORIES.md (who calls what, when, why), IDEAS.md (parking lot)
 - world.py, data.py, brain.py, agent.py + test_*.py (skeletons; 24 tests, all failing)
-- my_sigreg.py (my own SIGReg, copied from the course), experiments_lam_sweep.py (λ check)
+- my_sigreg.py (my own SIGReg, copied from the course), experiments/ (λ sweep, oracle CEM variants; run with PYTHONPATH=.)
 
 ## Done tasks
 - 2026-10-28 Architecture designed and accepted -> ARCHITECTURE.md

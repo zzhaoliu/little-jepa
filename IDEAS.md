@@ -43,3 +43,10 @@ Questions and ideas that are NOT the current task. Write them here, then let go.
   (language, a pointed finger, a sketch) into a latent goal z_goal it can plan toward.
   (LeCun's AMI paper has a "configurator" + cost module for this; read when the
   picture-goal agent works.)
+- WALL TRAP (found 2026-10-29 with the oracle): the goal says "still" (v = 0), cost charges
+  velocity at every step, and the wall sets v = 0 for free -> CEM pins the dot against a
+  wall near the goal. Oracle: full cost 16/20; position-only cost 20/20. The learned z can't
+  drop velocity dims. Watch for it in the learned agent. Ideas: cost on position-ish part
+  of z? weight early vs late steps? goal = position only (no "still")? softer walls?
+- "cost at the final step only" scored 0/20 with MPC: goal always 10 steps away -> the
+  planner procrastinates. Summing over steps makes arriving early pay.

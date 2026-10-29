@@ -37,7 +37,7 @@ Every function's inputs and outputs: name, shape, dtype. N = batch size.
    only anti-collapse mechanism. loss = MSE(predictor(z_now, push), z_target) + λ·SIGReg.
    A near-zero MSE alone means nothing: always also log the spread of z (verified: toy run
    with λ = 0 -> loss 0.000008 while z collapsed to a constant).
-   **λ starts at 1** (measured, 1 seed, 3000 steps, `experiments_lam_sweep.py`; probe R²):
+   **λ starts at 1** (measured, 1 seed, 3000 steps, `experiments/lam_sweep.py`; probe R²):
    λ=0: x .04 | λ=0.1: x .06 | λ=1: x .98 y .98 vx .94 vy .88 | λ=10: x .90 y .80 | λ=1e4: x .32 y .10
 - (more being decided, one at a time)
 
@@ -71,7 +71,7 @@ All numpy float32.
 | `encoder(frames, prev_action)` | frames (N, 2, res, res); prev_action (N, 2); torch | z (N, D) torch | D = latent size = 16 (a knob to sweep later) |
 | `predictor(z, push)` | z (N, D); push (N, 2) = action held for the next k ticks; torch | z_next (N, D) torch | never sees frames; trained so z_next ≈ encoder(obs_next) |
 | `sigreg(z, dirs)` | z (N, D); dirs (D, M) random unit directions, fresh each step; torch | scalar torch: 0 when z looks like an isotropic Gaussian | my own `my_sigreg.py` (copied in) may be reused |
-| `planner(z_now, z_goal, predictor, action_low, action_high)` | z_now, z_goal (N, D); predictor; action box (2,) each; torch | first action (N, 2) torch, inside the box | runs under no_grad; settings fixed at creation, e.g. `CEM(horizon, n_samples, n_elites, n_iters)` |
+| `planner(z_now, z_goal, predictor, action_low, action_high)` | z_now, z_goal (N, D); predictor; action box (2,) each; torch | first action (N, 2) torch, inside the box | runs under no_grad; settings fixed at creation, e.g. `CEM(horizon, n_samples, n_elites, n_iters, init_std=0.5, min_std)` |
 
 ## Agent (public methods take and return numpy; torch stays inside)
 | method | inputs | outputs | notes |
