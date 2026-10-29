@@ -39,6 +39,16 @@ Every function's inputs and outputs: name, shape, dtype. N = batch size.
    with λ = 0 -> loss 0.000008 while z collapsed to a constant).
    **λ starts at 1** (measured, 1 seed, 3000 steps, `experiments/lam_sweep.py`; probe R²):
    λ=0: x .04 | λ=0.1: x .06 | λ=1: x .98 y .98 vx .94 vy .88 | λ=10: x .90 y .80 | λ=1e4: x .32 y .10
+10. **Inside the agent everything stays torch; only its public methods convert.**
+11. **Look before you think.** Each step: third-party stop (max steps, a human) first,
+    then the agent's own `arrived()`, and only then `plan()`. No compute wasted on a push
+    that won't be sent.
+12. **Agent methods are named from the agent's point of view**, so usage reads as a story:
+    `agent.reset()`, `agent.receive_goal()`, `agent.observe()`, `agent.judge_distance()`,
+    `agent.arrived()`, `agent.plan()`, `agent.train()`.
+13. **Don't store what you can derive.** The agent remembers only `last_push`, `z_goal`,
+    `z_now`; `judge_distance()` and `arrived()` compute from them every time, so they can
+    never disagree with their sources, and reset() has less to clear.
 - (more being decided, one at a time)
 
 ## World (point mass): class `PointMassWorld`, all below are methods
@@ -76,8 +86,11 @@ All numpy float32.
 ## Agent (public methods take and return numpy; torch stays inside)
 | method | inputs | outputs | notes |
 |---|---|---|---|
-| `Agent(encoder, predictor, planner, action_low, action_high, lam=1, n_dirs=64, lr=1e-3, device)` | parts; action box (numpy) | an agent | any part swappable later; `to_brain` / `to_world` are the only door |
-| `agent.reset(n=1)` | n (int) | (none) | new episode: remembered action = zeros |
-| `agent.act(frames, goal_frame)` | frames (N, 2, res, res) numpy; goal_frame (N, res, res) numpy | action (N, 2) numpy | goal obs = goal_frame twice + zero action ("there, standing still", same trick as `reset`); encodes, plans; remembers ONLY the last action it sent (it is the push between the two frames `respond` will return next) |
-| `agent.goal_distance()` | (none) | (N,) numpy: latent distance from the last act | story 2 stop rule; the agent's belief, not the truth |
-| `agent.train(batches, steps)` | iterator from `batches` (numpy) | loss log (dict of lists) | loss = MSE + λ·SIGReg; logs spread of z |
+| `Agent(encoder, predictor, planner, action_low, action_high, lam=1, n_dirs=64, lr=1e-3, arrive_dist=0.1, device)` | parts; action box (numpy) | an agent | any part swappable later; `to_brain` / `to_world` are the only door |
+| `agent.reset(n=1)` | n (int) | (none) | new episode: last push = zeros; goal and last observation forgotten |
+| `agent.receive_goal(goal_frame)` | goal_frame (N, res, res) numpy | (none) | RECEIVE THE ORDER: encode once ("there, still" = goal_frame twice + zero push); remembers ONLY z_goal, not the picture. Forgotten by reset() and train(): give the order again |
+| `agent.observe(frames)` | frames (N, 2, res, res) numpy | (none) | LOOK: encode now |
+| `agent.judge_distance()` | (none) | (N,) numpy | JUDGE: latent distance now vs goal; belief, not truth; also for calibrating arrive_dist |
+| `agent.arrived()` | (none) | (N,) numpy bool | own judgment: distance < `arrive_dist` (0.1, calibrate later); checked BEFORE planning |
+| `agent.plan()` | (none) | push (N, 2) numpy | THINK: planner on the observed z; arrived dots get 0; remembers ONLY this last push |
+| `agent.train(batches, steps, verbose=True, print_every=200)` | iterator from `batches` (numpy) | loss log (dict of lists) | loss = MSE + λ·SIGReg; logs spread of z |

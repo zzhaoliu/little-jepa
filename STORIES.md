@@ -17,14 +17,16 @@ Each story is one journey through the system. If a method appears in no story, w
 ## Story 2: An episode (simulated world). Who: the agent, with me watching
 1. I pick a goal: a picture of the dot at the target spot, `goal_frame = world.render(goal_state)`.
 2. `frames = world.reset(1)`: the world secretly places the dot (still), returns [F0, F0].
-   `agent.reset()`: the agent forgets its last push (zeros).
-3. Loop:
-   - `action = agent.act(frames, goal_frame)`: encode (frames + last push) -> z_now;
-     encode goal -> z_goal; the planner imagines with the predictor; returns the FIRST push.
-     The agent remembers this push for its next observation.
+   `agent.reset()`: the agent forgets its last push (zeros) and its old goal.
+   `agent.receive_goal(goal_frame)`: the agent receives the order; remembers only z_goal.
+3. Loop (look before you think):
+   - `agent.observe(frames)`: encode (frames + last push) -> z_now.
+   - stop if the third party says so (out of steps, or me): this order always wins.
+   - stop if `agent.arrived()`: the agent's own judgment (latent distance to goal < 0.1).
+   - `action = agent.plan()`: the planner imagines with the predictor, returns the FIRST
+     push. The agent remembers it for its next observation.
    - `frames = world.respond(action)`: the world holds the push for 5 ticks using its own
      hidden state, returns [last frame, new frame].
-   - stop when the agent thinks it has arrived (latent distance small), or out of time.
 4. Scoring (me, not the agent): `world.true_state()` vs goal_state, real distance.
    Repeat for 20 goals -> "x / 20 reached".
 

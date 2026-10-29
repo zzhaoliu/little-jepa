@@ -23,29 +23,45 @@ def test_boundary():
     assert isinstance(back, np.ndarray) and back.dtype == np.float32 and back.shape == (N, 2)
 
 
-def test_act():
+def test_observe_then_plan():
     agent = make_agent()
-    frames = W.reset(N)
     agent.reset(N)
-    a = agent.act(frames, W.render(W.sample_states(N)))
+    agent.receive_goal(W.render(W.sample_states(N)))
+    agent.observe(W.reset(N))
+    d, arrived = agent.judge_distance(), agent.arrived()
+    assert isinstance(d, np.ndarray) and d.shape == (N,)
+    assert arrived.dtype == bool and arrived.shape == (N,)
+    a = agent.plan()
     assert isinstance(a, np.ndarray) and a.shape == (N, 2) and a.dtype == np.float32
     assert (W.action_low <= a).all() and (a <= W.action_high).all(), "action outside the box"
-    d = agent.goal_distance()
-    assert isinstance(d, np.ndarray) and d.shape == (N,)
+
+
+def test_arrived_dots_stop_pushing():
+    agent = make_agent()
+    agent.reset(N)
+    frames = W.reset(N)
+    agent.receive_goal(frames[:, 1])                 # goal = where it already is, still
+    agent.observe(frames)
+    assert agent.arrived().all(), "same picture as goal must count as arrived"
+    assert (agent.plan() == 0).all()
 
 
 def test_act_remembers_push():
-    """The push act() returns must be the one it pairs with the next frames."""
+    """The push plan() returns must be the one it pairs with the next frames."""
     agent = make_agent()
     agent.reset(N)
-    a = agent.act(W.reset(N), W.render(W.sample_states(N)))
+    agent.receive_goal(W.render(W.sample_states(N)))
+    agent.observe(W.reset(N))
+    a = agent.plan()
     assert np.allclose(to_world(agent.last_push), a)
 
 
 def test_reset_zeros_push():
     agent = make_agent()
     agent.reset(N)
-    agent.act(W.reset(N), W.render(W.sample_states(N)))
+    agent.receive_goal(W.render(W.sample_states(N)))
+    agent.observe(W.reset(N))
+    agent.plan()
     agent.reset(N)
     assert (to_world(agent.last_push) == 0).all(), "reset must forget the old push"
 
@@ -56,3 +72,14 @@ def test_train():
     log = agent.train(batches(frames, pushes, batch_size=16), steps=3)
     for key in ("loss", "mse", "sigreg", "z_spread"):
         assert key in log and len(log[key]) == 3, f"log must have 3 values of {key}"
+
+
+def test_goal_forgotten_after_train_and_reset():
+    """A z_goal from an older encoder would be stale: it must be forgotten, loudly."""
+    agent = make_agent()
+    agent.reset(N); agent.receive_goal(W.render(W.sample_states(N)))
+    frames, pushes, states = data_maker(W, 64)
+    agent.train(batches(frames, pushes, batch_size=16), steps=3, verbose=False)
+    assert agent._z_goal is None
+    agent.receive_goal(W.render(W.sample_states(N))); agent.observe(W.reset(N)); agent.reset(N)
+    assert agent._z_goal is None and agent._z_now is None
