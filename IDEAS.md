@@ -1,5 +1,28 @@
 # Parking lot
 
+## CORE QUESTION (2026-10-29): who makes the map honest?
+Found: the learned latent map is folded (the two side walls are closer to each other than to
+the middle; a ridge down the middle; a false valley at the opposite wall). The planner trusts
+latent distance, so it drives to the wrong wall.
+- JEPA's loss is PREDICTION. Nothing in training asks "latent distance = physical distance";
+  any agreement is a by-product. So the map's geometry is not what behavior needs.
+- "A concept arises when differentiating is possible AND necessary." For prediction,
+  "near a wall" IS necessary (walls zero the velocity), so the encoder made it a strong
+  concept, strong enough to pull opposite walls together. A simple world gives few
+  concepts; maybe richer worlds force a finer, more useful map. Or maybe not: needs testing.
+- My hypothesis: without manual tricks, the agent must FIX ITS OWN MAP from real feedback.
+  Act, see what really happened, compare with what it imagined/believed, update. Self-
+  evaluation. Like learning music or sport: aim in the mind, act, observe the world's
+  answer, rewire until imagined and real agree.
+- Pointers to read (Claude's suggestions, not yet checked by me): LeCun's AMI paper
+  (trainable CRITIC in the cost module: "how far from done" is learned); hindsight
+  relabeling (wherever I actually ended up becomes a goal I DID reach: free training
+  data from failures); learning "steps-to-reach" (temporal distance) as the latent distance.
+- Small test of the idea in this world: use the agent's own episodes to learn a
+  steps-to-reach estimate, plan with it, see if the wall trap and false valley disappear.
+
+## Other
+
 Questions and ideas that are NOT the current task. Write them here, then let go.
 
 ## From practice_notebook.ipynb
