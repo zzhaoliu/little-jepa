@@ -13,8 +13,8 @@ Claude writes, I watch and predict. A class is done when its tests pass
 (`python -m pytest test_world.py -q`). Then: story 2 for real.
 
 ## Running
-Python with torch: `/Users/zhaoliu/Projects/JEPA-WM/.venv/bin/python` (or conda env `lerobot`).
-Run from this folder, e.g. `/Users/zhaoliu/Projects/JEPA-WM/.venv/bin/python -m pytest -q`.
+Python with torch: `.venv/bin/python` (this folder's own venv, git-ignored; or conda env `lerobot`).
+Run from this folder, e.g. `.venv/bin/python -m pytest -q`.
 
 ## Files
 - ARCHITECTURE.md (what the parts are), CONTRACTS.md (shapes + 9 conventions),

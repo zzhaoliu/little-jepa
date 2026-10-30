@@ -76,12 +76,13 @@ class Agent:
         self.last_push = push
         return to_world(push)
 
-    def train(self, batches, steps, verbose=True, print_every=200):
+    def train(self, batches, steps, verbose=True, print_every=200, on_step=None):
         """batches: an iterator of (frames (B, 3, res, res), pushes (B, 2, 2)) numpy records.
         For each: cut_observations -> z_now, z_target (gradient through BOTH, convention 9)
         loss = MSE(predictor(z_now, push), z_target) + lam * sigreg(cat(z_now, z_target), dirs)
         -> log: dict of lists, keys "loss", "mse", "sigreg", "z_spread" (one value per step).
         verbose: print a line every print_every steps, so I can stop a run that looks wrong.
+        on_step(step): optional, called after every step (e.g. to take snapshots of the map).
         """
         # optimizer built here, from whatever parts the agent has NOW (swaps stay correct);
         # a frozen part (requires_grad=False) never gets a gradient, so Adam skips it
@@ -100,6 +101,8 @@ class Agent:
             opt.zero_grad(); loss.backward(); opt.step()
             for k, v in (("loss", loss), ("mse", mse), ("sigreg", sr), ("z_spread", z_now.std(0).mean())):
                 log[k].append(v.item())
+            if on_step is not None:
+                on_step(len(log["loss"]))
             if verbose and (len(log["loss"]) % print_every == 0 or len(log["loss"]) == steps):
                 print(f'step {len(log["loss"]):6d} | loss {log["loss"][-1]:9.5f} | mse {log["mse"][-1]:9.5f} | '
                       f'sigreg {log["sigreg"][-1]:9.5f} | z_spread {log["z_spread"][-1]:6.3f}')   # fixed widths: columns line up
