@@ -1,0 +1,84 @@
+# Experiments log
+
+Every experiment: the question, why it matters, what was done (plain words), the result, and
+what I concluded. Newest at the bottom. Scripts are in `experiments/` (run from the repo
+folder with `PYTHONPATH=. .venv/bin/python experiments/<name>.py`). Single seed unless stated,
+so results are hints, not laws.
+
+"Reached" = the dot's TRUE position ends within 0.05 of the goal. The 20 goals are always the
+same (world seed 7), so numbers across experiments are comparable.
+
+---
+
+## E1. Which SIGReg weight λ? (2026-10-28) `experiments/lam_sweep.py`
+- **Question:** context notes said λ = 10; I doubted it. Which λ makes z hold the true state?
+- **Done:** trained encoder + predictor on point-mass data (2 frames + previous push) with
+  λ = 0, 0.1, 1, 10, 10000; then a linear probe from z to the true x, y, vx, vy (R², 1 = perfect).
+- **Result:** λ=0: collapse (x R² .04). λ=0.1: velocity only. **λ=1: x .98 y .98 vx .94 vy .88.**
+  λ=10: x .90 y .80. λ=10000: z is a perfect Gaussian but position mostly gone (x .32 y .10).
+- **Concluded:** start with λ = 1. Too small collapses, too big turns z into noise.
+
+## E2. Does a near-zero loss mean success? (2026-10-28, toy, no script)
+- **Question:** without SIGReg (λ = 0), what does the encoder do?
+- **Done:** tiny encoder + predictor on random data, gradients through both branches.
+- **Result:** loss 0.000008, but the spread of z across inputs fell to 0.008 (collapse to a constant).
+- **Concluded:** always log the spread of z next to the loss (now `z_spread` in `agent.train`).
+
+## E3. Can the look of the world change after training? (2026-10-28, toy, no script)
+- **Done:** a pixel→(x, y) network trained on blob_px = 1, tested on fatter blobs.
+- **Result:** error 0.001 (same blob) → 0.9 (blob 2) → 2.2 (blob 3; the world is only 0..1 wide).
+- **Concluded:** never change render settings after training (convention 5).
+
+## E4. Is the planner able to reach goals at all? Oracle CEM (2026-10-29) `experiments/oracle_variants.py`
+- **Question:** before any learning, give CEM the TRUE state and TRUE physics. Its score is the
+  best this planner can do; failures here are the planner's or the cost's fault, not the encoder's.
+- **Result:** baseline 13/20, misses PINNED AT WALLS. Start std 0.5 (my idea): 16/20. Cost on
+  position only: 16/20. Both: **20/20**. More search (1000 samples, 10 rounds): still 16/20.
+  Cost only at the final step: 0/20.
+- **Concluded:** the cost is wrong, not the search: the goal says "still" (v = 0) and the wall
+  gives v = 0 for free (reward hacking). Final-step-only cost procrastinates under MPC (the goal
+  is always "10 steps from now"). Adopted `init_std = 0.5`. Position-only cost is not available
+  to the learned agent (z mixes velocity in), so the full cost stays.
+
+## E5. First full run: train, probe, 20 goals (2026-10-29) `run.py`
+- **Result:** probe x .99 y .99 vx .92 vy .85. **15/20 reached.** 4 misses pinned at walls;
+  **3 misses ~1.0 away** (the far side of the table). Agent believed it arrived: 0/20 (the 0.1
+  latent threshold is far too strict: the 15 hits end at latent distance 0.12-0.99, misses ≥ 3.8).
+- **Concluded:** encoder works from pixels; but something new causes far misses.
+
+## E6. Why the 3 far misses? Paths + latent map (2026-10-29) `run.py` trace, `experiments/latent_map.py`
+- **Question:** my hypothesis: "near a wall" is a strong concept, so positions near opposite
+  walls look close in latent space, creating a false valley far from the goal.
+- **Done:** plotted the 3 paths; then for 4 goals colored the whole table by latent distance
+  ("how close does each spot look to the goal?", dot standing still).
+- **Result:** all 3 goals sat next to a side wall; each dot drove to the OPPOSITE wall and was
+  pinned there. True distance went up while latent distance went down. Latent distance:
+  wall-to-wall 4.40 < wall-to-middle 5.63. Maps: a bright RIDGE between goal and a false
+  VALLEY at the opposite wall. Centre goals: a clean bowl.
+- **Concluded:** hypothesis confirmed. JEPA's loss is prediction; nothing asks latent distance
+  to equal physical distance. -> CORE QUESTION in IDEAS.md.
+
+## E7. How does the map form during training? (2026-10-30) `experiments/map_forming.py`
+- **Done:** retrained with snapshots of the latent map (4 goals) at 46 moments -> `out/map_forming.gif`.
+- **Result:** step 0 random noise; step 15 smooth blobs; step 70 "left half vs right half";
+  **step 430 clean bowls, no ridge**; step 3000 the ridge and false valley appear.
+- **Concluded:** the fold forms LATE (the wall concept is refined last).
+
+## E8. Does that show in behavior? Training length vs score (2026-10-30) `experiments/steps_vs_score.py`
+- **Result:** 70 steps 0/20; 200: 16/20; **430: 17/20, no far misses**; 1000: 15/20;
+  3000: 15/20 with 3 far misses.
+- **Concluded:** the prediction loss keeps improving while planning geometry gets worse. But
+  "train less" is NOT a fix: in reality there is no map to tell when to stop.
+
+## E9. A learned ruler ("pushes needed") on TRUE states (2026-10-30) `experiments/ruler_true_state.py`
+- **Question:** if the cost were "how many pushes until I'm really there" instead of straight-line
+  distance, would the wall trap go away? Tested with true states + oracle first, so the encoder
+  can't be blamed.
+- **Done:** 3000 random walks of 30 pushes. Every pair (s_i, s_j), j > i, becomes a training
+  example: input (s_i, s_j with v = 0), label j − i pushes (hindsight relabeling). A small
+  network learns it with MSE. CEM (oracle predictor) uses it as the cost.
+- **Result:** ruler error plateaus at MSE ≈ 28-31. The unit is pushes², so typical error
+  ≈ √28 ≈ 5 pushes (labels range 1..30). Oracle: Euclidean 16/20 (4 at walls) → ruler 17/20 (2 at walls).
+- **Concluded:** small gain. The labels are the problem: a random walk takes detours, so the
+  same (here, there) gets labels like 3 and 20; MSE learns their AVERAGE. A planner needs the
+  MINIMUM. Next: a loss/training rule that learns the minimum.
