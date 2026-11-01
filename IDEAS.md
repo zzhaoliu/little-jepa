@@ -1,9 +1,11 @@
 # Parking lot
 
 ## CORE QUESTION (2026-10-29): who makes the map honest?
+
 Found: the learned latent map is folded (the two side walls are closer to each other than to
 the middle; a ridge down the middle; a false valley at the opposite wall). The planner trusts
 latent distance, so it drives to the wrong wall.
+
 - JEPA's loss is PREDICTION. Nothing in training asks "latent distance = physical distance";
   any agreement is a by-product. So the map's geometry is not what behavior needs.
 - "A concept arises when differentiating is possible AND necessary." For prediction,
@@ -21,11 +23,31 @@ latent distance, so it drives to the wrong wall.
 - Small test of the idea in this world: use the agent's own episodes to learn a
   steps-to-reach estimate, plan with it, see if the wall trap and false valley disappear.
 
+- My hypothesis (2026-11-01), while reading Lecun's 2022 position paper and thinking about hierarchy
+  planning:
+  one-step training only ties NEIGHBOURING states together; nothing relates wall A to the opposite
+  wall B, so the latent ball can "wrap" them close across a seam in latent space. H-JEPA could help:
+  a high level with a long time scale plans macro steps (A -> middle -> B) and hands SUBGOALS down;
+  lower levels only need to reach the nearby subgoal, so they never face the ridge.
+  Hierarchy shortens the horizon each level must see;
+  then the critic makes "latent space closer” reallt means "physical space closer".
+
+  Claude's notes: (1) right about local vs global, but E7 shows one-step training does not
+  FORCE the fold (clean bowls at step 430); it just doesn't prevent it. (2) LeCun's warning is
+  about autoregressive GENERATION in pixel/token space; multi-step rollout training in
+  LATENT space is something CEM already does at plan time, so training on it is arguably
+  consistent, not contrary (check V-JEPA 2-AC's training loss). (3) Hierarchy shortens the
+  horizon each level sees (helps cross the ridge), but the top level still needs a cost to
+  choose subgoals; if its geometry is folded too, the problem moves up a level. So:
+  hierarchy + an honest cost, not hierarchy instead of it. To test: does a 2-level planner
+  with waypoints fix E6's far misses?
+
 ## Other
 
 Questions and ideas that are NOT the current task. Write them here, then let go.
 
 ## From practice_notebook.ipynb
+
 - Action limits (-1, 1): can a small push limit keep the agent stuck in a local minimum?
 - Latent distance order != physical distance order: actions that look closer in latent
   space can move the dot further away. Fix by shaping the latent space, or by planning
@@ -42,6 +64,7 @@ Questions and ideas that are NOT the current task. Write them here, then let go.
 - Self-improving loop: explore, test predictions, retrain when bad, repeat.
 
 ## Parked plans
+
 - Milestones / pass-fail gates (drafted 2026-10-28, parked until the architecture is done):
   world shapes OK, probe R^2 >= 0.9 for x,y, multi-step prediction holds, 20/20 reached
   (score with true distance, stop with latent distance).
