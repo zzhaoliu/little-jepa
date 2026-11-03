@@ -5,6 +5,11 @@ what I concluded. Newest at the bottom. Scripts are in `experiments/` (run from 
 folder with `PYTHONPATH=. .venv/bin/python experiments/<name>.py`). Single seed unless stated,
 so results are hints, not laws.
 
+**Warning (2026-11-04):** with 20 tasks, a score naturally varies by about ±2 tasks from luck
+alone (binomial noise at ~80% success). So differences like 15 vs 17 or 16 vs 17 below are
+NOT evidence. Only big gaps (0 vs 16, 13 vs 20) are. Fix: an evaluation with many more
+tasks, several training seeds, and results split by task type.
+
 "Reached" = the dot's TRUE position ends within 0.05 of the goal. The 20 goals are always the
 same (world seed 7), so numbers across experiments are comparable.
 
@@ -82,3 +87,26 @@ same (world seed 7), so numbers across experiments are comparable.
 - **Concluded:** small gain. The labels are the problem: a random walk takes detours, so the
   same (here, there) gets labels like 3 and 20; MSE learns their AVERAGE. A planner needs the
   MINIMUM. Next: a loss/training rule that learns the minimum.
+
+## E10. The honest baseline: 200 fixed tasks, 3 seeds (2026-11-04) `experiments/eval_baseline.py`, `eval.py`
+- **Question:** with enough tasks to beat the ±2 noise, how good are we really, and WHERE do we fail?
+- **Done:** 200 fixed start/goal pairs (both still, seed 123). Oracle (true state + true physics,
+  same CEM, full Euclidean cost on x, y, vx, vy) once; learned agent trained from scratch with
+  3 seeds. Scored by true distance < 0.05, split by: goal within 0.1 of a wall (70 tasks) vs
+  centre (130); start-goal distance > 0.5 "long" (105) vs "short" (95).
+- **Result:**
+
+  | | all | wall goal | centre goal | long | short | pinned at wall | far miss > 0.3 |
+  |---|---|---|---|---|---|---|---|
+  | oracle | 75.0% | 52.9% | 86.9% | 67.6% | 83.2% | 25.0% | 0.0% |
+  | learned (3 seeds) | 79.0 ± 1.8 | 62.4 ± 4.4 | 87.9 ± 0.7 | 72.7 ± 4.0 | 86.0 ± 1.8 | 7.8 ± 1.7 | 5.8 ± 1.5 |
+
+- **Concluded:**
+  - **The learned agent beats the oracle** (79 vs 75). Perfect knowledge + a wrong cost loses to
+    imperfect knowledge + a less-wrong cost. Every oracle miss is a wall pin (25%): with true
+    state, velocity counts fully in the cost, so the "v = 0 at the wall" hack is strongest.
+  - The learned agent pins less (7.8%) but has a NEW failure the oracle never has: far misses
+    (5.8%), i.e. the folded map (E6).
+  - **Wall goals are the weak spot for both** (53% / 62%); centre goals are fine (~87%).
+  - The cost is the bottleneck: even perfect knowledge tops out at 75% with this cost.
+    -> next: an honest cost (intrinsic cost + trained critic).

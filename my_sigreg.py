@@ -9,9 +9,10 @@ weight = gauss_cf * trap
 # z has shape (B,D)
 # dir has shape (D,M)
 def sigreg(z, dirs):
+	t, cf, w = t_knots.to(z.device), gauss_cf.to(z.device), weight.to(z.device)  # constants follow z (cpu or mps)
 	h = z @ dirs # (B,M)
-	th = h[:,:,None] * t_knots # (B,M,17)
+	th = h[:,:,None] * t # (B,M,17)
 	real = torch.cos(th).mean(dim=0)
 	imag = torch.sin(th).mean(dim=0)
-	err = (real-gauss_cf)**2 + imag**2
-	return 2 * (err * weight).sum(dim=1).mean()
+	err = (real-cf)**2 + imag**2
+	return 2 * (err * w).sum(dim=1).mean()

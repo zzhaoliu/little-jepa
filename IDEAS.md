@@ -39,8 +39,10 @@ latent distance, so it drives to the wrong wall.
   consistent, not contrary (check V-JEPA 2-AC's training loss). (3) Hierarchy shortens the
   horizon each level sees (helps cross the ridge), but the top level still needs a cost to
   choose subgoals; if its geometry is folded too, the problem moves up a level. So:
-  hierarchy + an honest cost, not hierarchy instead of it. To test: does a 2-level planner
-  with waypoints fix E6's far misses?
+  hierarchy + an honest cost, not hierarchy instead of it.
+  My correction (2026-11-04): H-JEPA does NOT mean RL-style waypoints. Its subgoals are
+  latent targets produced by a higher-level, more abstract predictor/planner, not points
+  picked on a graph of memories.
 
 ## Other
 

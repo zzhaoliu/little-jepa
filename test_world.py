@@ -62,3 +62,11 @@ def test_respond_frames_chain():
 def test_true_state():
     W.reset(N)
     check(W.true_state(), (N, 4))
+
+
+def test_reset_from_given_start():
+    """Fixed evaluation tasks: reset must start exactly where told, and still."""
+    start = W.sample_states(N)
+    W.reset(N, start=start)
+    assert np.allclose(W.true_state()[:, :2], start[:, :2])
+    assert (W.true_state()[:, 2:] == 0).all()

@@ -62,7 +62,7 @@ Every function's inputs and outputs: name, shape, dtype. N = batch size.
 | `sample_states(n)` | n (int) | state (n, 4), only valid states | world-specific ranges |
 | `sample_actions(n)` | n (int) | action (n, 2), within the box | |
 | **body face** (keeps a hidden state inside, like a real arm) | | | |
-| `reset(n=1)` | n (int) | frames (n, 2, res, res): same frame twice | starts still (v = 0); agent pairs it with a zero action |
+| `reset(n=1, start=None)` | n (int); optional start states (n, 4) for fixed eval tasks | frames (n, 2, res, res): same frame twice | starts still (v = 0); agent pairs it with a zero action |
 | `respond(action)` | action (N, 2) | frames (N, 2, res, res): [before, after k ticks] | holds action k ticks; "before" = the last frame it returned (remembered, like a camera); frames only |
 | `true_state()` | (none) | state (N, 4) | sim only, answer key; the state at the moment of the newest frame ("after"). Changed only by reset and respond; the 4 in-between ticks are not kept. The agent never calls it |
 

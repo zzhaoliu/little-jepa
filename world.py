@@ -56,9 +56,10 @@ class PointMassWorld:
         return self.rng.uniform(self.action_low, self.action_high, (n, 2)).astype(np.float32)
 
     # ---------- body face ----------
-    def reset(self, n=1):
-        """Start n dots, standing still (v = 0). -> frames (n, 2, res, res), same frame twice."""
-        state = self.sample_states(n)
+    def reset(self, n=1, start=None):
+        """Start n dots, standing still (v = 0). -> frames (n, 2, res, res), same frame twice.
+        start: optional (n, 4) states to start from (for a fixed evaluation task set)."""
+        state = self.sample_states(n) if start is None else np.array(start, dtype=np.float32)
         state[:, 2:] = 0                           # still, so the duplicated frame tells the truth
         self._state = state
         self._last_frame = self.render(state)
