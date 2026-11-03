@@ -53,9 +53,11 @@ class CEM:
     `n_iters` times. Returns only the FIRST push (MPC: the agent replans every step).
     """
 
-    def __init__(self, horizon=10, n_samples=300, n_elites=30, n_iters=5, init_std=0.5, min_std=0.05):
+    def __init__(self, horizon=10, n_samples=300, n_elites=30, n_iters=5, init_std=0.5, min_std=0.05, cost=None):
+        """cost(z, z_goal) -> (M,) per imagined step; default = squared latent distance."""
         self.horizon, self.n_samples, self.n_elites = horizon, n_samples, n_elites
         self.n_iters, self.init_std, self.min_std = n_iters, init_std, min_std
+        self.cost = cost if cost is not None else (lambda z, g: ((z - g) ** 2).sum(dim=1))
 
     @torch.no_grad()                                           # planning never calls backward
     def __call__(self, z_now, z_goal, predictor, action_low, action_high):
@@ -73,7 +75,7 @@ class CEM:
             cost = torch.zeros(N * S, device=z_now.device)
             for h in range(H):
                 z = predictor(z, acts[:, :, h].reshape(N * S, 2))
-                cost += ((z - goal) ** 2).sum(dim=1)           # sum over steps: arriving early is cheaper
+                cost += self.cost(z, goal)                     # sum over steps: arriving early is cheaper
             # 3. keep the best n_elites, refit the sampling distribution to them
             best = cost.view(N, S).topk(self.n_elites, dim=1, largest=False).indices   # (N, E)
             elites = acts[torch.arange(N)[:, None], best]       # (N, E, H, 2): each dot picks its own rows

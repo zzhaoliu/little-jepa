@@ -110,3 +110,31 @@ same (world seed 7), so numbers across experiments are comparable.
   - **Wall goals are the weak spot for both** (53% / 62%); centre goals are fine (~87%).
   - The cost is the bottleneck: even perfect knowledge tops out at 75% with this cost.
     -> next: an honest cost (intrinsic cost + trained critic).
+
+## E11. Intrinsic cost + trained critic, on TRUE states (oracle) (2026-11-04) `experiments/critic_true_state.py`
+- **Question:** if the planner's cost counts "pushes until arrived-and-still" instead of
+  straight-line distance, do the oracle's wall pins (E10: 25%) go away?
+- **Done:** IC (fixed): 0 if within 0.05 of the goal AND speed < 0.05, else 1 (my choice (b):
+  "reach and stay"). TC (trained): from 3000 random walks (true states), goal = a moment the
+  walk was nearly still (5645 such moments), start = any earlier moment; label = pushes until
+  the walk FIRST satisfies IC. Two critics on the same data: plain MSE (learns the average)
+  and asymmetric (overestimates cost 9x, leans to the minimum). Plugged into the oracle's CEM
+  as the per-step cost (new `CEM(cost=...)` slot). 200 eval tasks.
+- **Result:**
+
+  | oracle cost | all | wall goal | centre goal | pinned | reached AND still |
+  |---|---|---|---|---|---|
+  | Euclidean (E10) | 75.0% | 52.9% | 86.9% | 25.0% | 72.5% |
+  | critic, MSE | 94.5% | 84.3% | **100%** | 2.5% | 78.0% |
+  | critic, asymmetric | **96.0%** | **88.6%** | **100%** | **1.5%** | **84.0%** |
+
+  Asymmetric critic predicts 4.4 pushes on average vs labels 7.4 (it leans low, as intended).
+- **Concluded:**
+  - **The cost was the bottleneck.** Same planner, same physics: 75% -> 96%. Wall pins 25% -> 1.5%.
+    Centre goals: 100%.
+  - Even the MSE critic works well here, unlike E9's ruler (17/20). Difference: E9 labeled ANY
+    later moment (j - i, full of detours); here the label is the FIRST time the walk arrives,
+    which removes most detours. Asymmetric vs MSE (96 vs 94.5) is within noise (±1.5%), but
+    "reached AND still" improves (78 -> 84).
+  - Remaining misses are wall goals ("other miss" 7%: near but not within 0.05).
+  - Next: the same critic on LEARNED z (pixels only). Does it survive the folded map?

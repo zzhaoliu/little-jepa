@@ -81,7 +81,7 @@ All numpy float32.
 | `encoder(frames, prev_action)` | frames (N, 2, res, res); prev_action (N, 2); torch | z (N, D) torch | D = latent size = 16 (a knob to sweep later) |
 | `predictor(z, push)` | z (N, D); push (N, 2) = action held for the next k ticks; torch | z_next (N, D) torch | never sees frames; trained so z_next ≈ encoder(obs_next) |
 | `sigreg(z, dirs)` | z (N, D); dirs (D, M) random unit directions, fresh each step; torch | scalar torch: 0 when z looks like an isotropic Gaussian | my own `my_sigreg.py` (copied in) may be reused |
-| `planner(z_now, z_goal, predictor, action_low, action_high)` | z_now, z_goal (N, D); predictor; action box (2,) each; torch | first action (N, 2) torch, inside the box | runs under no_grad; settings fixed at creation, e.g. `CEM(horizon, n_samples, n_elites, n_iters, init_std=0.5, min_std)` |
+| `planner(z_now, z_goal, predictor, action_low, action_high)` | z_now, z_goal (N, D); predictor; action box (2,) each; torch | first action (N, 2) torch, inside the box | runs under no_grad; settings fixed at creation, e.g. `CEM(horizon, n_samples, n_elites, n_iters, init_std=0.5, min_std, cost=None)`; cost(z, z_goal) -> (M,), default squared latent distance |
 
 ## Agent (public methods take and return numpy; torch stays inside)
 | method | inputs | outputs | notes |

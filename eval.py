@@ -9,6 +9,7 @@ import torch
 from world import PointMassWorld
 
 REACHED = 0.05      # true distance counted as "reached"
+STILL = 0.05        # speed below this = "nearly still" (top speed is 0.5)
 NEAR_WALL = 0.1     # goal within this of any wall = a "wall" task
 LONG = 0.5          # start-goal distance above this = a "long" task
 
@@ -51,16 +52,28 @@ def score(final, start, goal):
     out = {k: (hit[m].mean(), int(m.sum())) for k, m in groups.items()}
     out["pinned at wall (of all)"] = (pinned.mean(), len(hit))
     out["far miss > 0.3 (of all)"] = ((d > 0.3).mean(), len(hit))
+    out["reached AND still (of all)"] = ((hit & (np.linalg.norm(final[:, 2:], axis=1) < STILL)).mean(), len(hit))
+    # cross-table: task type x outcome (each row sums to 100%)
+    far = d > 0.3
+    outcome = {"reached": hit, "pinned": pinned & ~far, "far miss": far, "other miss": ~hit & ~pinned & ~far}
+    rows = {"wall goal": wall_goal, "centre goal": ~wall_goal, "long": long_task, "short": ~long_task}
+    out["_cross"] = {r: {c: (o[m].mean() if m.any() else 0.0) for c, o in outcome.items()} for r, m in rows.items()}
     return out
 
 
 def report(name, scores):
     """scores: list of score() dicts (one per training seed) -> printed table, mean ± spread."""
     print(f"\n{name}  ({len(scores)} seed{'s' if len(scores) > 1 else ''})")
-    for k in scores[0]:
+    for k in [k for k in scores[0] if not k.startswith("_")]:
         v = np.array([s[k][0] for s in scores]) * 100
         spread = f" ± {v.std():4.1f}" if len(v) > 1 else ""
-        print(f"  {k:24s} {v.mean():5.1f}%{spread}   (n = {scores[0][k][1]})")
+        print(f"  {k:26s} {v.mean():5.1f}%{spread}   (n = {scores[0][k][1]})")
+    cols = list(next(iter(scores[0]["_cross"].values())))
+    print("  cross-table (row = task type, % of that row):")
+    print("  " + " " * 14 + "".join(f"{c:>12s}" for c in cols))
+    for r in scores[0]["_cross"]:
+        vals = [np.mean([s["_cross"][r][c] for s in scores]) * 100 for c in cols]
+        print(f"  {r:14s}" + "".join(f"{v:11.1f}%" for v in vals))
 
 
 class OracleAgent:
