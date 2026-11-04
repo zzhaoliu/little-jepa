@@ -138,3 +138,29 @@ same (world seed 7), so numbers across experiments are comparable.
     "reached AND still" improves (78 -> 84).
   - Remaining misses are wall goals ("other miss" 7%: near but not within 0.05).
   - Next: the same critic on LEARNED z (pixels only). Does it survive the folded map?
+
+## E12. Intrinsic cost + critic in LATENT space, pixels only, 3 seeds (2026-11-04) `experiments/critic_latent.py`
+- **Question:** does E11's fix survive without true states? IC judged in latent space, critic on z.
+- **Done:** per seed: train JEPA (as E10); calibrate IC threshold thr = median latent distance of a
+  0.05 position offset (both still; ~0.6-0.7); encode 3000 random walks; goals = moments where the
+  walk IS arrived at its own still-goal (pixel-only check; ~2000 per seed); label = pushes until
+  latent distance first < thr; asymmetric critic on (z_here, z_goal); CEM imagines with the
+  learned predictor, scores with the critic. Same 200 tasks; compared with Euclidean latent cost.
+- **Result (3 seeds):**
+
+  | learned agent cost | all | wall goal | centre goal | pinned | far miss | other miss (centre) | reached AND still |
+  |---|---|---|---|---|---|---|---|
+  | Euclidean latent | 78.0 ± 2.9 | 61.9 ± 8.8 | **86.7** ± 1.3 | 8.2 | 5.7 | 12.3 | **71.2** |
+  | latent IC + critic | 77.2 ± 1.2 | **72.9** ± 3.5 | 79.5 ± 3.1 | 7.0 | **0.5** | 19.2 | 64.8 |
+
+- **Concluded:**
+  - **The critic fixed the folded map:** far misses 5.7% -> 0.5%; wall goals 62% -> 73%.
+  - **But it lost precision near the goal:** centre goals 87% -> 80%, "other miss" (close but
+    not within 0.05) rises. Likely cause: the IC threshold = the latent size of a 0.05 offset
+    (median), so about half of "0.05 away" counts as arrived. Inside that ball the critic says
+    0 everywhere, so the planner has no reason to get closer. The ruler is good far away and
+    blind up close; Euclidean latent distance is the opposite.
+  - Wall pins barely changed (8.2 -> 7.0), unlike the oracle (25 -> 1.5). Unclear why; one guess:
+    in latent space, "pinned at the wall near the goal, still" may itself look arrived.
+  - My prediction: "won't beat its own score, fixes both" -> score: right (77 vs 78);
+    far misses fixed, pins not.
