@@ -44,6 +44,49 @@ latent distance, so it drives to the wrong wall.
   latent targets produced by a higher-level, more abstract predictor/planner, not points
   picked on a graph of memories.
 
+## Cost: thresholds and who makes the cost honest (2026-11-05)
+
+- Goals in real use (SO-101 "pass a cup") are NOT joint angles; they arrive as a latent from
+  some goal module (language, gesture, image). So arrival must be judged in latent space.
+  LeCun's AMI paper (p. 38) agrees: task costs live in the TRAINABLE part, e.g. a network
+  trained to measure "is the nut set on the screw?". The immutable IC is for drives and
+  safety guardrails. His team's robot papers (DINO-WM, V-JEPA 2-AC) just use latent distance
+  to a goal image, no threshold, no critic = our E10.
+- Thresholds: a hindsight label needs NO threshold. Take moment j of a recorded walk as the
+  goal; it was reached exactly at j. Label for an earlier moment i = j - i pushes. The
+  threshold moves to STOPPING, and there it can be in pushes ("critic < 1 push left"),
+  which means the same in every world. Latent units (our 0.6-0.7) mean nothing elsewhere.
+  Catch: j - i from random walks counts detours (an upper bound), so lean to the minimum
+  (asymmetric loss now, Q-step rule later).
+- Should cost be learned dynamically? An agent can't find out "I satisfied the cost but
+  missed the intent" by asking that same cost. A signal from outside must say no (a human,
+  a sensor, the world). So: a FIXED root (drives, guardrails, human judgment; immutable, or
+  the agent makes it trivially easy) + a LEARNED layer (task cost, critic) corrected when the
+  outside signal disagrees. Names: inverse reward design (the designed cost is evidence of
+  intent, not the intent), RLHF reward models. Same as the core question: who makes the
+  COST honest?
+- After the cost: hierarchy (HWM 2026, H-JEPA 2026 in papers/). It fixes the same failure
+  (cost not decreasing along the real path) a different way: each level only plans a short
+  jump to a latent subgoal. Question: in our world, does a good critic make hierarchy
+  unnecessary, or do both help?
+- Why did LeCun's team push hierarchy first? (Claude's reading of the papers, not their words.)
+  Latent distance already works on short greedy tasks; failures show on long / non-greedy
+  ones, which hierarchy targets. Hierarchy IS the AMI program (H-JEPA, 2022) and needs no
+  task rewards. It also cuts planning compute (3x in HWM). They work on cost/map too.
+  My gut: hierarchy may be the more impactful line. Claude's note: not rivals. H-JEPA's
+  higher levels drop fast detail and keep slow task state, i.e. a map where distance is
+  more honest. Hierarchy is partly a map fix; the top level still needs an honest cost.
+  Plan: cost first (focus), then hierarchy, and ask what hierarchy adds on top.
+- Goals from instructions: "Proving and Improving the Platonic Representation Hypothesis
+  with JEPAs" (Balestriero & LeCun, Oct 2026; only press coverage read so far). Claim:
+  JEPAs trained on different modalities converge to the same representation up to a
+  rotation, given "good views". If true, a text-JEPA could say the goal and one rotation
+  maps it into the vision latent space = a concrete path for the BIG item below. It says
+  how z_goal ARRIVES, not whether the cost toward it is honest.
+- To read: "Value-guided action planning with JEPA world models" (Destrade, ..., LeCun,
+  arXiv 2601.00844): shape the map so latent distance ~ value, instead of a separate critic.
+  AdaJEPA (2606.32026): the world model adapts during MPC (my "fix its own map" idea?).
+
 ## Other
 
 Questions and ideas that are NOT the current task. Write them here, then let go.

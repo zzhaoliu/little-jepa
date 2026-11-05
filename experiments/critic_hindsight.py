@@ -1,0 +1,93 @@
+"""E13: critic on z with HINDSIGHT labels (no latent threshold), no self-stop, 3 seeds.
+Goal = "there AND still". Stillness by construction: exploration walks sometimes REST
+(3 zero pushes in a row); friction leaves <= 0.5 * 0.33^3 ~ 0.02 speed. Only rest moments
+can be goals. The agent knows it rested from its own pushes: no threshold anywhere.
+Label for (moment i, goal moment j >= i) of the same walk = j - i pushes.
+No self-stop: arrive_dist = 0, the 40-push budget ends every episode (both rows).
+Run: PYTHONPATH=. python experiments/critic_hindsight.py"""
+import time, numpy as np, torch
+from world import PointMassWorld
+from data import data_maker, batches
+from brain import Encoder, Predictor, CEM
+from agent import Agent
+from eval import make_tasks, run_episodes, score, report
+
+T, N_WALKS, P_REST, REST = 30, 3000, 0.15, 3
+start, goal = make_tasks(200)
+
+
+def explore(world):
+    """Random walks with rests. -> states (W, T+1, 4), pushes (W, T, 2)."""
+    s = world.sample_states(N_WALKS); states, acts = [s], []
+    rest_left = np.zeros(N_WALKS, int)
+    for _ in range(T):
+        rest_left[(rest_left == 0) & (world.rng.random(N_WALKS) < P_REST)] = REST
+        a = world.sample_actions(N_WALKS)
+        a[rest_left > 0] = 0
+        rest_left = np.maximum(rest_left - 1, 0)
+        for _ in range(world.ticks_per_act):
+            s = world.step(s, a)
+        states.append(s); acts.append(a)
+    return np.stack(states, 1), np.stack(acts, 1)
+
+
+def experiment(seed):
+    torch.manual_seed(seed)
+    world = PointMassWorld(seed=seed)
+    frames, pushes, _ = data_maker(world, 30000)
+    agent = Agent(Encoder(world.res, 16), Predictor(16), CEM(), world.action_low, world.action_high,
+                  arrive_dist=0.0)                          # never "arrived": no self-stop
+    agent.train(batches(frames, pushes, batch_size=256), steps=3000, verbose=False)
+    enc = agent.encoder
+
+    states, acts = explore(world)
+    imgs = torch.from_numpy(np.stack([world.render(x) for x in states.transpose(1, 0, 2)], 1))  # (W, T+1, res, res)
+    acts_t = torch.from_numpy(acts)
+    with torch.no_grad():
+        # moment t (1..T): frames (t-1, t) + the push between them
+        z = torch.stack([enc(imgs[:, t - 1:t + 1], acts_t[:, t - 1]) for t in range(1, T + 1)], 1)
+        # goal format = deployment format: the frame twice, zero push ("there, still")
+        zg = torch.stack([enc(torch.stack([imgs[:, t], imgs[:, t]], 1), torch.zeros(N_WALKS, 2))
+                          for t in range(1, T + 1)], 1)    # (W, T, D), index t-1
+    # goal moments: the last REST pushes were all zero (known from the agent's own pushes)
+    zero = torch.from_numpy((acts == 0).all(2))           # (W, T): push t-1 was zero
+    ok = torch.zeros_like(zero)
+    for t in range(REST, T + 1):
+        ok[:, t - 1] = zero[:, t - REST:t].all(1)
+    gw, gt = ok.nonzero(as_tuple=True)                    # gt = j - 1
+    speed = np.linalg.norm(states[gw.numpy(), gt.numpy() + 1, 2:], axis=1)   # answer key: check only
+    print(f"  seed {seed}: {len(gw)} goal moments, speed there: max {speed.max():.3f}, "
+          f"mean {speed.mean():.4f} (still = < 0.05)")
+
+    def batch(n):
+        k = torch.randint(0, len(gw), (n,))
+        w, j = gw[k], gt[k]
+        i = (torch.rand(n) * (j + 1).float()).long()       # 0 <= i <= j (indices of moments)
+        return z[w, i], zg[w, j], (j - i).float()
+
+    critic = torch.nn.Sequential(torch.nn.Linear(32, 128), torch.nn.ReLU(),
+                                 torch.nn.Linear(128, 128), torch.nn.ReLU(), torch.nn.Linear(128, 1))
+    opt = torch.optim.Adam(critic.parameters(), 1e-3)
+    for _ in range(5000):
+        zh, g, k = batch(1024)
+        err = k - critic(torch.cat([zh, g], 1)).squeeze(1)
+        loss = (torch.where(err < 0, 0.9, 0.1) * err ** 2).mean()   # asymmetric: leans low
+        opt.zero_grad(); loss.backward(); opt.step()
+    zh, g, k = batch(20000)
+    with torch.no_grad():
+        p = critic(torch.cat([zh, g], 1)).squeeze(1)
+    print(f"           mean label {k.mean():.1f} pushes, mean prediction {p.mean():.1f}, "
+          f"at the goal itself (label 0) predicts {p[k == 0].mean():.2f}")
+
+    base = score(run_episodes(agent, start, goal), start, goal)
+    agent.planner = CEM(cost=lambda zz, gg: critic(torch.cat([zz, gg], 1)).squeeze(1))
+    crit = score(run_episodes(agent, start, goal), start, goal)
+    print(f"           Euclidean {base['all'][0]:.1%} -> critic {crit['all'][0]:.1%}")
+    return base, crit
+
+
+results = []
+for seed in [0, 1, 2]:
+    t = time.time(); results.append(experiment(seed)); print(f"  ({time.time() - t:.0f}s)")
+report("LEARNED + Euclidean latent cost, no self-stop", [r[0] for r in results])
+report("LEARNED + hindsight critic, no self-stop", [r[1] for r in results])

@@ -10,8 +10,60 @@ alone (binomial noise at ~80% success). So differences like 15 vs 17 or 16 vs 17
 NOT evidence. Only big gaps (0 vs 16, 13 vs 20) are. Fix: an evaluation with many more
 tasks, several training seeds, and results split by task type.
 
-"Reached" = the dot's TRUE position ends within 0.05 of the goal. The 20 goals are always the
-same (world seed 7), so numbers across experiments are comparable.
+"Reached" = the dot's TRUE position ends within 0.05 of the goal. E4-E9 use 20 fixed goals
+(world seed 7); from E10 on, 200 fixed tasks from `eval.py` (seed 123).
+
+## Terms (read this first)
+
+**Who plans.** Every agent here plans the same way: CEM imagines many sequences of pushes,
+gives each imagined state a COST, and picks the sequence with the lowest total cost (summed over
+the imagined steps). Only two things vary between experiments:
+- *what it imagines with*: the **oracle** uses the true state and true physics (`world.step`);
+  the **learned** agent uses z from its encoder and imagines with its learned predictor.
+- *what the cost is* (below).
+
+**Costs** (the score of one imagined state, compared with the goal):
+- **Euclidean cost**: squared difference between the imagined state and the goal state, summed
+  over its numbers. For the oracle: (x, y, vx, vy) vs (goal x, goal y, 0, 0). For the learned
+  agent: the 16 numbers of z vs z_goal ("latent distance"). Needs no training.
+- **Critic cost** (TC): a small neural network that takes (state here, goal) and outputs ONE
+  number: its estimate of "how many more pushes until I have arrived". The planner calls the
+  network; nothing is counted at planning time.
+
+**Intrinsic cost (IC)**: a fixed rule, never trained, that says only "arrived or not":
+  IC = 0 if arrived, 1 otherwise (one push spent). "Arrived" = within 0.05 of the goal AND
+  speed < 0.05 ("there and still"). The critic is trained to predict the SUM of future IC, i.e.
+  the number of 1s still to pay = pushes until arrival.
+- **true-state IC** (E11): arrival judged from the true state.
+- **latent IC** (E12): arrival judged from z: latent distance to the goal observation below a
+  threshold (thr), calibrated as the typical latent distance of a 0.05 position offset.
+
+**How the critic is trained** (it starts as a random network, outputting garbage):
+1. *Explore*: random walks (3000 walks x 30 random pushes), recorded.
+2. *Make examples* (code with loops/conditions, on the recorded walks): pick a moment j where
+   the walk was arrived-and-still at some spot; that spot becomes a goal. Pick an earlier moment
+   i in the same walk. Search forward from i for the FIRST moment the walk satisfies IC for that
+   goal. Label = that moment - i (pushes). This is hindsight relabeling: "where I ended up
+   becomes a goal I did reach".
+3. *Supervised learning*: the network sees (state at i, goal) -> must output the label.
+   It learns to generalise to states and goals that were never in the walks.
+- **"critic (MSE)"** = trained with plain squared error. Learns roughly the AVERAGE label.
+- **"critic (asymmetric)"** = trained with a weighted squared error: when the network says MORE
+  pushes than the label, the error counts 0.9; when it says fewer, 0.1. Overestimating is 9x
+  costlier, so it settles near the LOW end of the labels: closer to "fewest pushes".
+- Neither is guaranteed to give the true MINIMUM: a random walk's first arrival is only an
+  upper bound. The exact minimum needs the step rule (Q-learning, see IDEAS / chat 2026-10-30).
+- "MSE" in a critic's name is about how the NETWORK was trained, not about the planner's cost.
+
+**Score columns** (all out of the same tasks, judged by the TRUE final state):
+- **all**: % of tasks reached. **wall goal** / **centre goal**: % reached among tasks whose goal
+  is within 0.1 of a wall (70 tasks) / not (130). **long** / **short**: start-goal distance
+  above / below 0.5.
+- **pinned**: missed, dot pressed against a wall. **far miss**: ended > 0.3 from the goal.
+  **other miss**: missed, neither pinned nor far (close but not within 0.05).
+- **reached AND still**: reached and speed < 0.05 (the IC's meaning of arrived).
+- **cross-table**: rows = task type (WHERE the goal is), columns = outcome (HOW it ended); each
+  row sums to 100%.
 
 ---
 
@@ -122,11 +174,13 @@ same (world seed 7), so numbers across experiments are comparable.
   as the per-step cost (new `CEM(cost=...)` slot). 200 eval tasks.
 - **Result:**
 
-  | oracle cost | all | wall goal | centre goal | pinned | reached AND still |
+  Oracle = true state + true physics in every row; only the planner's cost differs.
+
+  | oracle's cost | all | wall goal | centre goal | pinned | reached AND still |
   |---|---|---|---|---|---|
   | Euclidean (E10) | 75.0% | 52.9% | 86.9% | 25.0% | 72.5% |
-  | critic, MSE | 94.5% | 84.3% | **100%** | 2.5% | 78.0% |
-  | critic, asymmetric | **96.0%** | **88.6%** | **100%** | **1.5%** | **84.0%** |
+  | critic trained with plain MSE | 94.5% | 84.3% | **100%** | 2.5% | 78.0% |
+  | critic trained with asymmetric loss | **96.0%** | **88.6%** | **100%** | **1.5%** | **84.0%** |
 
   Asymmetric critic predicts 4.4 pushes on average vs labels 7.4 (it leans low, as intended).
 - **Concluded:**
@@ -148,10 +202,14 @@ same (world seed 7), so numbers across experiments are comparable.
   learned predictor, scores with the critic. Same 200 tasks; compared with Euclidean latent cost.
 - **Result (3 seeds):**
 
-  | learned agent cost | all | wall goal | centre goal | pinned | far miss | other miss (centre) | reached AND still |
+  Learned agent (pixels only) in both rows. Row 2 uses a LATENT IC (arrival judged from z), and
+  the critic sees z. NOTE: two things changed at once (critic's input AND how arrival is judged),
+  so this experiment cannot tell which one caused the centre-goal drop.
+
+  | learned agent's cost | all | wall goal | centre goal | pinned | far miss | other miss (centre) | reached AND still |
   |---|---|---|---|---|---|---|---|
   | Euclidean latent | 78.0 ± 2.9 | 61.9 ± 8.8 | **86.7** ± 1.3 | 8.2 | 5.7 | 12.3 | **71.2** |
-  | latent IC + critic | 77.2 ± 1.2 | **72.9** ± 3.5 | 79.5 ± 3.1 | 7.0 | **0.5** | 19.2 | 64.8 |
+  | critic (asymmetric) on z, latent IC | 77.2 ± 1.2 | **72.9** ± 3.5 | 79.5 ± 3.1 | 7.0 | **0.5** | 19.2 | 64.8 |
 
 - **Concluded:**
   - **The critic fixed the folded map:** far misses 5.7% -> 0.5%; wall goals 62% -> 73%.
@@ -164,3 +222,41 @@ same (world seed 7), so numbers across experiments are comparable.
     in latent space, "pinned at the wall near the goal, still" may itself look arrived.
   - My prediction: "won't beat its own score, fixes both" -> score: right (77 vs 78);
     far misses fixed, pins not.
+
+## E13. Hindsight critic on z, no threshold, no self-stop, 3 seeds (2026-11-05) `experiments/critic_hindsight.py`
+- **Question:** remove the latent IC threshold from E12. Does the critic keep its far-away
+  fix AND get its precision near the goal back? Goal = "there AND still" (no compromise).
+- **Done:** per seed: train JEPA (as E10), freeze it. Explore 3000 random walks of 30 pushes
+  with RESTS (15% chance per push to start 3 zero pushes in a row). Goal moments = moments
+  right after 3 zero pushes: still by construction (friction), known from the agent's own
+  pushes, so NO threshold anywhere. Goal latent = frame there twice + zero push (same format
+  as a real goal). Label for moment i, goal moment j >= i of the same walk = j - i pushes
+  (hindsight: the walk DID reach that still spot at j). Asymmetric critic (0.9/0.1) on
+  (z_here, z_goal), as E12. NO self-stop in both rows (arrive_dist = 0): every episode uses
+  the full 40-push budget. Same 200 tasks.
+- **Checks:** speed at goal moments: max 0.025, mean 0.006 (< 0.05 = still: OK). ~12,700 goal
+  moments per seed. Critic at the goal itself (true label 0): predicts 0.42 / 0.18 / 0.10
+  pushes (seeds 0/1/2). Mean label 7.7, mean prediction 5.2 (leans low, as intended).
+- **Result (3 seeds):**
+
+  Learned agent (pixels only) in both rows, no self-stop. Only the planner's cost differs.
+
+  | learned agent's cost | all | wall goal | centre goal | pinned | far miss | other miss (centre) | reached AND still |
+  |---|---|---|---|---|---|---|---|
+  | Euclidean latent, no self-stop | 79.2 ± 1.7 | 61.9 ± 7.9 | 88.5 ± 1.7 | 6.8 | 6.2 | 10.5 | 70.5 |
+  | hindsight critic on z, no self-stop | **88.5** ± 4.6 | **81.4** ± 6.5 | **92.3** ± 4.4 | 6.0 | **0.0** | **5.9** | **83.0** |
+
+  Per seed (all): Euclidean 78.5 / 77.5 / 81.5 -> critic 82.0 / 92.5 / 91.0.
+- **Concluded:**
+  - **Best learned agent so far: 79% -> 88.5%**, "reached AND still" 70.5 -> 83. Far misses
+    gone (0.0%). Wall goals 62 -> 81. Centre goals no longer drop (88.5 -> 92.3).
+  - **The threshold was E12's problem.** E12's centre "other miss" was 19%; here 5.9%. With
+    hindsight labels there is no flat "0 everywhere" ball near the goal, so the cost keeps
+    pulling the dot in. (E12 changed two things at once; E13 keeps the critic on z and removes
+    the threshold, and the drop disappears, so the threshold is the likely culprit.)
+  - **Dropping self-stop alone changed nothing** (Euclidean: 78.0 with stop (E12 row 1) vs
+    79.2 without: within noise).
+  - **Still open: wall pins (6.0%), and seed spread (82 vs 92.5).** Seed 0's critic says 0.42
+    pushes at the goal itself vs 0.10 for seed 2, and it scored worst: a hint that how well
+    the critic knows "here = 0" matters. Not proven (3 seeds).
+  - The oracle's critic (E11) reached 96% with 1.5% pins: the remaining gap is the learned map.
