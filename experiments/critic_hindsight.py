@@ -31,10 +31,11 @@ def explore(world):
     return np.stack(states, 1), np.stack(acts, 1)
 
 
-def build(seed, verbose=True):
-    """Train JEPA + hindsight critic for one seed. -> world, agent (no self-stop), critic."""
+def build(seed, verbose=True, **world_kwargs):
+    """Train JEPA + hindsight critic for one seed. -> world, agent (no self-stop), critic.
+    world_kwargs: e.g. res=64, blob_px=2 (E16)."""
     torch.manual_seed(seed)
-    world = PointMassWorld(seed=seed)
+    world = PointMassWorld(seed=seed, **world_kwargs)
     frames, pushes, _ = data_maker(world, 30000)
     agent = Agent(Encoder(world.res, 16), Predictor(16), CEM(), world.action_low, world.action_high,
                   arrive_dist=0.0)                          # never "arrived": no self-stop

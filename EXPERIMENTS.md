@@ -323,3 +323,26 @@ the imagined steps). Only two things vary between experiments:
   - **The floor is ~1 pixel** (0.033 vs 1 pixel = 0.032), and the pins are misses of 0.05-0.08
     (E14). So the precision we ask for (0.05) is about 1.5 pixels: the image resolution may be
     the real limit. Not proven: a linear probe may read z worse than the critic does.
+
+## E16. Image resolution: 32x32 vs 64x64, 5 seeds (2026-11-06) `experiments/resolution.py`
+- **Question:** are precision misses and wall pins limited by image resolution (E15: the map
+  reads position only to ~1 pixel)?
+- **Done:** the E13 agent unchanged (hindsight critic on z, no self-stop, 40-push budget, same
+  200 tasks) at 32x32 and 64x64. Same PHYSICAL blob size (blob_px 1 at 32, 2 at 64), so only
+  the pixel count changes. 5 seeds each (32x32 re-run, not reused from E13's 3 seeds).
+- **Result** (mean ± std over 5 seeds):
+
+  | image | all | wall goal | centre goal | pinned | other miss (centre) | other miss (wall goal) | reached AND still |
+  |---|---|---|---|---|---|---|---|
+  | 32x32 | 89.5 ± 5.2 | 82.6 ± 9.1 | 93.2 ± 3.6 | 5.0 ± 4.1 | 5.4 | 5.7 | 83.8 |
+  | 64x64 | **94.1** ± 2.5 | 85.7 ± 6.7 | **98.6** ± 1.8 | 4.5 ± 2.6 | **0.5** | 3.1 | **89.2** |
+
+  Per seed, pinned %: 32x32: 13.0 / 4.5 / 2.0 / 2.5 / 3.0; 64x64: 5.0 / 7.0 / 1.0 / 2.0 / 7.5.
+  Median miss of the misses: 0.055-0.066 (32x32), 0.055-0.074 (64x64): still near misses.
+- **Concluded:**
+  - **Away from walls, precision WAS resolution-limited:** centre goals 93 -> 98.6%, centre near
+    misses 5.4% -> 0.5%. More pixels = a more precise map = more precise arrival.
+  - **Wall pins are NOT resolution-limited:** 5.0 -> 4.5% (within noise; wall-goal pins 11.7 ->
+    11.1%). At 64x64, pins are most of what's left (4.5 of 5.9% failures).
+  - So walls have a problem of their own, and it is not the predictor (E15) and not the pixel
+    count (E16). Still unknown: what the agent DOES at the wall (look at the episodes).
