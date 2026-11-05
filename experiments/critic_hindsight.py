@@ -31,7 +31,8 @@ def explore(world):
     return np.stack(states, 1), np.stack(acts, 1)
 
 
-def experiment(seed):
+def build(seed, verbose=True):
+    """Train JEPA + hindsight critic for one seed. -> world, agent (no self-stop), critic."""
     torch.manual_seed(seed)
     world = PointMassWorld(seed=seed)
     frames, pushes, _ = data_maker(world, 30000)
@@ -56,7 +57,7 @@ def experiment(seed):
         ok[:, t - 1] = zero[:, t - REST:t].all(1)
     gw, gt = ok.nonzero(as_tuple=True)                    # gt = j - 1
     speed = np.linalg.norm(states[gw.numpy(), gt.numpy() + 1, 2:], axis=1)   # answer key: check only
-    print(f"  seed {seed}: {len(gw)} goal moments, speed there: max {speed.max():.3f}, "
+    if verbose: print(f"  seed {seed}: {len(gw)} goal moments, speed there: max {speed.max():.3f}, "
           f"mean {speed.mean():.4f} (still = < 0.05)")
 
     def batch(n):
@@ -76,9 +77,14 @@ def experiment(seed):
     zh, g, k = batch(20000)
     with torch.no_grad():
         p = critic(torch.cat([zh, g], 1)).squeeze(1)
-    print(f"           mean label {k.mean():.1f} pushes, mean prediction {p.mean():.1f}, "
+    if verbose: print(f"           mean label {k.mean():.1f} pushes, mean prediction {p.mean():.1f}, "
           f"at the goal itself (label 0) predicts {p[k == 0].mean():.2f}")
 
+    return world, agent, critic
+
+
+def experiment(seed):
+    world, agent, critic = build(seed)
     base = score(run_episodes(agent, start, goal), start, goal)
     agent.planner = CEM(cost=lambda zz, gg: critic(torch.cat([zz, gg], 1)).squeeze(1))
     crit = score(run_episodes(agent, start, goal), start, goal)
@@ -86,8 +92,9 @@ def experiment(seed):
     return base, crit
 
 
-results = []
-for seed in [0, 1, 2]:
-    t = time.time(); results.append(experiment(seed)); print(f"  ({time.time() - t:.0f}s)")
-report("LEARNED + Euclidean latent cost, no self-stop", [r[0] for r in results])
-report("LEARNED + hindsight critic, no self-stop", [r[1] for r in results])
+if __name__ == "__main__":
+    results = []
+    for seed in [0, 1, 2]:
+        t = time.time(); results.append(experiment(seed)); print(f"  ({time.time() - t:.0f}s)")
+    report("LEARNED + Euclidean latent cost, no self-stop", [r[0] for r in results])
+    report("LEARNED + hindsight critic, no self-stop", [r[1] for r in results])

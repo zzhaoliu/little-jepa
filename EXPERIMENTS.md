@@ -260,3 +260,66 @@ the imagined steps). Only two things vary between experiments:
     pushes at the goal itself vs 0.10 for seed 2, and it scored worst: a hint that how well
     the critic knows "here = 0" matters. Not proven (3 seeds).
   - The oracle's critic (E11) reached 96% with 1.5% pins: the remaining gap is the learned map.
+
+## E14. A look at the wall pins left after E13 (2026-11-05) `experiments/pins_look.py`
+- **Question:** E11 (true states + true physics) cut pins 25% -> 1.5%; E13 (learned) still has 6%.
+  Is the critic fooled by pinned states, or does the planner's imagination fail at the wall?
+- **Done:** same agents as E13 (3 seeds). For every pinned task (ends ON a wall, not within
+  0.05), ask the critic "pushes to go" at three spots: PINNED (where it ended), NEAR (0.03 per
+  axis from the goal toward the middle, still), GOAL (at the goal, still). Then let the planner
+  choose one more push from the pinned spot and score the outcome with the critic twice:
+  IMAGINED (predictor's z) and REAL (world steps, then encode).
+- **Result:** pins: 23 / 9 / 4 of 200 (seeds 0/1/2).
+  - Most pins are near misses: miss 0.05-0.08 in 23 of 36 (the goal hugs the wall).
+  - Critic rates pinned WORSE than near: 91% / 56% / 50%. The "fooled" cases are goals within
+    ~0.03 of the wall, where the pinned spot is about as close as NEAR (my probe was poorly
+    placed for those), so the critic is mostly not fooled.
+  - Critic's resolution is coarse: NEAR (0.04 away) is rated 2-5 pushes, GOAL ~0-0.7.
+  - **Imagined vs real, one push from the pin:** imagined outcome looks better than the real one
+    in 35 of 36 pins, by up to ~2 pushes (e.g. 3.4 imagined -> 5.7 real). Often the real outcome
+    equals the pinned value: the push did nothing.
+- **Concluded (tentative):**
+  - The pin is mainly an IMAGINATION failure at the wall: the planner picks pushes the
+    predictor says will help, but they don't move the dot (wall contact = abrupt dynamics).
+    Fits E11, where the true predictor + critic left only 1.5% pins.
+  - Missing control: is the imagined-vs-real gap bigger AT the wall than away from it? Without
+    it, "the predictor is worse at walls" is a hypothesis, not a finding.
+  - **Update after E15: this conclusion is NOT supported.** E15 finds the predictor no worse at
+    walls than its own encoder. And this look has a built-in bias (the "optimizer's curse"):
+    the planner picks, out of ~1500 candidates, the push whose IMAGINED outcome is best, so the
+    winner is the one whose imagination error happens to flatter it most. "Imagined looks
+    better than real" is expected for the chosen push ANYWHERE, not only at walls. The fair
+    control: the same gap for planner-chosen pushes away from walls.
+
+## E15. Is imagination worse at the wall? More data or more training? 5 seeds (2026-11-06) `experiments/predictor_walls.py`
+- **Question:** (1) control for E14: is the predictor's error larger at walls than in open
+  space? (2) does more data or more training reduce it?
+- **Done:** one fixed test set (world seed 999): 40,000 true transitions s_prev -> s0 -> s1
+  with random pushes. Real z1 = encode what happened; imagined z1' = predictor(encode(s0 obs),
+  push). A linear probe (straight-line read-out z -> x, y) fit on real z, half the set, scored on
+  the other half, gives errors in WORLD units. Split by where s0 is: open (> 0.1 from walls),
+  near wall, ON wall pushing INTO it, ON wall pushing AWAY. Grid: 30k / 120k records x 3k / 12k
+  training steps, 5 seeds each (20 trainings).
+- **Terms:** probe(real) = how precisely position can be read from a REAL z (the floor: the
+  imagination can't be judged finer than this). probe(imagined) = the same for imagined z.
+  Numbers = median position error, world units (the "reached" bar is 0.05; 1 pixel = 0.032).
+- **Result** (mean ± std over 5 seeds): training records touching a wall: ~14% in every setting.
+
+  | records | steps | open: real / imagined | near wall | ON wall, INTO | ON wall, AWAY |
+  |---|---|---|---|---|---|
+  | 30k (today) | 3k | 0.033 / 0.034 | 0.035 / 0.038 | 0.043 / 0.045 | 0.032 / 0.038 |
+  | 30k | 12k | 0.048 / 0.048 | 0.048 / 0.047 | 0.062 / 0.062 | 0.043 / 0.045 |
+  | 120k | 3k | 0.032 / 0.033 | 0.035 / 0.037 | 0.043 / 0.045 | 0.031 / 0.035 |
+  | 120k | 12k | 0.052 / 0.053 | 0.053 / 0.053 | 0.070 / 0.072 | 0.045 / 0.049 |
+
+- **Concluded:**
+  - **Imagination adds almost nothing on top of the floor** (imagined - real <= 0.006
+    everywhere). The predictor is about as good as the encoding it predicts. At this
+    resolution, walls are NOT where the predictor fails. E14's conclusion is withdrawn.
+  - **ON wall, pushing INTO it is the hardest place to READ position from z** (0.043 vs 0.033
+    open), for real z too. So the weak spot is the MAP (encoder), not the imagination.
+  - **More data: no change. More training: worse** (0.033 -> 0.048 open). Same story as E7: the
+    map gets less straight-line-readable as training goes on (the fold forms late).
+  - **The floor is ~1 pixel** (0.033 vs 1 pixel = 0.032), and the pins are misses of 0.05-0.08
+    (E14). So the precision we ask for (0.05) is about 1.5 pixels: the image resolution may be
+    the real limit. Not proven: a linear probe may read z worse than the critic does.
