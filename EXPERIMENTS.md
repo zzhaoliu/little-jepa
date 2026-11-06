@@ -346,3 +346,87 @@ the imagined steps). Only two things vary between experiments:
     11.1%). At 64x64, pins are most of what's left (4.5 of 5.9% failures).
   - So walls have a problem of their own, and it is not the predictor (E15) and not the pixel
     count (E16). Still unknown: what the agent DOES at the wall (look at the episodes).
+
+## E17. A look at pinned episodes, push by push, 32x32, 5 seeds (2026-11-06) `experiments/pins_episodes.py`
+- **Question:** what does the agent DO in episodes that end pinned? Three stories: (i) PRESS:
+  stays and pushes into the wall; (ii) TRIES: leaves and comes back; (iii) IDLE: stays, no push.
+- **Done:** E13 agent, all 200 tasks, every push and true state recorded. For each pinned
+  episode, on the wall it ends on: first touch (push number), leaves (times it left again),
+  into (mean push component INTO the wall while on it: +1 full into, -1 full away), along
+  (mean |push| along the wall), and the final miss split into normal (out from the wall) and
+  along. Control: of the REACHED wall-goal tasks, how many touched a wall on the way?
+- **Result:** 48 pinned episodes: **(ii) TRIES 30, (i) PRESS 18, (iii) IDLE 0.**
+  - While on the wall it pushes INTO it on average in 46 of 48 (into +0.01 to +0.62;
+    the other two: 0.00 and -0.10).
+  - Pushes along the wall are small (mostly 0.04-0.10), although sliding along is free here.
+  - Miss geometry: when the goal is 0.05-0.15 out from the wall, the dot sits on the wall
+    right "below" the goal (miss mostly normal, along ~0.01-0.03). When the goal hugs the wall
+    (< 0.035 out), the dot is on the wall but 0.04-0.08 off ALONG it.
+  - Control: 207 / 291 (71%) of REACHED wall-goal tasks also touched a wall on the way.
+- **Concluded:**
+  - **Touching the wall is normal; staying is the failure.** Most successes touch a wall too.
+  - **The agent keeps pushing into the wall**, in both stories. TRIES leaves and comes back;
+    PRESS never leaves. It does not slide along the wall toward the goal either.
+  - It is not idle: the planner actively chooses into-the-wall pushes. WHY is still open.
+    Leading guess: near the wall the map squeezes the strip between the wall and ~0.1 out
+    (E15: position is hardest to read there), so the critic sees little difference between
+    "on the wall" and "at the goal 0.06 out", and pressing (instantly still) looks as good.
+    (Refuted by E18.)
+
+## E18. Critic profile: does the critic see the wall-goal gap? 32x32, 5 seeds (2026-11-06) `experiments/critic_profile.py`
+- **Question:** E17's guess: the map squeezes the strip between the wall and a wall goal, so
+  the critic can't see the gap and "pressed and still" looks as good as the goal.
+- **Done:** E13 agents. For each goal, a STILL dot walked along the line from its nearest wall
+  out through the goal; u = signed distance from the goal (negative = toward the wall). At each
+  spot: critic(z_spot, z_goal) in pushes, and latent distance |z_spot - z_goal|. Wall goals
+  (70) vs centre goals (reference). Mirror test: for each wall goal (g out from the wall), three
+  spots at the SAME true distance g from the goal: ON the wall resting (zero previous push), ON
+  the wall pressing (previous push = full push into the wall), and the mirror spot g further out.
+- **Result** (means over tasks and 5 seeds):
+
+  | u (from goal) | -0.06 | -0.04 | -0.02 | 0 | +0.02 | +0.04 | +0.06 |
+  |---|---|---|---|---|---|---|---|
+  | wall goals: critic | 4.95 | 3.73 | 1.81 | 0.24 | 1.55 | 3.18 | 4.47 |
+  | wall goals: latent | 0.91 | 0.65 | 0.34 | 0.00 | 0.32 | 0.58 | 0.82 |
+  | centre goals: critic | 4.46 | 3.09 | 1.29 | 0.08 | 1.20 | 2.96 | 4.36 |
+
+  Mirror test (pushes to go): at goal 0.24; ON wall resting 3.54; ON wall pressing **4.75**;
+  mirror (same distance, out) 3.31. Wall spot rated better than its mirror: resting 48%
+  (a coin flip), pressing 20%.
+- **Concluded:**
+  - **Guess refuted. The critic and the map see the gap fine:** a clean V with its bottom at the
+    goal, as steep on the wall side as on the open side, close to the centre-goal curve.
+  - **Pressing is rated WORSE** (4.75 vs 3.54 resting): the critic does not reward the press.
+  - So for STILL states the cost is honest at the wall. The failure must be in PLANNING from
+    the wall: the moving states on the way out, multi-step imagination from a wall contact
+    (E15 tested one step only), or the search (CEM) itself. E11 (true imagination, critic on
+    true states) had 1.5% pins, so the CEM + summed-critic recipe can work.
+
+## E19. Swap test: learned vs true imagination at the pinned states, 32x32, 5 seeds (2026-11-06) `experiments/swap_imagination.py`
+- **Question:** is the multi-step (10-push) LEARNED imagination what keeps the dot pinned?
+- **Done:** E13 agents; the 48 states where their episodes end pinned (as E17). Two planners,
+  same CEM, same critic, only the imagination differs:
+  (A) learned: the predictor imagines z, push after push;
+  (B) true: the world's physics imagines the true state; each imagined step is rendered as
+  (previous imagined frame, new frame) + the push, encoded by the SAME encoder, scored by the
+  SAME critic (a diagnostic, not a fair agent: it uses the world's physics).
+  Measured: (1) the first push each one chooses at the pinned state (into the wall or out);
+  (2) rescue: 10 more real pushes planned by A or by B; reached the goal (< 0.05)?
+- **Result** (all 5 seeds pooled, 48 pinned states):
+
+  | imagination (same critic, same CEM) | first push INTO the wall | mean "into" | rescued in 10 pushes |
+  |---|---|---|---|
+  | (A) learned | 42 / 48 | +0.08 to +0.33 per seed | **7 / 48** (15%) |
+  | (B) true | 34 / 48 | -0.02 to +0.11 per seed | **32 / 48** (67%) |
+
+- **Concluded:**
+  - **The learned imagination is the main culprit.** Same critic, same search: true
+    imagination frees 2 in 3 pinned dots; learned imagination frees 1 in 7.
+  - B's first push still often points slightly into the wall, but weakly (mean ~+0.05 vs
+    ~+0.2); it leaves within the next pushes. The first push alone is not the full story.
+  - "Imagination" here = two things at once: the predictor's drift over 10 steps, AND the
+    critic reading PREDICTED z (it was trained only on real, encoded z). Not yet separated.
+  - 16 / 48 are not rescued even by B: what's left is for the search (CEM), the critic on
+    moving states, or 10 pushes being too few.
+  - Links to a parked idea: "chains of pushes in training, revisit if multi-step imagination
+    drifts" (IDEAS.md).
