@@ -469,3 +469,36 @@ the imagined steps). Only two things vary between experiments:
     similar, gentle plans, where tiny imagination errors decide the ranking. One small pattern
     fits: at pinned states, imagination flatters step 1 (-0.11) and under-rates later steps
     (+0.07), i.e. it slightly favours "stay now" over "pay off later". Untested.
+
+## E21. The plans CEM converges to: learned vs true imagination, 5 seeds (2026-11-06) `experiments/plan_compare.py`
+- **Question:** E20's random plans are ranked well, yet E19 rescues 7/48 vs 32/48. At the
+  END of CEM's 5 rounds, is the learned imagination misled ("bad money"), or does its CEM
+  simply not find the better plan ("search")?
+- **Done:** at each of the 48 pinned states, CEM with the same critic, twice: plan A found with
+  the LEARNED imagination, plan B found with the TRUE imagination (E19). Full 10-push plans
+  kept (new: CEM.last_plan, inspection only). Both plans scored in both worlds: imagined total
+  (critic summed over the 10 steps the predictor imagines) and real total (over the 10 steps
+  that really happen). Where reality prefers B: BAD MONEY if the learned imagination prefers A,
+  SEARCH if it prefers B too.
+- **Result:**
+
+  | plan | imagined total | real total | imagination flatters it by | first push into wall | total push size |
+  |---|---|---|---|---|---|
+  | A (learned) | 38.5 | 48.1 | **9.6** | +0.23 | 3.17 |
+  | B (true) | 41.8 | 44.4 | 2.6 | +0.07 | 2.67 |
+
+  Reality prefers B in 37 / 48. Of those: **BAD MONEY 28**, SEARCH 9.
+- **Concluded:**
+  - **Bad money, at the fine level.** The learned imagination rates its own plan better than
+    the truly better plan in 28 of 37 cases. The learner's Gresham reading was right; the place
+    was wrong (not gaps found by random plans, but errors FOUND BY THE SEARCH).
+  - **The search amplifies imagination errors about 10x:** random plans are flattered by about
+    0.1 push per step (E20); the plan CEM picks is flattered by about 1 per step (9.6 over 10).
+    Five rounds of "keep what looks best" select exactly the plans whose errors flatter them.
+    (ML name: model exploitation.)
+  - A's plans press harder into the wall (+0.23 vs +0.07) and push more overall.
+  - SEARCH (9 / 37) is a minor second cause.
+  - Not checked: whether A's chosen plans go off-map (E20 measured random plans only).
+  - Fix directions (general, not wall-specific): (1) a better multi-step imagination (train on
+    chains of pushes); (2) a planner that distrusts imagination where it is unsure (e.g. several
+    predictors, penalize plans where they disagree); (3) less aggressive search.

@@ -51,6 +51,7 @@ class CEM:
       -> first action (N, 2), inside the box.   Runs under torch.no_grad.
     Imagines `horizon` pushes, keeps the best `n_elites` of `n_samples`, refits, repeats
     `n_iters` times. Returns only the FIRST push (MPC: the agent replans every step).
+    last_plan: the full final plan (N, horizon, 2) of the latest call, for inspection only.
     """
 
     def __init__(self, horizon=10, n_samples=300, n_elites=30, n_iters=5, init_std=0.5, min_std=0.05, cost=None):
@@ -80,7 +81,8 @@ class CEM:
             best = cost.view(N, S).topk(self.n_elites, dim=1, largest=False).indices   # (N, E)
             elites = acts[torch.arange(N)[:, None], best]       # (N, E, H, 2): each dot picks its own rows
             mu, std = elites.mean(dim=1), elites.std(dim=1).clamp(min=self.min_std)  # floor: never 0
-        return torch.max(torch.min(mu[:, 0], high), low)       # MPC: only the FIRST push
+        self.last_plan = torch.max(torch.min(mu, high), low)  # inspection only; not used to act
+        return self.last_plan[:, 0]                            # MPC: only the FIRST push
 
 
 class OraclePredictor:
