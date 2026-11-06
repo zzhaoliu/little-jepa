@@ -10,6 +10,22 @@ alone (binomial noise at ~80% success). So differences like 15 vs 17 or 16 vs 17
 NOT evidence. Only big gaps (0 vs 16, 13 vs 20) are. Fix: an evaluation with many more
 tasks, several training seeds, and results split by task type.
 
+## Method rules (learned the hard way)
+
+1. **Enough tasks and seeds.** 200 fixed tasks, 5 training seeds for any comparison (E10, E13).
+2. **One change at a time.** E12 changed the critic's input AND the IC at once and could not
+   say which one caused the drop.
+3. **Test under the conditions where the failure happens.** A check run under easier or
+   different conditions can pass while the real case fails. E15 checked 1-step imagination of
+   RANDOM pushes; E20 checked 10-step imagination of RANDOM plans. Both looked fine. The
+   failure lives in the plans the SEARCH picks (E21), and an optimizer's picks are a biased
+   sample: they are chosen exactly where the model's errors flatter them. So reproduce the
+   failing situation first, including who chooses the inputs, then measure there.
+   (Same spirit as "train like you use it", applied to diagnosis.)
+4. **Every diagnosis needs a control.** E14 concluded "the predictor fails at the wall"
+   without comparing to open space; E15 withdrew it.
+5. **Thresholds in units that mean something** (pushes, world distance), not latent units.
+
 "Reached" = the dot's TRUE position ends within 0.05 of the goal. E4-E9 use 20 fixed goals
 (world seed 7); from E10 on, 200 fixed tasks from `eval.py` (seed 123).
 
@@ -502,3 +518,30 @@ the imagined steps). Only two things vary between experiments:
   - Fix directions (general, not wall-specific): (1) a better multi-step imagination (train on
     chains of pushes); (2) a planner that distrusts imagination where it is unsure (e.g. several
     predictors, penalize plans where they disagree); (3) less aggressive search.
+
+## E22. Do the plans CEM picks go into gaps of the map? 5 seeds (2026-11-06) `experiments/plan_offmap.py`
+- **Question:** E20 found no gaps for RANDOM plans. Rule 3: check where the failure happens,
+  i.e. the plans CEM picks (E21's plan A, and plan B for comparison).
+- **Done:** same 48 pinned states and plans as E21. Each plan imagined by the PREDICTOR; per
+  step: off-map (as E20: 1 = looks like a real z) and drift = |imagined z - real z| of the
+  same step (latent units; for scale, a 0.05 position offset is ~0.6-0.7 latent, E12).
+- **Result** (medians over 48 states):
+
+  | step h | 1 | 2 | 4 | 6 | 8 | 10 |
+  |---|---|---|---|---|---|---|
+  | off-map, plan A | 1.04 | 1.07 | 0.99 | 1.09 | 1.08 | 1.07 |
+  | off-map, plan B | 0.98 | 1.05 | 1.03 | 1.00 | 0.98 | 1.02 |
+  | drift, plan A | 0.25 | 0.37 | 0.54 | 0.67 | 0.76 | 0.87 |
+  | drift, plan B | 0.25 | 0.41 | 0.50 | 0.61 | 0.71 | 0.77 |
+
+- **Concluded:**
+  - **No gaps, even for the chosen plans.** Imagined z always look like real z (off-map ~1).
+    The learner's "gaps" reading is now refuted where it matters too.
+  - **Drift grows steadily with the horizon** (0.25 -> 0.87, i.e. from well under to more than
+    a 0.05-position-sized error), for BOTH plans, about equally.
+  - So the imagination is **plausible but wrong**: each imagined z is a real-looking state,
+    just not the one that will happen. Errors are about the same size for every plan; the
+    search picks the plan whose errors point in a flattering direction (E21).
+  - Consequence for fixes: a "does this z look real?" check would NOT catch it. Fixes must
+    make the imagination more accurate over many steps (chain training) or measure its
+    uncertainty (several predictors disagree).

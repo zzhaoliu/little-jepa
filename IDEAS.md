@@ -87,6 +87,23 @@ latent distance, so it drives to the wrong wall.
   arXiv 2601.00844): shape the map so latent distance ~ value, instead of a separate critic.
   AdaJEPA (2606.32026): the world model adapts during MPC (my "fix its own map" idea?).
 
+## Model exploitation (found 2026-11-06, E14-E21): a lesson to keep
+
+- Wall pins were not the map, the critic, the data amount or the pixel count. The PLANNER
+  exploited small errors of the learned 10-push imagination: random plans are flattered by
+  ~0.1 push per step, the plan CEM picks by ~1 per step (E20, E21). Any optimizer that
+  searches a learned model will find where the model is wrong in its favour.
+- Names: model exploitation (model-based RL); optimizer's curse; the general law is
+  Goodhart's law: "when a measure becomes a target, it stops being a good measure". The
+  imagined critic score is the measure; the search makes it the target.
+- So it is general, not about walls. Walls are just where a wrong plan costs the most
+  (a push into the wall is free to imagine and does nothing).
+- General defences: a better multi-step imagination (train on chains); a planner that
+  distrusts imagination where it is unsure (several predictors, penalize disagreement);
+  a gentler search. To understand more deeply: why do errors exist at all where the search
+  looks (the search goes where training data was thin?), and how do brains avoid it
+  (acting and checking: replanning every step is already a partial defence).
+
 ## Other
 
 Questions and ideas that are NOT the current task. Write them here, then let go.
