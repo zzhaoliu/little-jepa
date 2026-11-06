@@ -96,6 +96,10 @@ latent distance, so it drives to the wrong wall.
 - CAVEAT (2026-11-06, E23a/E24): two imagination fixes (10-step chain: drift halved;
   ensemble) left the same ~4-5% pin floor. E19 tested rescue from a pinned state, not
   avoiding the pin. Exploitation is real (E21), but may not be what CAUSES most pins.
+  RESOLVED (2026-11-07, E25): full episodes with true imagination halve wall pins (11 -> 5%
+  of wall goals, 5/5 seeds) and raise reached 81 -> 94%. So the learned imagination causes
+  about half; the rest remains with perfect imagination (critic or search). Open: what the
+  true imagination gets right that chains and ensembles did not supply (wall contact?).
 - Names: model exploitation (model-based RL); optimizer's curse; the general law is
   Goodhart's law: "when a measure becomes a target, it stops being a good measure". The
   imagined critic score is the measure; the search makes it the target.

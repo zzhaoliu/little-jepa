@@ -630,3 +630,32 @@ the imagined steps). Only two things vary between experiments:
     already pinned, not whether true imagination AVOIDS getting pinned in a full episode.
     "Imagination exploitation causes the pins" is now a weaker claim. The decisive test:
     full episodes planned with true imagination + the same critic.
+
+## E25. Full episodes with TRUE imagination, wall goals, 5 seeds (2026-11-07) `experiments/true_imagination_episodes.py`
+- **Question:** E19 tested RESCUE from an already pinned state. Does true imagination AVOID
+  pins in a normal 40-push episode? (Rule 3: test where the failure arises.) After E23a/E24
+  left a ~4-5% pin floor, this decides whether imagination causes the floor at all.
+- **Done:** E13 agent (32x32, one-step training, hindsight critic, no self-stop). The 70
+  wall-goal tasks, seeds 0-4. Two planners on the SAME tasks and seeds (paired): A = learned
+  imagination (the normal agent); B = true imagination (physics imagines, rendered, same
+  encoder, same critic; a diagnostic). Full episodes from the start.
+- **Result** (% of the 70 wall goals):
+
+  | planner | reached | pinned | per-seed pinned % | reached AND still |
+  |---|---|---|---|---|
+  | A: learned imagination | 80.9 ± 7.1 | 11.1 ± 7.7 | 24.3 / 14.3 / 4.3 / 2.9 / 10.0 | 78.0 |
+  | B: true imagination | **94.0** ± 4.2 | **4.9** ± 3.5 | 11.4 / 4.3 / 2.9 / 1.4 / 4.3 | **90.9** |
+
+  Paired: B has fewer pins AND more reached in all 5 seeds. Time: A ~1 min, B ~18 min per seed.
+- **Concluded:**
+  - **The learned imagination causes about half the wall pins** (11.1 -> 4.9% of wall goals)
+    and most of the other wall misses (reached 81 -> 94%). The paired 5/5 result is strong
+    even though the spreads overlap (the seeds differ a lot; within a seed, B always wins).
+  - **The other half is not the imagination:** B still pins 4.9% of wall goals, ~1.7% of all
+    tasks, about the level of E11's oracle with a true-state critic (1.5%). That remainder
+    belongs to the critic or the search.
+  - **Why didn't chains (E23a) or the ensemble (E24) close the A-B gap?** Unknown. The 10-step
+    chain halved drift on random plans, yet the gap stayed: whatever the true imagination gets
+    right that matters here (contact with the wall?), those fixes did not supply.
+  - E24's "floor questions E19" is resolved: imagination IS a main cause; our two fixes
+    just didn't fix the part that matters.
