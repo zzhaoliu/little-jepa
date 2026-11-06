@@ -430,3 +430,42 @@ the imagined steps). Only two things vary between experiments:
     moving states, or 10 pushes being too few.
   - Links to a parked idea: "chains of pushes in training, revisit if multi-step imagination
     drifts" (IDEAS.md).
+
+## E20. How does the 10-push imagination go wrong? Pinned vs open, 5 seeds (2026-11-06) `experiments/imagination_drift.py`
+- **Question:** (my reading) the critic misreads predicted z; (the learner's reading) the
+  predictor drifts into GAPS of the map where no real state encodes, the critic's score there
+  is meaningless, and plans that exploit it win ("bad money drives out good"). Is it either?
+- **Done:** E13 agents. PINNED = 48 states where episodes end pinned; OPEN = 500 states of the
+  same episodes after 20 pushes, > 0.15 from walls. From each, 64 random 10-push plans (like
+  CEM's first round: mean 0, std 0.5). Each imagined twice: learned (predictor) and real
+  (physics -> render -> encoder). Per step h: drift = probe position error of the imagined z
+  (world units); off-map = distance from the imagined z to the nearest of 50k real z, divided
+  by the same for held-out real z (1 = looks real, >> 1 = in a gap); flattery =
+  critic(imagined) - critic(real), pushes (negative = imagination looks better). Selection:
+  the plan with the best IMAGINED total, ranked by REAL total among the 64 (1 = truly best).
+  Pattern: correlation between pushing INTO the wall and flattery (pinned states).
+- **Result** (mean over 5 seeds):
+
+  | step h | 1 | 2 | 4 | 6 | 8 | 10 |
+  |---|---|---|---|---|---|---|
+  | drift, PINNED | 0.055 | 0.057 | 0.057 | 0.059 | 0.060 | 0.062 |
+  | drift, OPEN | 0.030 | 0.034 | 0.040 | 0.046 | 0.051 | 0.056 |
+  | off-map, PINNED | 1.07 | 1.07 | 1.05 | 1.02 | 1.04 | 1.01 |
+  | off-map, OPEN | 0.99 | 1.00 | 1.01 | 1.01 | 1.02 | 1.02 |
+  | flattery, PINNED | -0.11 | -0.06 | +0.02 | +0.06 | +0.07 | +0.07 |
+  | flattery, OPEN | -0.01 | -0.03 | -0.03 | -0.05 | -0.06 | -0.07 |
+
+  Imagined-best plan's real rank among 64: PINNED median 2 (in the real top 5: 98%); OPEN
+  median 1 (94%). Pattern correlation (pressing vs flattery): -0.07 (weak).
+- **Concluded:**
+  - **No gaps:** imagined z stay as close to real z as real z are to each other (off-map ~1).
+    The "gaps of the map" reading is refuted for these plans.
+  - **For random plans, imagination ranks well:** the imagined winner is a real top-5 plan in
+    98% of pinned states. Flattery is small (about 0.1 push per step).
+  - Drift at the wall is larger from step 1 (0.055 vs 0.030) and barely grows: the map's
+    weaker read-out at the wall (E15), not compounding.
+  - **This does not explain E19** (learned rescues 7/48, true 32/48). The difference must
+    appear where these random plans don't reach: CEM's LATER rounds, which narrow in on
+    similar, gentle plans, where tiny imagination errors decide the ranking. One small pattern
+    fits: at pinned states, imagination flatters step 1 (-0.11) and under-rates later steps
+    (+0.07), i.e. it slightly favours "stay now" over "pay off later". Untested.
