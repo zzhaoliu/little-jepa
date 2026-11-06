@@ -5,7 +5,6 @@ Convention 8: numpy crosses into torch ONLY in to_brain / to_world, at this door
 """
 import numpy as np
 import torch
-from data import cut_observations
 from brain import sigreg
 
 
@@ -77,9 +76,12 @@ class Agent:
         return to_world(push)
 
     def train(self, batches, steps, verbose=True, print_every=200, on_step=None):
-        """batches: an iterator of (frames (B, 3, res, res), pushes (B, 2, 2)) numpy records.
-        For each: cut_observations -> z_now, z_target (gradient through BOTH, convention 9)
-        loss = MSE(predictor(z_now, push), z_target) + lam * sigreg(cat(z_now, z_target), dirs)
+        """batches: an iterator of (frames (B, P+1, res, res), pushes (B, P, 2)) numpy records.
+        Observation t = frames [t-1, t] + the push between them, t = 1..P; z_t = encoder(obs t)
+        (gradient through ALL, convention 9). Chain of K = P - 1 steps: the predictor starts
+        from z_1 and continues on ITS OWN outputs; step k is compared with z_{1+k}.
+        loss = mean over k of MSE(prediction k, z_{1+k}) + lam * sigreg(all z, dirs)
+        (P = 2: the plain one-step loss, exactly as before.)
         -> log: dict of lists, keys "loss", "mse", "sigreg", "z_spread" (one value per step).
         verbose: print a line every print_every steps, so I can stop a run that looks wrong.
         on_step(step): optional, called after every step (e.g. to take snapshots of the map).
@@ -90,13 +92,17 @@ class Agent:
         log = {"loss": [], "mse": [], "sigreg": [], "z_spread": []}
         for _ in range(steps):
             frames, pushes = next(batches)
-            (now_f, now_p), (next_f, next_p), push = cut_observations(frames, pushes)
-            z_now = self.encoder(to_brain(now_f, self.device), to_brain(now_p, self.device))
-            z_target = self.encoder(to_brain(next_f, self.device), to_brain(next_p, self.device))
-            mse = ((self.predictor(z_now, to_brain(push, self.device)) - z_target) ** 2).mean()
+            frames, pushes = to_brain(frames, self.device), to_brain(pushes, self.device)
+            z = [self.encoder(frames[:, t - 1:t + 1], pushes[:, t - 1])
+                 for t in range(1, pushes.shape[1] + 1)]            # z_1 .. z_P
+            pred, mse = z[0], 0
+            for k in range(1, len(z)):                                 # chain: own outputs as input
+                pred = self.predictor(pred, pushes[:, k])
+                mse = mse + ((pred - z[k]) ** 2).mean() / (len(z) - 1)  # every step, equal weight
+            z_now = z[0]
             D = z_now.shape[1]
             dirs = torch.nn.functional.normalize(torch.randn(D, self.n_dirs, device=self.device), dim=0)
-            sr = sigreg(torch.cat([z_now, z_target]), dirs)          # fresh directions every step
+            sr = sigreg(torch.cat(z), dirs)                            # fresh directions every step
             loss = mse + self.lam * sr
             opt.zero_grad(); loss.backward(); opt.step()
             for k, v in (("loss", loss), ("mse", mse), ("sigreg", sr), ("z_spread", z_now.std(0).mean())):

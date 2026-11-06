@@ -6,14 +6,14 @@ A record = frames [A, B, C], pushes [p, q], states (answer key). Each frame stor
 import numpy as np
 
 
-def data_maker(world, n_records):
+def data_maker(world, n_records, n_pushes=2):
     """Sim only. Shared by every sim world: asks the world, assumes nothing about it.
 
     sample a state -> render A -> hold push p for ticks_per_act -> render B
-                              -> hold push q for ticks_per_act -> render C
-    -> frames (n, 3, res, res), pushes (n, 2, 2) = [p, q], states (n, 3, 4) at A, B, C
+                              -> hold push q for ticks_per_act -> render C ...
+    -> frames (n, P+1, res, res), pushes (n, P, 2), states (n, P+1, 4); P = n_pushes.
+    P = 2 (default): [A, B, C], one prediction step. P = K+1 allows a chain of K steps (E23).
     """
-    n_pushes = 2                                   # [A, B, C] = 2 pushes between 3 frames
     state = world.sample_states(n_records)         # any position, any speed: corners too
     states, pushes = [state], []
     for _ in range(n_pushes):
@@ -22,7 +22,7 @@ def data_maker(world, n_records):
             state = world.step(state, push)
         states.append(state)
         pushes.append(push)
-    states = np.stack(states, axis=1)              # (n, 3, 4)
+    states = np.stack(states, axis=1)              # (n, P+1, 4)
     frames = np.stack([world.render(states[:, t]) for t in range(n_pushes + 1)], axis=1)
     return frames, np.stack(pushes, axis=1), states
 

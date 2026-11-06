@@ -71,7 +71,7 @@ All numpy float32.
 ## Data
 | function | inputs | outputs | notes |
 |---|---|---|---|
-| `data_maker(world, n_records)` | a sim world; n_records (int) | frames (N, 3, res, res); pushes (N, 2, 2) = [p, q]; states (N, 3, 4) | sim only: sample state, render A, hold p k ticks, render B, hold q k ticks, render C |
+| `data_maker(world, n_records, n_pushes=2)` | a sim world; n_records (int); n_pushes P | frames (N, P+1, res, res); pushes (N, P, 2); states (N, P+1, 4) | sim only: sample state, render A, hold p k ticks, render B, hold q k ticks, render C, ... P = 2: one prediction step; P = K+1: a chain of K steps |
 | `cut_observations(frames, pushes)` | one batch of records | obs_now, obs_next: frames (N, 2, res, res) + action (N, 2) each; push (N, 2) | plumbing, Claude writes |
 | `batches(frames, pushes, batch_size)` | records (numpy) | endless iterator of (frames (B, 3, res, res), pushes (B, 2, 2)) | the loader; no states passed in: training never sees them |
 
@@ -93,4 +93,4 @@ All numpy float32.
 | `agent.judge_distance()` | (none) | (N,) numpy | JUDGE: latent distance now vs goal; belief, not truth; also for calibrating arrive_dist |
 | `agent.arrived()` | (none) | (N,) numpy bool | own judgment: distance < `arrive_dist` (0.1, calibrate later); checked BEFORE planning |
 | `agent.plan()` | (none) | push (N, 2) numpy | THINK: planner on the observed z; arrived dots get 0; remembers ONLY this last push |
-| `agent.train(batches, steps, verbose=True, print_every=200)` | iterator from `batches` (numpy) | loss log (dict of lists) | loss = MSE + λ·SIGReg; logs spread of z |
+| `agent.train(batches, steps, verbose=True, print_every=200)` | iterator from `batches` (numpy) | loss log (dict of lists) | loss = MSE + λ·SIGReg; logs spread of z. Chain length read from the records: P pushes -> the predictor rolls K = P-1 steps on its own outputs, MSE averaged over every step |

@@ -31,12 +31,13 @@ def explore(world):
     return np.stack(states, 1), np.stack(acts, 1)
 
 
-def build(seed, verbose=True, **world_kwargs):
+def build(seed, verbose=True, n_pushes=2, **world_kwargs):
     """Train JEPA + hindsight critic for one seed. -> world, agent (no self-stop), critic.
+    n_pushes: pushes per training record (2 = one-step training; 3 = 2-step chain, E23).
     world_kwargs: e.g. res=64, blob_px=2 (E16)."""
     torch.manual_seed(seed)
     world = PointMassWorld(seed=seed, **world_kwargs)
-    frames, pushes, _ = data_maker(world, 30000)
+    frames, pushes, _ = data_maker(world, 30000, n_pushes=n_pushes)
     agent = Agent(Encoder(world.res, 16), Predictor(16), CEM(), world.action_low, world.action_high,
                   arrive_dist=0.0)                          # never "arrived": no self-stop
     agent.train(batches(frames, pushes, batch_size=256), steps=3000, verbose=False)

@@ -83,3 +83,16 @@ def test_goal_forgotten_after_train_and_reset():
     assert agent._z_goal is None
     agent.receive_goal(W.render(W.sample_states(N))); agent.observe(W.reset(N)); agent.reset(N)
     assert agent._z_goal is None and agent._z_now is None
+
+
+def test_train_chain_runs():
+    """Records of 4 frames: train() uses a 2-step chain and still logs every step."""
+    from data import data_maker, batches
+    from world import PointMassWorld
+    from brain import Encoder, Predictor, CEM
+    from agent import Agent
+    w = PointMassWorld()
+    f, p, _ = data_maker(w, 64, n_pushes=3)
+    a = Agent(Encoder(w.res, 16), Predictor(16), CEM(), w.action_low, w.action_high)
+    log = a.train(batches(f, p, batch_size=16), steps=3, verbose=False)
+    assert len(log["mse"]) == 3

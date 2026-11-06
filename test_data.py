@@ -47,3 +47,9 @@ def test_batches():
     frames, pushes, states = data_maker(W, N)
     f, p = next(batches(frames, pushes, batch_size=2))
     check(f, (2, 3, R, R)); check(p, (2, 2, 2))
+
+
+def test_data_maker_longer_records():
+    """n_pushes = 3 -> 4 frames, 3 pushes: room for a 2-step chain (E23)."""
+    frames, pushes, states = data_maker(W, N, n_pushes=3)
+    check(frames, (N, 4, R, R)); check(pushes, (N, 3, 2)); check(states, (N, 4, 4))

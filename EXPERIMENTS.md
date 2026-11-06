@@ -545,3 +545,25 @@ the imagined steps). Only two things vary between experiments:
   - Consequence for fixes: a "does this z look real?" check would NOT catch it. Fixes must
     make the imagination more accurate over many steps (chain training) or measure its
     uncertainty (several predictors disagree).
+
+## E23. 2-step chain training, 32x32, 5 seeds (2026-11-06) `experiments/chain_training.py`
+- **Question:** does training the predictor on its own outputs (2-step chain) reduce pins?
+  Decision rule set before running: drop chain training if pins don't drop beyond the spread.
+- **Done:** E13 agent; only the training records change: 4 frames / 3 pushes instead of 3 / 2,
+  the predictor rolls 2 steps on its own outputs, MSE averaged over both steps (equal weights),
+  gradient through the chain. Same 30k records, 3000 steps, critic, planner, 200 tasks, seeds
+  0-4. Baseline = E16's 32x32 row (one-step training is bit-identical in the new code).
+- **Result:**
+
+  | training | all | wall goal | centre goal | pinned | per-seed pinned % | reached AND still |
+  |---|---|---|---|---|---|---|
+  | one-step (E16) | 89.5 ± 5.2 | 82.6 ± 9.1 | 93.2 ± 3.6 | 5.0 ± 4.1 | 13.0 / 4.5 / 2.0 / 2.5 / 3.0 | 83.8 |
+  | 2-step chain | 91.7 ± 2.4 | 81.4 ± 7.7 | 97.2 ± 2.0 | 4.9 ± 2.5 | 8.0 / 6.5 / 1.5 / 6.0 / 2.5 | 85.5 |
+
+- **Concluded:**
+  - **Pins did not drop (5.0 -> 4.9).** Seed by seed: down in 2, up in 2, same in 1. By the
+    rule: **drop chain training** as the pin fix.
+  - Side effect (not the question, so a hint only): centre goals 93 -> 97%, centre near misses
+    5.4 -> 2.5%. Confounded: records hold 33% more frames.
+  - Not checked: whether the 2-step chain actually reduced the 10-step drift (E22). If it
+    didn't, this tested "chain training as done" rather than "a better imagination".
