@@ -8,9 +8,11 @@ An agent that learns a world model from pictures only (SIGReg JEPA) and uses it 
 reach goal pictures: 20/20 in the point-mass world first, then maze, then 2-joint arm.
 
 ## Current task
-**Fill in the bodies, one class at a time: World -> Data -> Brain -> Agent.**
-Claude writes, I watch and predict. A class is done when its tests pass
-(`python -m pytest test_world.py -q`). Then: story 2 for real.
+**Hierarchy (from 2026-11-07): reading first.** HWM and H-JEPA (`papers/`), then finish
+LeCun's position paper. Decide the design from them before any code.
+Where we stand: E13 agent (hindsight critic on z) reaches ~89% of 200 tasks; ~half the
+remaining wall pins come from the learned imagination (E25). See EXPERIMENTS.md, IDEAS.md.
+Done before: all class bodies (World, Data, Brain, Agent), stories 1-2, E1-E25.
 
 ## Running
 Python with torch: `.venv/bin/python` (this folder's own venv, git-ignored; or conda env `lerobot`).
