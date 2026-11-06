@@ -562,8 +562,42 @@ the imagined steps). Only two things vary between experiments:
 
 - **Concluded:**
   - **Pins did not drop (5.0 -> 4.9).** Seed by seed: down in 2, up in 2, same in 1. By the
-    rule: **drop chain training** as the pin fix.
+    rule: drop the 2-STEP chain. Not "chain training" as a whole: the planner imagines 10
+    steps, so a 2-step chain still trains under different conditions than use (rule 3). E23a
+    tests the matching 10-step chain.
   - Side effect (not the question, so a hint only): centre goals 93 -> 97%, centre near misses
     5.4 -> 2.5%. Confounded: records hold 33% more frames.
   - Not checked: whether the 2-step chain actually reduced the 10-step drift (E22). If it
     didn't, this tested "chain training as done" rather than "a better imagination".
+
+## E23a. 10-step chain training (matches the planner's horizon), 32x32, 5 seeds (2026-11-06) `experiments/chain10.py`
+- **Question:** E23's 2-step chain didn't match the planner's 10-step imagination (rule 3).
+  Does a 10-step chain make the imagination better, and does that reduce pins?
+- **Done:** records of 12 frames / 11 pushes: the predictor rolls 10 steps on its own outputs,
+  MSE averaged over all 10. SAME total frames as the baseline (7500 x 12 = 30000 x 3).
+  Mechanism check: drift after h imagined random pushes (median |imagined z - real z|), for a
+  one-step and the chain-10 predictor, also in units of that model's typical real step (maps
+  are scaled differently, so only this is comparable). Pins vs E16's 32x32 row.
+- **Result:**
+
+  Drift, in units of one typical real step (mean over 5 seeds):
+
+  | after h pushes | 1 | 2 | 4 | 6 | 8 | 10 |
+  |---|---|---|---|---|---|---|
+  | one-step training | 0.07 | 0.11 | 0.15 | 0.18 | 0.20 | 0.22 |
+  | 10-step chain | 0.07 | 0.08 | 0.08 | 0.09 | 0.10 | 0.10 |
+
+  Per seed (0-4), reached / pinned %: chain-10: 13.5 / 31.0, 89.5 / 5.0, 92.0 / 4.5,
+  9.5 / 21.5, 89.0 / 8.0. One-step (E16): 79.5 / 13.0, 91.0 / 4.5, 93.5 / 2.0, 90.0 / 2.5,
+  93.5 / 3.0.
+- **Concluded:**
+  - **The imagination got much better:** 10-step drift halved (0.22 -> 0.10 steps), and it now
+    barely grows with the horizon. The chain did what it is meant to do.
+  - **Pins did not drop.** In the 3 healthy seeds pins are 5.0 / 4.5 / 8.0 vs 4.5 / 2.0 / 3.0
+    with one-step training. By the rule: **drop chain training as the pin fix.**
+  - **2 of 5 seeds broke** (reached 13.5% and 9.5%, many far misses). Cause unknown (unstable
+    training? fewer distinct records, 7.5k vs 30k? the critic?). Not looked at yet.
+  - A better imagination on RANDOM plans did not remove pins. Fits model exploitation
+    (Goodhart): reduce errors and the search still finds the ones that remain. The
+    ensemble (E24) attacks exploitation itself. Not proven: flattery on the CHOSEN plans of the
+    chain-10 agent was not measured.
