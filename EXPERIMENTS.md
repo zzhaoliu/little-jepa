@@ -601,3 +601,32 @@ the imagined steps). Only two things vary between experiments:
     (Goodhart): reduce errors and the search still finds the ones that remain. The
     ensemble (E24) attacks exploitation itself. Not proven: flattery on the CHOSEN plans of the
     chain-10 agent was not measured.
+
+## E24. Ensemble of 5 predictors, disagreement penalty, 32x32, 5 seeds (2026-11-06) `experiments/ensemble.py`
+- **Question:** does penalizing plans where 5 predictors disagree stop the search from
+  exploiting imagination errors, and so reduce pins? Rule: drop if pins don't drop beyond spread.
+- **Done:** one-step training; 5 predictors share the encoder (one map), different random
+  starting weights, trained together. Per imagined step the critic scores each member's z;
+  cost = mean + beta * std. beta = 1 fixed before running. Control: beta = 0 (average of the
+  5 imaginations, no penalty). Baseline: E16's 32x32 row.
+- **Result:**
+
+  | planner | all | centre goal | pinned | per-seed pinned % | reached AND still |
+  |---|---|---|---|---|---|
+  | single predictor (E16) | 89.5 ± 5.2 | 93.2 | 5.0 ± 4.1 | 13.0 / 4.5 / 2.0 / 2.5 / 3.0 | 83.8 |
+  | ensemble, beta = 1 | 89.1 ± 2.7 | 93.1 | 4.2 ± 0.5 | 4.5 / 3.5 / 4.0 / 5.0 / 4.0 | 81.1 |
+  | ensemble, beta = 0 | 90.4 ± 1.6 | 95.1 | 4.2 ± 1.1 | 2.5 / 3.5 / 5.0 / 5.5 / 4.5 | 85.2 |
+
+  Time: ~10 min per seed (single predictor ~1.5).
+- **Concluded:**
+  - **Pins did not drop beyond the spread** (5.0 -> 4.2). By the rule: **drop the ensemble as
+    the pin fix.**
+  - **The disagreement penalty adds nothing:** beta = 1 and beta = 0 give the same pins.
+  - What the ensemble does do: it removes the bad-seed outlier (seed 0: 13.0 -> 4.5) and
+    shrinks the seed spread (±4.1 -> ±0.5-1.1). More stable, not better on average.
+  - **A floor:** one-step, 2-step chain, 10-step chain (healthy seeds) and ensemble all leave
+    ~4-5% pins (~11-13% of wall goals). Four different imagination changes, same floor.
+  - **This questions E19's reading (rule 3 again).** E19 tested RESCUE from a state that was
+    already pinned, not whether true imagination AVOIDS getting pinned in a full episode.
+    "Imagination exploitation causes the pins" is now a weaker claim. The decisive test:
+    full episodes planned with true imagination + the same critic.

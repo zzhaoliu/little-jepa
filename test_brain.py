@@ -44,3 +44,14 @@ def test_cem():
 
 def test_oracle_predictor():
     check(OraclePredictor(PointMassWorld())(torch.rand(N, 4), torch.zeros(N, 2)), (N, 4))
+
+
+def test_ensemble_predictor():
+    """(N, D) in -> (K, N, D) out; (K, N, D) in -> each member continues its own z."""
+    from brain import EnsemblePredictor
+    ens = EnsemblePredictor(K=5, D=16)
+    z, a = torch.randn(4, 16), torch.randn(4, 2)
+    out = ens(z, a)
+    assert out.shape == (5, 4, 16)
+    assert ens(out, a).shape == (5, 4, 16)
+    assert not torch.allclose(out[0], out[1])                # different starting weights

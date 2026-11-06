@@ -93,6 +93,9 @@ latent distance, so it drives to the wrong wall.
   exploited small errors of the learned 10-push imagination: random plans are flattered by
   ~0.1 push per step, the plan CEM picks by ~1 per step (E20, E21). Any optimizer that
   searches a learned model will find where the model is wrong in its favour.
+- CAVEAT (2026-11-06, E23a/E24): two imagination fixes (10-step chain: drift halved;
+  ensemble) left the same ~4-5% pin floor. E19 tested rescue from a pinned state, not
+  avoiding the pin. Exploitation is real (E21), but may not be what CAUSES most pins.
 - Names: model exploitation (model-based RL); optimizer's curse; the general law is
   Goodhart's law: "when a measure becomes a target, it stops being a good measure". The
   imagined critic score is the measure; the search makes it the target.
@@ -103,6 +106,12 @@ latent distance, so it drives to the wrong wall.
   a gentler search. To understand more deeply: why do errors exist at all where the search
   looks (the search goes where training data was thin?), and how do brains avoid it
   (acting and checking: replanning every step is already a partial defence).
+
+- PARKED (2026-11-06, E23a): 10-step chain training broke 2 of 5 seeds (reached 13.5% and
+  9.5%, many far misses) while halving the drift. Candidate causes, unchecked: unstable
+  training through 10 own-output steps; fewer distinct records (7.5k vs 30k, same frames);
+  the critic built on that map. Look first (z_spread, probe R^2, critic at the goal) if
+  chains come back, e.g. per level in hierarchy.
 
 ## Other
 

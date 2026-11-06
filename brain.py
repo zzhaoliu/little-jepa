@@ -38,6 +38,24 @@ class Predictor(torch.nn.Module):
         return self.net(torch.cat([z, push], dim=1))                       # (N, D + 2) -> (N, D)
 
 
+class EnsemblePredictor(torch.nn.Module):
+    """K predictors, each from different random starting weights (E24). Where they disagree,
+    the imagination is unsure; a planner can penalize plans that go there.
+    z (N, D) -> every member predicts from the same z;  z (K, N, D) -> member k continues its
+    OWN imagination z[k]. push (N, 2). Output always (K, N, D).
+    Works unchanged in Agent.train (MSE broadcasts over members = their average) and in CEM
+    (the cost must then take (K, M, D) and return (M,))."""
+
+    def __init__(self, K=5, D=16, action_dim=2, hidden=128):
+        super().__init__()
+        self.members = torch.nn.ModuleList(Predictor(D, action_dim, hidden) for _ in range(K))
+
+    def forward(self, z, push):
+        if z.dim() == 2:
+            return torch.stack([m(z, push) for m in self.members])
+        return torch.stack([m(zk, push) for m, zk in zip(self.members, z)])
+
+
 def sigreg(z, dirs):
     """z (N, D), dirs (D, M) random unit directions -> scalar, 0 when z looks like an
     isotropic Gaussian. May simply reuse my_sigreg.py."""
