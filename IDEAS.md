@@ -117,6 +117,44 @@ latent distance, so it drives to the wrong wall.
   the critic built on that map. Look first (z_spread, probe R^2, critic at the goal) if
   chains come back, e.g. per level in hierarchy.
 
+## From the so101-hardware session (2026-11-11): read before designing hierarchy
+
+`~/Projects/so101-hardware/RESEARCH-NOTES.md`, R1-R5. All hypotheses unless marked measured.
+- R1: H-JEPA's upper levels lose information on purpose (sample states every s steps,
+  compress); the latent ACTION must cover all s steps ("states can be sampled, causes can't").
+  Hierarchy is temporal only; spatial/object abstraction is not explicit.
+- R2: no H-JEPA follow-up yet on real robots / action-free / language. Reading rule: does a
+  paper PLAN with the model, or IMITATE demonstrations?
+- R3: slow-feature collapse: with many scenes that are constant within an episode, a
+  scene-only z passes prediction AND marginal SIGReg. Not our risk in one point-mass world;
+  a real risk on diverse SO-101 data. Alarm: linear probe z -> joint angles.
+- R4: deployment challenges table. Our evidence on its #4 ("planner exploits model errors ->
+  ensemble penalty"): E24 measured the ensemble penalty adds NOTHING to pins here (beta 1 =
+  beta 0); it only stabilized seeds. E25: imagination causes ~half the wall pins.
+- R5: instruction -> goal as a learned energy over z_top (a goal = a SET of states), trained
+  by hindsight relabeling + contrast, shaped by steps-to-go. Our E13 critic is the measured,
+  single-modality version of the "shaped by steps-to-go" part (79 -> 88.5%).
+
+## Instruction -> goal energy E(s, z) (asked 2026-11-11; after hierarchy)
+
+- Meaning, defined operationally: two instructions mean the same iff the same world states
+  satisfy them (given the situation). The invariant is a SET of states, not a sentence.
+- E(s, z_goal | z_now) = steps-to-go from z_now into G(s). This is our E13 critic with the goal
+  picture swapped for a goal encoder h(s); h is one encoder per channel (text, audio, gesture,
+  picture), all into the same space.
+- Training (yes, it must be learned: word -> concept is a convention): hindsight relabeling.
+  Walk, then DESCRIBE the state reached at j in any channel or wording; label = j - i.
+  Paraphrases attached to the same end states get the same labels, so they are pushed to the
+  same ENERGY. That is the invariance we need: functional (same E), not identical vectors.
+- The concept space is not a third world: it is z_top, learned from observation alone. Language
+  is a pointer into it, learnable from few pairs because the concepts already exist.
+- Not invariant on their own: indexicals ("my", "that", "me") need z_now. Intention
+  ("I want my cup" -> fetch it) needs a model of the speaker. Unsaid constraints ("don't
+  break it") come from the fixed IC, not from E.
+- Toy test (later): point mass; synthetic instructions ("stop near the top wall", "top
+  edge, at rest") plus goal pictures. Hold out paraphrases AND one channel; test whether E
+  ranks states the same as for seen wordings.
+
 ## Other
 
 Questions and ideas that are NOT the current task. Write them here, then let go.

@@ -8,10 +8,8 @@ An agent that learns a world model from pictures only (SIGReg JEPA) and uses it 
 reach goal pictures: 20/20 in the point-mass world first, then maze, then 2-joint arm.
 
 ## Current task
-**Hierarchy (from 2026-11-07): reading first.** HWM and H-JEPA (`papers/`), then finish
-LeCun's position paper. Decide the design from them before any code.
-Where we stand: E13 agent (hindsight critic on z) reaches ~89% of 200 tasks; ~half the
-remaining wall pins come from the learned imagination (E25). See EXPERIMENTS.md, IDEAS.md.
+**Start with BOARD.md**: where I am, the agent part by part, conclusions, open questions.
+Next: hierarchy, after guided reading (`reading/PLAN.md`, run in its own session).
 Done before: all class bodies (World, Data, Brain, Agent), stories 1-2, E1-E25.
 
 ## Running
@@ -22,7 +20,8 @@ Run from this folder, e.g. `.venv/bin/python -m pytest -q`.
 - ARCHITECTURE.md (what the parts are), CONTRACTS.md (shapes + 9 conventions),
   STORIES.md (who calls what, when, why), IDEAS.md (parking lot)
 - world.py, data.py, brain.py, agent.py + test_*.py (skeletons; 24 tests, all failing)
-- EXPERIMENTS.md: every experiment, its question, result and conclusion
+- BOARD.md: one page of what is decided and concluded (read first after time away)
+- EXPERIMENTS.md: every experiment, its question, result and conclusion (the evidence)
 - my_sigreg.py (my own SIGReg, copied from the course), experiments/ (scripts; run with PYTHONPATH=.)
 
 ## Done tasks
