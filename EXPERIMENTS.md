@@ -738,3 +738,42 @@ the imagined steps). Only two things vary between experiments:
     "stay"). Both are bigger changes than one experiment.
   - Hint (1 seed): the "reached but not still" gap is the planner/critic not settling (wobble),
     not the push budget.
+
+## E28. TD critic (step rule, model-based best next push), sanity check: random walks only, 5 seeds (2026-11-17) `experiments/td_critic.py`
+- **Question:** before learning from own episodes (E27 showed hindsight labels need "first
+  arrival"), does a critic trained by the STEP RULE on the SAME data as E13 do at least as well?
+  Pass rule set before running: mean reached no more than 2 points below E13, no seed < 80%.
+- **Done:** round-0 agent (E13 world model, random data only), per seed. Same network and the same
+  examples as E13 (moment i, its real next moment, a still goal moment j >= i of the same walk).
+  Target = 0 if i == j, else 1 + min over candidates of V_slow(candidate, goal); candidates = the
+  REAL next z + 8 imagined next z (predictor(z_i, push): the zero push + 7 random pushes). V_slow =
+  copy of the critic refreshed every 400 steps; plain squared error; 20,000 steps (~2 min). Paired
+  with the E13 critic on the same encoder, predictor and 200 tasks. (Learner's choices: model-based
+  best next push, plain MSE, K = 8.)
+- **Result:**
+
+  | critic (same agent otherwise) | all | wall goal | centre goal | wall-goal pins | other miss (wall / centre) | reached AND still |
+  |---|---|---|---|---|---|---|
+  | E13 (hindsight j - i, asymmetric) | 89.9 ± 4.5 | 83.1 | 93.5 | 11.4 | 5.4 / 5.2 | 84.9 ± 4.5 |
+  | **TD (step rule)** | **97.5 ± 1.5** | **93.4** | **99.7** | **4.3** | 2.3 / 0.3 | **95.5 ± 1.8** |
+
+  Per seed reached: E13 82.0 / 91.5 / 90.5 / 89.5 / 96.0; TD 97.5 / 95.0 / 99.0 / 99.0 / 97.0
+  (better in 5 of 5). Critic numbers (20k walk examples): label j - i mean ~7.7, E13 ~5.2, TD
+  ~4.5 pushes; correlation E13 vs TD 0.96-0.97; TD at the goal itself 0.74-0.88 (E13 0.1-0.4).
+  Sanity rule: +7.6 points, lowest seed 95.0% -> **PASS**.
+- **Concluded:**
+  - **Best agent so far, from random data only:** 97.5% reached, 95.5% reached AND still, centre
+    goals 99.7%. Better than E26's own-episode loop (95.2 / 89.6) without any own episodes.
+  - **The stillness gap is mostly closed** (reached - still: 5.0 -> 2.0 points). Fits E27's hint
+    that the gap was the critic not rewarding an exact stop: "stay" is always a candidate, so a
+    state that can stop at the goal is valued below one that drifts past.
+  - **Same landscape, shorter and sharper:** TD agrees with E13 (corr 0.97) but says ~0.7 push
+    less on average (no detours: best next push instead of the walk's push).
+  - **Wall-goal pins 4.3% with LEARNED imagination** = the level E25 reached only with TRUE
+    imagination + the E13 critic (4.9%). So the "imagination share" of pins depends on the
+    critic too: a critic with no detours in its labels leaves less for the search to exploit.
+    How exactly is not measured (flattery was not recorded here).
+  - Known flaw, harmless so far: no "arrived" judgement, so the value AT the goal is ~0.8, not 0
+    (the moment before the goal, identical in z, has target 1). Precision did not suffer
+    (centre other-miss 0.3%).
+  - Next (agreed order): the E27 test, i.e. TD critic + own episodes: does it avoid the collapse?

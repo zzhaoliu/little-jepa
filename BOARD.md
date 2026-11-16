@@ -9,16 +9,17 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
 
 ---
 
-## 1. Where I am (2026-11-16)
+## 1. Where I am (2026-11-17)
 
-- **Agent today:** pixels -> JEPA world model -> CEM planner scoring with a hindsight critic,
-  and the world model retrained on its OWN episodes (2-3 rounds). Reaches **95%** of 200 tasks
-  (32x32, 5 seeds, ±1.6). Wall goals 93%, centre 96.5%. (Without own episodes: ~90%.)
-- **Remaining failure:** wall pins ~4% of wall goals (1.4% of all tasks) = the floor even with
-  perfect imagination (E25). It belongs to the critic or the search.
-- **Next:** decide (after E27's design flaw): close the pin question and go to hierarchy, or
-  first give the critic the step rule (TD), which E27 showed is needed to learn from own
-  episodes. Guided reading runs in its own session (`reading/PLAN.md`).
+- **Agent today:** pixels -> JEPA world model -> CEM planner scoring with a **TD critic** (step
+  rule, model-based best next push). From random data only it reaches **97.5%** of 200 tasks,
+  **95.5% reached AND still** (32x32, 5 seeds, ±1.5). Centre goals 99.7%, wall goals 93%.
+- **Two improvements not yet combined:** TD critic (E28) and the world model learning from its
+  own episodes (E26, 95.2% with the old critic).
+- **Remaining failure:** wall-goal pins 4.3% (1.5% of all tasks).
+- **Next:** the TD critic learns from own episodes too (E27's test, now with the step rule),
+  then the full pull loop (world model + critic). Then hierarchy. Guided reading runs in its own
+  session (`reading/PLAN.md`).
 
 ## 2. The agent, part by part
 
@@ -29,7 +30,7 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
 | Predictor | MLP: (z, push) -> next z, trained one step at a time | chains and ensembles didn't help pins (E23a, E24) | settled for now |
 | World-model data | 30k random records + the agent's own episodes, 2-3 rounds of play -> retrain | own states cut wall pins 11 -> 4%; same amount of random data doesn't (E26) | settled |
 | Training loss | prediction MSE + λ·SIGReg, λ = 1, 64 directions | λ=0 collapses, λ=10 loses position (E1) | settled |
-| Cost | hindsight critic on (z, z_goal): "pushes until there and still", asymmetric loss | beats latent distance 79 -> 88.5%, far misses -> 0 (E13) | settled |
+| Cost | TD critic on (z, z_goal): "pushes until there and still"; target 1 + min V_slow over {real next, stay, 7 imagined pushes}; plain MSE | same data as E13: 89.9 -> 97.5%, still 84.9 -> 95.5% (E28); hindsight critic beat latent distance 79 -> 88.5% (E13) | settled |
 | Planner | CEM, 10-push horizon, 300 samples, 5 rounds, start std 0.5, replan every push | start std 0.5 took the oracle 13 -> 16/20; more search didn't help (E4) | settled |
 | Stopping | none: every episode uses 40 pushes | self-stop needs its own threshold; removing it changed nothing (E13) | decided |
 | Goal | a picture of "there AND still" | my decision: no compromise on stillness | decided |
@@ -60,6 +61,12 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   in meaningful units (pushes). *(E12 vs E13)* — settled
 - Labels = first arrival, not any later moment; MSE learns the average, an asymmetric loss
   leans to the minimum. *(E9, E11)* — likely (asymmetric vs MSE is within noise)
+- **The step rule (TD) with the best next push beats counted labels on the same data**:
+  89.9 -> 97.5% reached, reached-AND-still 84.9 -> 95.5%, 5 of 5 seeds. Same landscape as E13
+  (corr 0.97) but without the walks' detours, and "stay" is always a candidate, so an exact stop
+  is valued. *(E28)* — settled
+- TD has no "arrived" judgement: its value AT the goal is ~0.8, not 0. Harmless so far. A proper
+  fix is a per-step cost that is 0 when arrived (LeCun's IC). *(E28)* — open
 
 ### C. Wall pins (the remaining failure)
 - Touching a wall is normal (71% of successes do); staying is the failure. The agent keeps
@@ -82,8 +89,10 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   and then stays, so j - i counts WAITING time ("19 pushes to go" while already there); the
   critic learns "at the goal = far" and the agent collapses (5% reached). Own-episode critic
   data needs "pushes to FIRST arrival": a threshold in pushes, or the step rule (TD). *(E27)* — settled
-- "Reached but not still" is the planner/critic not settling (wobble), not the push budget.
-  *(E27, seed 0 only; E11 oracle had the same gap with true state)* — likely
+- "Reached but not still" was the critic not rewarding an exact stop (wobble), not the push
+  budget: the TD critic closes most of it (gap 5.0 -> 2.0 points). *(E27 seed 0, E28)* — likely
+- With the TD critic, LEARNED imagination already pins only 4.3% of wall goals, the level E25 needed
+  TRUE imagination for. So the imagination's "share" of pins depended on the critic too. *(E28)* — likely
 
 ### D. Refuted (kept so I don't re-believe them)
 - "The predictor is worse at walls" *(E14, withdrawn by E15)*
@@ -126,6 +135,12 @@ mechanism and a general fix direction. 8. Stay at 32x32; bigger settings only to
    planner's own states.
 4. Why did 2 of 5 chain-10 seeds break? — parked
 5. Language goals: E(instruction, z) as the E13 critic with a text goal. — idea, after hierarchy
+6. My hypothesis: in a NEW task, most failure comes from the cost ("what counts as good, how close
+   to good"), less from a generally trained world model (humans predict well, but must learn what
+   good is). Support: E10/E11 (cost was the bottleneck), E26. Caveat: new kinds of contact also
+   break the world model (E26). — open
+7. TD critic: sanity check PASSED (E28, 97.5%). Next: learn from own episodes (E27's test), then
+   the full pull loop, then measure it against true pushes-to-go. — in progress
 
 ## 7. Glossary
 
