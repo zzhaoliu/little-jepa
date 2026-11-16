@@ -659,3 +659,82 @@ the imagined steps). Only two things vary between experiments:
     right that matters here (contact with the wall?), those fixes did not supply.
   - E24's "floor questions E19" is resolved: imagination IS a main cause; our two fixes
     just didn't fix the part that matters.
+
+## E26. Learn from my own episodes (on-policy data aggregation), 3 rounds, 32x32, 5 seeds (2026-11-16) `experiments/self_data.py`
+- **Question:** the world model has only seen RANDOM walks; the planner drives into states they
+  rarely visit (sustained pressing into walls) and exploits the errors there (E21, E25). Does
+  adding the planner's OWN episodes to the training data reduce wall pins?
+- **Done:** per seed, round 0 = the E13 agent (30k random records). Each round r = 1..3:
+  SELF branch: the round r-1 agent plays 200 TRAINING tasks (task seed 1000 + r, never the eval
+  tasks), 40 pushes each; episodes cut into records (3 frames / 2 pushes, 7,800 per round) and
+  added to the pool; JEPA retrained FROM SCRATCH (same seed, 3000 steps), critic retrained on the
+  new map (same exploration walks: only the world model's data changes). CONTROL branch: same pool
+  sizes, extra records are random walks. Pool: 30k -> 37.8k -> 45.6k -> 53.4k (own share at r3:
+  44%). Eval: the usual 200 tasks, same CEM randomness. Mechanism: FLATTERY of the plan CEM
+  picked at every eval step = (critic summed over the 10 steps that would really happen, via
+  TrueImagination) - (critic summed over the 10 imagined steps), / 10, pushes per step, split by
+  whether the dot touches a wall. Drop rule set before running: keep only if at r3 wall-goal
+  pins drop >= 3 points vs control AND are lower in >= 4 of 5 seeds.
+- **Result** (wall-goal pins = % of the 70 wall goals; mean over 5 seeds):
+
+  | branch | all reached | wall-goal pins | per seed (0-4) | flattery on wall | flattery open |
+  |---|---|---|---|---|---|
+  | round 0 (E13 agent) | 89.9 ± 4.5 | 11.4 ± 6.3 | 22.9 / 12.9 / 5.7 / 5.7 / 10.0 | +0.92 | +0.44 |
+  | self r1 | 94.9 | 6.0 ± 5.2 | 15.7 / 0.0 / 4.3 / 5.7 / 4.3 | +0.93 | +0.34 |
+  | control r1 | 88.5 | 16.0 ± 5.9 | 8.6 / 18.6 / 18.6 / 24.3 / 10.0 | +1.14 | +0.37 |
+  | self r2 | 94.1 | 4.0 ± 3.9 | 2.9 / 2.9 / 11.4 / 2.9 / 0.0 | +0.55 | +0.29 |
+  | control r2 | 92.7 | 10.6 ± 5.8 | 2.9 / 7.1 / 12.9 / 20.0 / 10.0 | +0.96 | +0.38 |
+  | **self r3** | **95.2 ± 1.6** | **4.0 ± 2.3** | 7.1 / 4.3 / 1.4 / 5.7 / 1.4 | **+0.55** | +0.34 |
+  | control r3 | 89.1 ± 3.6 | 9.7 ± 6.7 | 18.6 / 8.6 / 5.7 / 0.0 / 15.7 | +0.97 | +0.41 |
+
+  Self r3: wall goals 92.9%, centre 96.5%, pinned (of all) 1.4%, reached AND still 89.6%.
+  Drop rule: mean drop +5.7 points, lower in 4 of 5 seeds (seed 3: control 0.0 vs self 5.7) -> **KEEP**.
+- **Concluded:**
+  - **Learning from its own episodes removes the imagination's share of the wall pins.** Wall-goal
+    pins 11.4 -> 4.0%, wall goals reached 83 -> 93%. That is the level of E25's TRUE imagination
+    (4.9% pins, 94% wall goals): the A-B gap of E25 is closed. Best learned agent so far: 95.2%.
+  - **It is the agent's OWN states, not more data:** the control with the same pool sizes stays at
+    ~10-16% pins. Gain arrives at round 1 and saturates by round 2 (4.0 / 4.0).
+  - **The mechanism moved as predicted:** flattery on the wall 0.92 -> 0.55 push/step (control
+    stays ~1). Not a perfect per-seed predictor of pins (seed 3 control: 0 pins at +1.11).
+  - **Seeds became stable:** all-reached spread ±4.5 -> ±1.6.
+  - The remaining ~4% wall-goal pins = E25's floor with perfect imagination: they belong to the
+    critic or the search, not the world model. The critic here was still trained on random walks
+    only (the second half of "learn from your own errors").
+  - Why chains (E23a) and the ensemble (E24) failed and this works: they improved the model on
+    the SAME (random) states; the errors that mattered were in states only the planner visits.
+    Fits method rule 3 at the level of training data: train where you are used.
+
+## E27. The critic also learns from my own episodes, option (iii) (2026-11-16) `experiments/self_critic.py` — STOPPED after seed 0: design flaw
+- **Question:** E26 left ~4% wall-goal pins, the level of perfect imagination: critic or search.
+  The critic still learned from random walks only. Does adding the agent's own episodes to the
+  critic's data remove the rest? (Drop rule: B >= 2 points fewer wall-goal pins than A at r3,
+  in >= 4 of 5 seeds.)
+- **Done:** branches from the same E13 agent: A = E26's self loop; B = same, but the critic also
+  trains on all own practice episodes, each ending with 3 rest pushes (still by construction, no
+  threshold); label j - i to that end moment; half of each critic batch from own episodes.
+  Extra readout: reached-but-moving tasks split into LATE (first within 0.05 in the last 5
+  pushes) vs WOBBLE (arrived earlier, still moving at push 40).
+- **Result (seed 0):** A reproduces E26 exactly (r3: 94.0% reached, 7.1% wall-goal pins).
+  **B collapses from round 1: reached 7.5 / 7.0 / 5.0%.** Stopped. Diagnosis (seed 0, round-0
+  world model, so only the critic differs): 200 practice episodes; the dot first comes within
+  0.05 of where it finally rests after **3.9 pushes on average**, then stays there: **90% of all
+  own-episode moments are already within 0.05 of the end spot, yet carry labels of ~19 pushes**
+  on average. Critic at those moments: A 1.8 pushes, B 9.1; at the end spot itself A 0.19, B 1.69.
+  With the SAME world model, eval reached: A 88.5%, B 15.0%.
+  Wobble readout (seed 0 only): every reached-but-moving task is WOBBLE (round 0: 4.0%, A r3:
+  6.0%), none LATE.
+- **Concluded:**
+  - **Hindsight "j - i" measures waiting time, not distance, when the agent loiters.** A random
+    walk rarely stays near one spot, so j - i is a (detoured) distance. The planner arrives in ~4
+    pushes and then stays ~36 pushes near the goal, so most of its labels say "19 pushes to go"
+    for states that are already there. The critic learns "at the goal = far from it" and the
+    agent stops going anywhere. E9's detour problem in its worst form.
+  - Not a pin result: the design is wrong, so it says nothing about whether the critic's data
+    causes the last 4%.
+  - A correct version needs "pushes until FIRST arrival", which needs either a judgement of
+    arrival (a threshold, ideally in pushes) or the step rule with the best next push (TD /
+    Q-learning: hovering at the goal then costs ~0, because the best next push from there is
+    "stay"). Both are bigger changes than one experiment.
+  - Hint (1 seed): the "reached but not still" gap is the planner/critic not settling (wobble),
+    not the push budget.

@@ -155,6 +155,22 @@ latent distance, so it drives to the wrong wall.
   edge, at rest") plus goal pictures. Hold out paraphrases AND one channel; test whether E
   ranks states the same as for seen wordings.
 
+## Critic by the step rule (TD / Q-learning), parked 2026-11-16
+
+- Today's hindsight label j - i needs ONE walk that went all the way. Step rule:
+  V(s) target = 1 + V(s'), one recorded step is enough; values chain backward ("stitching").
+  Best-next-push version (Q-learning) gives the MINIMUM, not the walk's detours (E9's need).
+- Fits LeCun: position paper p.15 trains the critic from short-term memory of perceived OR
+  IMAGINED states, "similar to ... A2C". His objection is to MODEL-FREE RL (reward as the only
+  teacher, real trials as the only data), not to TD for a small critic on a learned world model.
+- Risks: errors propagate; "best next" is optimistic where data is thin (our exploitation again;
+  pessimism fixes it, our asymmetric loss = IQL's expectile idea); long chains compound (HWM:
+  GCIQL maze 85 -> 33% with horizon). Hierarchy shortens chains.
+- When: after hierarchy, or when the critic must learn from the agent's own episodes.
+  UPDATE (E27, 2026-11-16): that case came: own episodes loiter at the goal, so j - i labels
+  count waiting time and break the critic. The step rule with the best next push gives a
+  loitering state ~0 ("stay" is the best next push). Now the main reason to do it.
+
 ## Other
 
 Questions and ideas that are NOT the current task. Write them here, then let go.
