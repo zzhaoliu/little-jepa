@@ -64,6 +64,49 @@ Why each part looks this way, in one line each:
 5. One training example = a moment i of a walk, the real next moment i+1, and a rested
    moment j later in the same walk (the goal).
 
+### 2.1b The dataset, exactly (seed 0)
+- Walks: states (3000 walks, 31 moments, 4 numbers), pushes (3000, 30, 2). Each walk starts at a
+  random spot with a random speed. Before each push, a 15% chance starts a REST of 3 zero
+  pushes. Rests happen anywhere in a walk, not only at the end (only 15% of walks end in one).
+- Encoded once, before training: z (3000, 30, 16), z of moment t = encoder(frames t-1 and t,
+  push t-1). z_goal (3000, 30, 16), z_goal of moment t = encoder(frame t twice, zero push):
+  the "there, still" format the agent gets for a real task.
+- Goal moments: any moment right after 3 zero pushes. 12,726 of them, 4.2 per walk. The dot's
+  speed there is at most 0.025, so they are truly still.
+- One walk (walk 0, part):
+
+  | moment | push that led here | position | speed | goal? |
+  |---|---|---|---|---|
+  | 8 | (-0.44, -0.24) | (0.95, 0.64) | 0.216 | |
+  | 9 | (0, 0) | (0.91, 0.60) | 0.071 | |
+  | 10 | (0, 0) | (0.90, 0.58) | 0.023 | |
+  | 11 | (0, 0) | (0.89, 0.58) | 0.008 | GOAL |
+  | 12 | (+0.20, -0.19) | (0.91, 0.56) | 0.095 | |
+  | ... | | | | |
+  | 20-23 | (0, 0) x4 | (1.00, 0.77) | 0.005 -> 0.000 | GOAL x4 |
+
+- One training example = (z of moment i, z of moment i+1, z_goal of goal moment j, "is i = j?"),
+  with j drawn from the goal moments and i drawn uniformly from 1..j of the same walk.
+  E.g. j = 11, i = 8. 9% of examples have i = j (target 0). A batch = 1024 such examples.
+- Moments 20-23 show the weakness of 2.7.5: with j = 23 and i = 21 the dot is already there and
+  still, yet only i = j counts as 0. Walks rarely hover like this; the agent's own episodes do.
+
+### 2.1c Training, step by step
+The step rule is a TRAINING rule. At planning time the critic is just a function CEM calls on
+imagined z's.
+1. Step 0: the critic is a random network; it outputs about 0 for everything. The slow copy is
+   the same network.
+2. Steps 1-400: targets = 0 where i = j, and 1 + (about 0, clamped at 0) = about 1 everywhere
+   else. So it learns "0 at the goal, 1 elsewhere" (table 2.3, first row).
+3. Step 400, first refresh: the slow copy now says "about 1, a bit less at the goal".
+   Candidates that land near the goal now score lower than the others, so targets become
+   1 + (lower) for states one push from the goal and about 2 for the rest.
+4. Each refresh repeats this one push further out (rows 1200, 2000 of the table: ceilings of
+   ~3, then ~4.7).
+5. Every step: draw a batch -> compute targets with the slow copy (no gradient) -> squared
+   error between critic(z_i, z_goal) and target -> one Adam step on the critic only.
+   The encoder and predictor are frozen.
+
 ### 2.2 The step rule on ONE example (real numbers, seed 0)
 The dot is still at (0.30, 0.50). The goal: still at (0.50, 0.50), 0.20 to the right.
 
