@@ -60,3 +60,37 @@ def test_render_shows_wall_and_dot():
 
 def test_sample_states_outside_solid():
     assert not W.in_solid(W.sample_states(10000)[:, :2]).any()
+
+
+# ---- first contact along the path, not just where the dot lands (the user's three cases) ----
+# Within ONE tick the dot moves in a straight line (p += 0.1 * v, v fixed for that tick).
+# These call inner_wall(old, new) directly with a hand-made tick.
+
+def test_diagonal_from_the_side_hits_the_door_edge():
+    # starts left of the band at door height, moves up-right: enters the doorway at y = 0.588,
+    # then reaches y = 0.6 while inside the band -> the DOOR EDGE is touched first, not the face
+    old = np.array([[0.46, 0.58, 0.3, 0.3]], np.float32)
+    new = np.array([[0.49, 0.61, 0.3, 0.3]], np.float32)
+    s = W.inner_wall(old, new)[0]
+    assert abs(s[1] - W.DOOR_HI) < 1e-6 and s[3] == 0      # stopped on the edge, y-speed 0
+    assert abs(s[0] - 0.49) < 1e-6 and s[2] > 0            # x keeps going (slides along the edge)
+
+
+def test_corner_is_not_cut():
+    # starts below the door, lands inside the doorway (NOT solid), but the straight path crosses
+    # the face at y = 0.397 < 0.4: it would cut the corner of the lower block
+    old = np.array([[0.46, 0.38, 0.2, 0.4]], np.float32)
+    new = np.array([[0.48, 0.42, 0.2, 0.4]], np.float32)
+    s = W.inner_wall(old, new)[0]
+    assert abs(s[0] - LEFT_FACE) < 1e-6 and s[2] == 0      # stopped on the face, x-speed 0
+    assert abs(s[1] - 0.42) < 1e-6 and s[3] > 0            # y keeps going (slides up the face)
+
+
+def test_path_never_crosses_the_solid_wall():
+    # stronger than "never lands inside": 21 points along every tick's straight path
+    s, a = W.sample_states(5000), W.sample_actions(5000)
+    t = np.linspace(0, 1, 21)[:, None, None]
+    for _ in range(50):
+        n = W.step(s, a)
+        assert not W.in_solid((s[None, :, :2] + t * (n - s)[None, :, :2]).reshape(-1, 2)).any()
+        s = n

@@ -21,8 +21,12 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   taught as far, and the agent collapses (E27, E29 B). Here walks-only is enough (1-2 misses
   per 200), so this world can't show a fix HELPS; carried into the next world.
 - **Next (decided 2026-11-17):** grow the world step by step, one change at a time, fixing what
-  breaks. Now: **Two-Room** (inner wall + door; `docs/WORLD-TWO-ROOM.md`). Skeleton and tests
-  are written; the collision rule `TwoRoomWorld.inner_wall` is mine to write. Then E30: the
+  breaks. Now: **Two-Room** (inner wall + door; `docs/WORLD-TWO-ROOM.md`). World done: `TwoRoomWorld` with the collision rule
+  (Claude coded it, I specified and reviewed it; 12 tests pass). **Corrected
+  2026-11-18 (my catch):** "where it lands" can't tell which surface was touched first, and a
+  path can cut a wall corner while both ends are free (0.21% of random ticks, about as many as
+  door passages). The rule is now first contact along each tick's straight path; there are 3
+  new tests. Then E30: the
   current agent as-is, split same room / other room. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.
 - **Code:** cost terms and critic trainers now live in `jepa/cost.py` (moved, verified identical).
@@ -161,6 +165,16 @@ mechanism and a general fix direction. 8. Stay at 32x32; bigger settings only to
 7. TD critic: sanity PASSED (E28, 97.5%); + world model on own episodes 99.5% (E29 A). Critic on
    own episodes collapses: its data gives "0" only at the exact end moment (E29 B). Fix deferred
    to a world where walks fall short (maze). — open, carried
+8. Learning from failure without a list of failures: the agent should find its own weak spots
+   with signals it has on a real robot. Candidates: (a) surprise, predicted z vs seen z; (b)
+   TD error at play time; (c) not arrived by its own judgement; (d) disagreement between
+   predictors. Then it should practise there on purpose (frontier goals, Go-Explore style).
+   First test whether each signal actually flags true failures (sim has the answer key). —
+   open, raised 2026-11-18
+9. Transfer: newborn vs fine-tuned from the point mass on Two-Room. Measure it as data saved
+   (success vs number of walks), not as final success. Push-T and SO-101: which knowledge
+   transfers (low-level vision, self-motion) and which doesn't (objects, contact). — open,
+   raised 2026-11-18
 
 ## 7. Glossary
 

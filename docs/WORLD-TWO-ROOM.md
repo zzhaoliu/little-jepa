@@ -30,37 +30,64 @@ tick, comparing the state before the tick (old) with the state after (new).
 - Door: y in [0.4, 0.6], so 6 pixel rows are open. The rest of the band is solid.
 - Solid = inside the band (strictly) AND outside the door. Touching a face or a door edge is
   allowed. `in_solid(p)` answers this; it is already written.
-- Tunnelling check: the fastest a dot moves is 0.5 per axis, so 0.05 per tick, less than the
-  band's width (0.065). A dot can't jump over the wall in one tick, so checking only where it
-  lands is enough.
+- Float tolerance: `EPS = 1e-5`. float32(0.5 - 1/31) lands 1e-9 INSIDE the band, so a dot put
+  exactly on a face would count as inside without it.
 
-### The collision rule (yours to write: `TwoRoomWorld.inner_wall(old, new)`)
-For every dot whose NEW position is inside the solid wall:
-1. **It came from the side** (OLD x was outside the band: |old x - 0.5| >= 1/31):
-   it hit a FACE. Put x on the face of the side it came from (0.5 - 1/31 from the left,
-   0.5 + 1/31 from the right). Set vx = 0. Leave y and vy as they are, so it slides along
-   the wall.
-2. **It was already in the doorway** (OLD x inside the band): it hit a DOOR EDGE. Put y on the
-   edge it crossed (0.6 going up, 0.4 going down). Set vy = 0. Leave x and vx as they are.
+### Why checking only where the dot lands is NOT enough (found by the learner, 2026-11-18)
+1. Within ONE tick the dot moves in a straight line: `p += 0.1 v`, with v fixed for that tick.
+   Across the 5 ticks of one push the path bends, but only between ticks. Since the rule runs on
+   every tick, a velocity that turns during a push is handled.
+2. The outer walls are each a half-plane: if both ends of a straight segment are on the table
+   side, the whole segment is. So "clip where it lands" was exact for them.
+3. The space around the inner wall has corners (it is not convex). Both ends can be free while
+   the segment between them passes through solid wall. And when the end IS in solid wall, its
+   start alone does not say which surface was touched first.
+4. Three cases the landing-only rule got wrong (now tests):
+   - from the side at door height, moving diagonally: it enters the doorway first, then touches
+     the door EDGE (not the face);
+   - corner cut: it starts below the door, lands in the doorway (free), but crosses the face at
+     y < 0.4 on the way;
+   - measured: 0.21% of random ticks cut a corner (10,431 of 5M), about as many as the
+     ticks that change side (15,758). That is not rare compared with door passages.
+5. Still true: a dot can't jump the whole band in one tick (at most 0.05 per axis, band 0.065).
 
-This is the same rule as the outer walls: stop at the surface, lose the speed into it, keep
-the speed along it. Dots not inside the solid wall are left unchanged. Return float32.
+### The collision rule (`TwoRoomWorld.inner_wall(old, new)`): first contact
+The solid wall is two boxes: the lower block (band x, y < 0.4) and the upper block (band x,
+y > 0.6). For every dot, follow the straight segment old -> new (t from 0 to 1):
+1. For each box, find when the segment enters it (if ever), from 0 to 1. A segment is inside a
+   box when it is inside BOTH the box's x-range and its y-range, so it enters when the LATER of the
+   two ranges is entered. That later axis is the surface it touched first: x means a face, y means
+   a door edge. (The "slab method" for ray-box tests.)
+2. Take the earliest entry of the two boxes. No entry in [0, 1) means no contact: leave the dot.
+3. On contact: put that axis's coordinate on the surface touched, and set that axis's speed to 0.
+   Leave the other axis's coordinate (the NEW one) and speed, so the dot slides for the rest of the
+   tick. Sliding along a face or a door edge can't enter solid wall.
+4. Exactly at a corner (both entries at the same time): either choice; say which one in the code.
+5. Use `EPS` as in `in_solid`. Return float32.
 
-`tests/test_two_room.py` checks seven cases:
+This is the same rule as the outer walls: stop at the surface, lose the speed into it, keep the
+speed along it. Only now we find the surface by the path, not by the landing point.
+
+`tests/test_two_room.py` checks ten cases about the wall:
 - blocked from the left;
 - blocked from the right;
 - sliding along the wall;
 - passing through the door;
 - door edges blocking inside the doorway;
+- diagonal from the side hitting the door edge;
+- no corner cut;
 - never landing inside the solid wall (5000 random dots, 50 ticks);
+- the path never crossing the solid wall (21 points per tick);
 - outer walls unchanged.
+`inner_wall` (written by Claude at the learner's request, 2026-11-18) passes all 12. The
+landing-only rule fails the 3 new ones.
 
 ## 4. Constraints and where each is enforced
 | Constraint | Where |
 |---|---|
 | push inside [-1, 1]^2 | `PointMassWorld.step`: `np.clip(action, ...)` |
 | dot on the table | `PointMassWorld.step`: clip to [0, 1], speed on that axis 0 |
-| dot not inside the inner wall | `TwoRoomWorld.inner_wall` (yours) |
+| dot not inside the inner wall, path never through it | `TwoRoomWorld.inner_wall` |
 | start states and data never inside the wall | `TwoRoomWorld.sample_states` redraws bad ones |
 
 ## 5. What the camera shows
