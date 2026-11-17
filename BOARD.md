@@ -1,6 +1,7 @@
 # Board: what I know, in one page
 
-Read this first after time away. EXPERIMENTS.md is the full log (evidence); IDEAS.md is the
+Read this first after time away. MILESTONE-1.md explains the current agent and the test
+toolkit slowly (TD critic with real numbers). EXPERIMENTS.md is the full log (evidence); IDEAS.md is the
 parking lot (not yet decided). This board holds only what is DECIDED or CONCLUDED, one line
 each, with the experiments behind it. Updated after every experiment or decision.
 
@@ -11,15 +12,18 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
 
 ## 1. Where I am (2026-11-17)
 
-- **Agent today:** pixels -> JEPA world model -> CEM planner scoring with a **TD critic** (step
-  rule, model-based best next push). From random data only it reaches **97.5%** of 200 tasks,
-  **95.5% reached AND still** (32x32, 5 seeds, ±1.5). Centre goals 99.7%, wall goals 93%.
-- **Two improvements not yet combined:** TD critic (E28) and the world model learning from its
-  own episodes (E26, 95.2% with the old critic).
-- **Remaining failure:** wall-goal pins 4.3% (1.5% of all tasks).
-- **Next:** the TD critic learns from own episodes too (E27's test, now with the step rule),
-  then the full pull loop (world model + critic). Then hierarchy. Guided reading runs in its own
-  session (`reading/PLAN.md`).
+- **Agent today:** pixels -> JEPA world model (retrained on its OWN episodes, 3 rounds) -> CEM
+  planner scoring with a **TD critic** (step rule, model-based best next push; critic data =
+  random walks). Reaches **99.5%** of 200 tasks, **95.9% reached AND still**, wall goals 99.1%,
+  wall-goal pins 0.6% (32x32, 5 seeds). (E29 branch A)
+- **Open:** the critic still cannot learn from own episodes. The way its data is built gives
+  "0 pushes to go" only to the exact rested end moment, so "already there but hovering" is
+  taught as far, and the agent collapses (E27, E29 B). Here walks-only is enough (1-2 misses
+  per 200), so this world can't show a fix HELPS; carried into the next world.
+- **Next (decided 2026-11-17):** grow the world step by step, one change at a time, fixing what
+  breaks: first an inner wall with a door (maze step 1), later more. The critic-from-own-
+  episodes question gets tested where walks fall short by nature. Guided reading runs in its
+  own session (`reading/PLAN.md`).
 
 ## 2. The agent, part by part
 
@@ -28,9 +32,9 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
 | World | 2D point mass with friction and walls, 32x32 pixels, pushes held 5 ticks | simplest world with walls and inertia | settled |
 | Encoder | MLP: 2 frames + previous push -> z (16 numbers) | one frame can't show velocity (E1 probe: vx .94, vy .88) | settled |
 | Predictor | MLP: (z, push) -> next z, trained one step at a time | chains and ensembles didn't help pins (E23a, E24) | settled for now |
-| World-model data | 30k random records + the agent's own episodes, 2-3 rounds of play -> retrain | own states cut wall pins 11 -> 4%; same amount of random data doesn't (E26) | settled |
+| World-model data | 30k random records + the agent's own episodes, 3 rounds of play -> retrain | own states cut wall pins 11 -> 4% (E26), with TD critic 4.3 -> 0.6% (E29); same amount of random data doesn't | settled |
 | Training loss | prediction MSE + λ·SIGReg, λ = 1, 64 directions | λ=0 collapses, λ=10 loses position (E1) | settled |
-| Cost | TD critic on (z, z_goal): "pushes until there and still"; target 1 + min V_slow over {real next, stay, 7 imagined pushes}; plain MSE | same data as E13: 89.9 -> 97.5%, still 84.9 -> 95.5% (E28); hindsight critic beat latent distance 79 -> 88.5% (E13) | settled |
+| Cost | TD critic on (z, z_goal), trained on random walks only: "pushes until there and still"; target 1 + min V_slow over {real next, stay, 7 imagined pushes}; plain MSE | same data as E13: 89.9 -> 97.5%, still 84.9 -> 95.5% (E28); hindsight critic beat latent distance 79 -> 88.5% (E13) | settled |
 | Planner | CEM, 10-push horizon, 300 samples, 5 rounds, start std 0.5, replan every push | start std 0.5 took the oracle 13 -> 16/20; more search didn't help (E4) | settled |
 | Stopping | none: every episode uses 40 pushes | self-stop needs its own threshold; removing it changed nothing (E13) | decided |
 | Goal | a picture of "there AND still" | my decision: no compromise on stillness | decided |
@@ -65,8 +69,19 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   89.9 -> 97.5% reached, reached-AND-still 84.9 -> 95.5%, 5 of 5 seeds. Same landscape as E13
   (corr 0.97) but without the walks' detours, and "stay" is always a candidate, so an exact stop
   is valued. *(E28)* — settled
-- TD has no "arrived" judgement: its value AT the goal is ~0.8, not 0. Harmless so far. A proper
-  fix is a per-step cost that is 0 when arrived (LeCun's IC). *(E28)* — open
+- **What the TD critic actually learns** (seed 0, `td_example.py`): the right ORDER (farther =
+  worse) but numbers ~2-3 pushes too high vs the brute-force truth (4.3 vs 2 at d = 0.05; 7.6 vs 5
+  at 0.7): it values "best of 8 random pushes", not the best push. A deep narrow pit at the goal
+  (0.6 -> 4.3 within 0.05) is what rewards an exact stop. The planner only needs the order.
+  *(MILESTONE-1 2.3-2.4)* — likely (one seed)
+- **TD without an "arrived" judgement can't learn from own episodes**: hovering near the goal
+  is taught ~5-6 pushes, the critic's well becomes a spike (0.02 from the goal already looks
+  far), the agent collapses (99.5 -> 32%). Harmless on random walks (they rarely hover), fatal on
+  the agent's own data. Cause = how the data is built: the only "0" is the exact rested end
+  moment. Fix options (what counts as 0; which goal an episode is paired with) — open, carried
+  to the maze. *(E28, E29)* — settled (cause); fix — open
+- **With the TD critic, the world model learning from own episodes removes almost all remaining
+  wall pins** (4.3 -> 0.6%), as the learner predicted. *(E29 A)* — settled
 
 ### C. Wall pins (the remaining failure)
 - Touching a wall is normal (71% of successes do); staying is the failure. The agent keeps
@@ -125,6 +140,8 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
 happens, including who picks the inputs. 4. Every diagnosis needs a control. 5. Thresholds in
 meaningful units. 6. Set the drop rule BEFORE running. 7. Stop a rabbit hole when I can name the
 mechanism and a general fix direction. 8. Stay at 32x32; bigger settings only to verify something.
+9. Never recompute what a seed already has: the round-0 agent is cached (`round0(seed)` in
+`experiments/td_critic.py`, out/cache/; reload verified identical, 140 s -> 1 s).
 
 ## 6. Open questions (most important first)
 
@@ -139,8 +156,9 @@ mechanism and a general fix direction. 8. Stay at 32x32; bigger settings only to
    to good"), less from a generally trained world model (humans predict well, but must learn what
    good is). Support: E10/E11 (cost was the bottleneck), E26. Caveat: new kinds of contact also
    break the world model (E26). — open
-7. TD critic: sanity check PASSED (E28, 97.5%). Next: learn from own episodes (E27's test), then
-   the full pull loop, then measure it against true pushes-to-go. — in progress
+7. TD critic: sanity PASSED (E28, 97.5%); + world model on own episodes 99.5% (E29 A). Critic on
+   own episodes collapses: its data gives "0" only at the exact end moment (E29 B). Fix deferred
+   to a world where walks fall short (maze). — open, carried
 
 ## 7. Glossary
 

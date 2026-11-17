@@ -23,7 +23,7 @@ K, STEPS, COPY_EVERY, BATCH = 8, 20000, 400, 1024
 
 
 def train_critic_td(world, enc, predictor, walks, seed=0, verbose=True, extra=None, extra_frac=0.5,
-                    log=None):
+                    log=None, on_copy=None):
     """-> critic (same shape as E13's). extra: optional own episodes (states, pushes) with rests."""
     torch.manual_seed(seed)
     sources = []
@@ -68,6 +68,8 @@ def train_critic_td(world, enc, predictor, walks, seed=0, verbose=True, extra=No
             slow.load_state_dict(critic.state_dict())
             if log is not None:
                 log.append((step + 1, loss.item(), target.mean().item()))
+            if on_copy is not None:
+                on_copy(step + 1, critic)                               # e.g. snapshots for teaching
     if verbose:
         zh, zn, g, at_goal = batch(20000)
         with torch.no_grad():
@@ -75,6 +77,39 @@ def train_critic_td(world, enc, predictor, walks, seed=0, verbose=True, extra=No
         print(f"  seed {seed}: TD critic mean prediction {p.mean():.1f} pushes, at the goal itself "
               f"{p[at_goal].mean():.2f}, last loss {loss.item():.2f}", flush=True)
     return critic
+
+
+def round0(seed):
+    """The round-0 agent of E28/E29 (build + TD critic on walks), cached in out/cache/ after the
+    first call: same seed -> same weights, so later experiments load it instead of retraining
+    (~3-4 min per seed). The 30k frames are re-made from the world seed (1 s; too big to store)
+    and checked against the stored pushes. -> world, agent, critic_td, keep (frames, pushes, walks)."""
+    import os
+    from world import PointMassWorld
+    from data import data_maker
+    from brain import Encoder, Predictor, CEM
+    from agent import Agent
+    path = f"out/cache/r0_seed{seed}.pt"
+    if not os.path.exists(path):
+        keep = {}
+        world, agent, _ = build(seed, verbose=False, keep=keep)
+        critic = train_critic_td(world, agent.encoder, agent.predictor, keep["walks"], seed, verbose=False)
+        os.makedirs("out/cache", exist_ok=True)
+        torch.save(dict(enc=agent.encoder.state_dict(), pred=agent.predictor.state_dict(),
+                        critic=critic.state_dict(), pushes=keep["pushes"], walks=keep["walks"],
+                        rng=world.rng.bit_generator.state), path)
+        return world, agent, critic, keep
+    c = torch.load(path, weights_only=False)
+    world = PointMassWorld(seed=seed)
+    frames, pushes, _ = data_maker(world, 30000, n_pushes=2)
+    assert np.array_equal(pushes, c["pushes"]), "data_maker changed: delete out/cache/"
+    world.rng.bit_generator.state = c["rng"]                     # as if explore() had run
+    agent = Agent(Encoder(world.res, 16), Predictor(16), CEM(), world.action_low, world.action_high, arrive_dist=0.0)
+    agent.encoder.load_state_dict(c["enc"]); agent.predictor.load_state_dict(c["pred"])
+    critic = torch.nn.Sequential(torch.nn.Linear(32, 128), torch.nn.ReLU(),
+                                 torch.nn.Linear(128, 128), torch.nn.ReLU(), torch.nn.Linear(128, 1))
+    critic.load_state_dict(c["critic"])
+    return world, agent, critic, dict(frames=frames, pushes=pushes, walks=c["walks"])
 
 
 if __name__ == "__main__":

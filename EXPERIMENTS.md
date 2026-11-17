@@ -777,3 +777,49 @@ the imagined steps). Only two things vary between experiments:
     (the moment before the goal, identical in z, has target 1). Precision did not suffer
     (centre other-miss 0.3%).
   - Next (agreed order): the E27 test, i.e. TD critic + own episodes: does it avoid the collapse?
+
+## E29. TD critic + own episodes (E27's test with the step rule), 3 rounds, 5 seeds (2026-11-17) `experiments/td_self.py`, look: `experiments/td_self_look.py`
+- **Question:** (1) does the TD critic learn from own episodes without E27's collapse (branch B)?
+  (2) learner's prediction: the remaining wall pins come from the predictor not knowing planner
+  states, so the world model learning from own episodes removes them (branch A vs round 0).
+- **Done:** round 0 = E28 agent (TD critic, random data). Both branches: world model learns from
+  own episodes as in E26. A: TD critic on walks only. B: TD critic on walks + all own practice
+  episodes (40 pushes + 3 rests, end = goal moment; half of each batch). Seeds run as parallel
+  processes (1 thread; round 0 reproduces E28 exactly). Rules set before: NO COLLAPSE (B >= A - 2,
+  no seed < 80%), HELPS (B pins >= 2 points lower, 4 of 5 seeds). Loiter value = critic on
+  own-episode moments already within 0.05 of the end spot.
+- **Result:**
+
+  | branch | reached | reached AND still | wall goals | wall-goal pins | per seed | loiter value |
+  |---|---|---|---|---|---|---|
+  | round 0 (E28) | 97.5 | 95.5 | 93.4 | 4.3 | 4.3 / 7.1 / 1.4 / 0.0 / 8.6 | - |
+  | A r1 | 98.3 | 95.4 | 96.6 | 2.0 | 2.9 / 1.4 / 0.0 / 2.9 / 2.9 | 1.76 |
+  | A r2 | 98.6 | 95.5 | 96.6 | 2.3 | | 1.72 |
+  | **A r3** | **99.5** | **95.9** | **99.1** | **0.6** | 0.0 / 0.0 / 1.4 / 0.0 / 1.4 | 1.72 |
+  | B r1 | 44.3 | 33.5 | 62.0 | 21.1 | | 6.40 |
+  | B r3 | 31.8 | 25.0 | 54.9 | 23.4 | | 5.30 |
+
+  NO COLLAPSE: FAIL (B 31.8 vs A 99.5). HELPS: NO.
+  Look (seed 0, SAME world model, only the critic differs; still = previous push 0, pushed =
+  previous push of size 0.3; pushes to go at distance d from the goal):
+
+  | d | 0 | 0.02 | 0.05 | 0.1 | 0.2 | 0.3 |
+  |---|---|---|---|---|---|---|
+  | A still / pushed | 0.65 / 2.33 | 2.29 / 2.88 | 4.18 / 4.27 | 5.26 | 5.70 | 6.24 |
+  | B still / pushed | 0.98 / 5.51 | 4.64 / 5.60 | 5.91 / 5.92 | 6.45 | 6.86 | 7.27 |
+
+  Eval with the same world model: A 97.5%, B 34.0%.
+- **Concluded:**
+  - **Learner's prediction (2) confirmed:** with the TD critic, the world model learning from its
+    own episodes takes wall-goal pins 4.3 -> 0.6% and reached 97.5 -> 99.5% (A r3). Best agent so
+    far: 99.5% reached, 95.9% reached AND still, wall goals 99.1%.
+  - **(1) B still collapses**, even with the step rule. Loitering states near the goal are taught
+    ~5-6 pushes. The look shows what that does to the critic: its well around the goal becomes a
+    SPIKE. Only "exactly at the goal and still" is low (0.98); 0.02 away is already 4.6, and from
+    0.05 to 0.3 the value rises only 1.4 pushes (A: 2.1). Any recent push at the goal reads 5.5
+    (A: 2.3). Near looks as far as far: the planner loses its slope and wanders.
+  - Cause: no ARRIVAL judgement. The step rule charges 1 per push until the exact rested goal
+    moment, so states that are effectively there (hovering, resting before the last rest) are
+    counted as away. The learner's "the 3 rests poison the data" is part of it (at the goal: B 0.98
+    vs A 0.65); the long hover before the rests multiplies it.
+  - Fix: a fixed arrival judgement (IC): target = 0 when the state is close to the goal and still.
