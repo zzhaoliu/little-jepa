@@ -19,7 +19,7 @@
     - **planner**: (z now, z goal) -> action. Swappable (CEM/MPC today, something from
       a paper tomorrow, maybe a trained policy later)
     - **cost** (`jepa/cost.py`, added 2026-11-17): (imagined z, z goal [, push]) -> how bad,
-      per imagined step. Fixed terms (IC: energy; later safety) + learned terms (TC: critics,
+      per imagined step. Fixed terms (IC: push effort; later safety) + learned terms (TC: critics,
       with their trainers and their data from walks or own episodes). Swappable and summable.
   - the parts don't know about each other or the agent; the agent wires them together
   - **planner is handed**: z now, z goal (already encoded by the agent), the predictor

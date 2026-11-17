@@ -1,6 +1,6 @@
 """Cost module: shapes, the weighted sum, and the planner calling push-aware terms."""
 import torch
-from jepa.cost import LatentDistance, Learned, Energy, Total, critic_net
+from jepa.cost import LatentDistance, Learned, Effort, Total, critic_net
 from jepa.brain import CEM, Predictor
 
 
@@ -8,23 +8,23 @@ def test_terms_shapes():
     z, g, p = torch.randn(7, 16), torch.randn(7, 16), torch.rand(7, 2)
     assert LatentDistance()(z, g).shape == (7,)
     assert Learned(critic_net())(z, g).shape == (7,)
-    assert Energy()(z, g, p).shape == (7,)
+    assert Effort()(z, g, p).shape == (7,)
 
 
 def test_total_is_weighted_sum():
     z, g, p = torch.randn(5, 16), torch.randn(5, 16), torch.rand(5, 2)
-    t = Total((2.0, LatentDistance()), (0.5, Energy()))
+    t = Total((2.0, LatentDistance()), (0.5, Effort()))
     assert t.uses_push
-    assert torch.allclose(t(z, g, p), 2 * LatentDistance()(z, g) + 0.5 * Energy()(z, g, p))
+    assert torch.allclose(t(z, g, p), 2 * LatentDistance()(z, g) + 0.5 * Effort()(z, g, p))
 
 
-def test_energy_is_zero_for_stay():
-    assert Energy()(None, None, torch.zeros(3, 2)).eq(0).all()
+def test_effort_is_zero_for_stay():
+    assert Effort()(None, None, torch.zeros(3, 2)).eq(0).all()
 
 
 def test_planner_uses_push_aware_cost():
-    """With a huge energy weight, the best plan is (almost) not to push at all."""
+    """With a huge effort weight, the best plan is (almost) not to push at all."""
     torch.manual_seed(0)
-    cem = CEM(n_samples=200, n_iters=4, cost=Total((1.0, LatentDistance()), (1e4, Energy())))
+    cem = CEM(n_samples=200, n_iters=4, cost=Total((1.0, LatentDistance()), (1e4, Effort())))
     push = cem(torch.randn(3, 16), torch.randn(3, 16), Predictor(16), -torch.ones(2), torch.ones(2))
     assert push.shape == (3, 2) and push.abs().max() < 0.2

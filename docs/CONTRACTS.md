@@ -88,7 +88,7 @@ All numpy float32.
 |---|---|---|---|
 | term `(z, z_goal)` | z (M, D), z_goal (M, D) | (M,) | when `term.uses_push` is False |
 | term `(z, z_goal, push)` | + push (M, 2) | (M,) | when `term.uses_push` is True; CEM checks the flag |
-| `LatentDistance`, `Learned(net)`, `Energy`, `Total((w, term), ...)` | | | the terms so far |
+| `LatentDistance`, `Learned(net)`, `Effort`, `Total((w, term), ...)` | | | the terms so far |
 | `critic_net()` | | net: (N, 32) -> (N, 1) | (z_here, z_goal) concatenated -> pushes to go |
 | `encode_goals(world, enc, states, pushes, rest=3)` | states (W, T+1, 4), pushes (W, T, 2) numpy | z (W, T, D), zg (W, T, D), gw, gt | goal moments = after `rest` zero pushes |
 | `train_hindsight(world, enc, walks, ...)` | walks = (states, pushes) | critic net | counted labels j - i (E13) |
