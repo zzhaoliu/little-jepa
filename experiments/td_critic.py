@@ -85,10 +85,10 @@ def round0(seed):
     (~3-4 min per seed). The 30k frames are re-made from the world seed (1 s; too big to store)
     and checked against the stored pushes. -> world, agent, critic_td, keep (frames, pushes, walks)."""
     import os
-    from world import PointMassWorld
-    from data import data_maker
-    from brain import Encoder, Predictor, CEM
-    from agent import Agent
+    from jepa.world import PointMassWorld
+    from jepa.data import data_maker
+    from jepa.brain import Encoder, Predictor, CEM
+    from jepa.agent import Agent
     path = f"out/cache/r0_seed{seed}.pt"
     if not os.path.exists(path):
         keep = {}
@@ -113,10 +113,10 @@ def round0(seed):
 
 
 if __name__ == "__main__":
-    from eval import report
+    from jepa.eval import report
     from experiments.critic_hindsight import train_critic
     from experiments.self_data import run, eval_start, eval_goal, wall_goal
-    from eval import score
+    from jepa.eval import score
     rows = {"E13 critic": [], "TD critic": []}
     for seed in [0, 1, 2, 3, 4]:
         t = time.time(); keep = {}

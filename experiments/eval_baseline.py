@@ -1,11 +1,11 @@
 """E10: the honest baseline. 200 fixed tasks; learned agent x 3 training seeds; oracle (true
 state + true physics, same CEM, full Euclidean cost). Run: PYTHONPATH=. python experiments/eval_baseline.py"""
 import time, torch
-from world import PointMassWorld
-from data import data_maker, batches
-from brain import Encoder, Predictor, CEM
-from agent import Agent
-from eval import make_tasks, run_episodes, score, report, OracleAgent
+from jepa.world import PointMassWorld
+from jepa.data import data_maker, batches
+from jepa.brain import Encoder, Predictor, CEM
+from jepa.agent import Agent
+from jepa.eval import make_tasks, run_episodes, score, report, OracleAgent
 
 start, goal = make_tasks(200)
 t = time.time()

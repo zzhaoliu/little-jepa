@@ -12,9 +12,9 @@ Stories: (i) PRESS: never leaves again, pushes into the wall (into > 0.1)
 Control: of the wall-goal tasks that were REACHED, how many touched a wall on the way?
 Run: PYTHONPATH=. python experiments/pins_episodes.py"""
 import numpy as np, torch
-from world import PointMassWorld
-from brain import CEM
-from eval import make_tasks, REACHED, NEAR_WALL
+from jepa.world import PointMassWorld
+from jepa.brain import CEM
+from jepa.eval import make_tasks, REACHED, NEAR_WALL
 from experiments.critic_hindsight import build
 
 start, goal = make_tasks(200)

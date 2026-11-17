@@ -1,6 +1,6 @@
 import numpy as np, torch
-from world import PointMassWorld
-from brain import OraclePredictor
+from jepa.world import PointMassWorld
+from jepa.brain import OraclePredictor
 
 @torch.no_grad()
 def cem(z_now, z_goal, pred, low, high, H=10, S=300, E=30, iters=5, init_std=1.0, cost_dims=slice(None), cost_mode='sum'):

@@ -1,11 +1,11 @@
 """The Agent: given its parts, wires them together. Speaks numpy outside, torch inside.
 
-Contract: CONTRACTS.md, section "Agent". See STORIES.md, stories 1, 2 and 4.
+Contract: docs/CONTRACTS.md, section "Agent". See docs/STORIES.md, stories 1, 2 and 4.
 Convention 8: numpy crosses into torch ONLY in to_brain / to_world, at this door.
 """
 import numpy as np
 import torch
-from brain import sigreg
+from jepa.brain import sigreg
 
 
 def to_brain(x, device):

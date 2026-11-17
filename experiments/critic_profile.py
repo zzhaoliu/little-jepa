@@ -9,7 +9,7 @@ g from the goal: ON the wall (resting, and pressing into it) vs the mirror spot 
 If the map squeezes the wall strip, the wall spot looks closer than its mirror.
 Run: PYTHONPATH=. python experiments/critic_profile.py"""
 import numpy as np, torch
-from eval import make_tasks, NEAR_WALL
+from jepa.eval import make_tasks, NEAR_WALL
 from experiments.critic_hindsight import build
 
 start, goal = make_tasks(200)

@@ -4,10 +4,10 @@ Run: PYTHONPATH=. python experiments/map_forming.py"""
 import numpy as np, torch, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation, PillowWriter
-from world import PointMassWorld
-from data import data_maker, batches
-from brain import Encoder, Predictor, CEM
-from agent import Agent
+from jepa.world import PointMassWorld
+from jepa.data import data_maker, batches
+from jepa.brain import Encoder, Predictor, CEM
+from jepa.agent import Agent
 
 torch.manual_seed(0)
 world = PointMassWorld(seed=0)

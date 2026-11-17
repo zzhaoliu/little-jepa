@@ -1,5 +1,5 @@
 import sys, numpy as np, torch
-from my_sigreg import sigreg
+from jepa.my_sigreg import sigreg
 RES, K, D = 32, 5, 16
 def step(s, a, f=0.8, dt=0.1):
     p, v = s[:, :2], s[:, 2:]; v = v*f + np.clip(a, -1, 1)*dt; p = p + v*dt

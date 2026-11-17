@@ -15,10 +15,10 @@ Run one seed:  PYTHONPATH=. python experiments/td_self.py SEED   (writes out/e29
 Summary:       PYTHONPATH=. python experiments/td_self.py summary"""
 import sys, json, time, numpy as np, torch
 torch.set_num_threads(1)                                   # 5 seeds run as parallel processes
-from data import batches
-from brain import Encoder, Predictor, CEM
-from agent import Agent
-from eval import make_tasks, score
+from jepa.data import batches
+from jepa.brain import Encoder, Predictor, CEM
+from jepa.agent import Agent
+from jepa.eval import make_tasks, score
 from experiments.critic_hindsight import build, encode_source
 from experiments.td_critic import train_critic_td
 from experiments.self_data import run, eval_start, eval_goal, wall_goal

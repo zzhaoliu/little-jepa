@@ -10,10 +10,10 @@ Error in WORLD units: a linear probe z -> (x, y), fit on real z. Reported per ca
 Grid: records {30k, 120k} x training steps {3k, 12k}, 5 seeds each.
 Run: PYTHONPATH=. python experiments/predictor_walls.py"""
 import time, numpy as np, torch
-from world import PointMassWorld
-from data import data_maker, batches
-from brain import Encoder, Predictor, CEM
-from agent import Agent
+from jepa.world import PointMassWorld
+from jepa.data import data_maker, batches
+from jepa.brain import Encoder, Predictor, CEM
+from jepa.agent import Agent
 
 N_TEST = 40000
 SEEDS = [0, 1, 2, 3, 4]

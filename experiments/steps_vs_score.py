@@ -1,10 +1,10 @@
 """Does a SHORTER-trained encoder plan better? Same setup as run.py, stop training at T.
 Run: PYTHONPATH=. python experiments/steps_vs_score.py"""
 import numpy as np, torch
-from world import PointMassWorld
-from data import data_maker, batches
-from brain import Encoder, Predictor, CEM
-from agent import Agent
+from jepa.world import PointMassWorld
+from jepa.data import data_maker, batches
+from jepa.brain import Encoder, Predictor, CEM
+from jepa.agent import Agent
 
 def score(T):
     torch.manual_seed(0)

@@ -11,7 +11,7 @@ Test (seed 0, the round-0 agent: same encoder + predictor, only the critic diffe
 Then eval reached with each critic (same world model).
 Run: PYTHONPATH=. python experiments/td_self_look.py"""
 import numpy as np, torch
-from eval import make_tasks, score
+from jepa.eval import make_tasks, score
 from experiments.critic_hindsight import build
 from experiments.td_critic import train_critic_td
 from experiments.self_data import run, eval_start, eval_goal

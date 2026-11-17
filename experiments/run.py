@@ -1,10 +1,10 @@
-"""Story 1 (training day) + story 2 (20 episodes), point mass. Run: python run.py"""
+"""Story 1 (training day) + story 2 (20 episodes), point mass. Run: PYTHONPATH=. python experiments/run.py"""
 import numpy as np
 import torch
-from world import PointMassWorld
-from data import data_maker, batches, cut_observations
-from brain import Encoder, Predictor, CEM
-from agent import Agent, to_brain
+from jepa.world import PointMassWorld
+from jepa.data import data_maker, batches, cut_observations
+from jepa.brain import Encoder, Predictor, CEM
+from jepa.agent import Agent, to_brain
 
 torch.manual_seed(0)
 N_GOALS, MAX_STEPS, REACHED = 20, 40, 0.05

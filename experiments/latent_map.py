@@ -2,8 +2,8 @@
 position on the table (also still). Needs out/agent.pt from run.py. Run: PYTHONPATH=. python experiments/latent_map.py"""
 import numpy as np, torch, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
-from world import PointMassWorld
-from brain import Encoder
+from jepa.world import PointMassWorld
+from jepa.brain import Encoder
 
 w = PointMassWorld(); enc = Encoder(w.res, 16)
 enc.load_state_dict(torch.load("out/agent.pt")["encoder"]); enc.eval()

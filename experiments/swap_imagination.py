@@ -8,9 +8,9 @@ Pinned states = where E13's agent ends pinned after 40 pushes (as E17), 32x32, 5
 2. Rescue: from the pinned state, 10 more real pushes planned by A or by B. Reached?
 Run: PYTHONPATH=. python experiments/swap_imagination.py"""
 import numpy as np, torch
-from world import PointMassWorld
-from brain import CEM
-from eval import make_tasks, REACHED
+from jepa.world import PointMassWorld
+from jepa.brain import CEM
+from jepa.eval import make_tasks, REACHED
 from experiments.critic_hindsight import build
 
 start, goal = make_tasks(200)

@@ -4,8 +4,8 @@ Same PHYSICAL blob: blob_px = 1 at 32, 2 at 64 (sd = blob_px / (res - 1) of the 
 Besides the usual scores: median miss distance of the misses (are they near misses?).
 Run: PYTHONPATH=. python experiments/resolution.py"""
 import time, numpy as np, torch
-from brain import CEM
-from eval import make_tasks, run_episodes, score, report, REACHED
+from jepa.brain import CEM
+from jepa.eval import make_tasks, run_episodes, score, report, REACHED
 from experiments.critic_hindsight import build
 
 start, goal = make_tasks(200)

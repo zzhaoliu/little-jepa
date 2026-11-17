@@ -8,22 +8,29 @@ An agent that learns a world model from pictures only (SIGReg JEPA) and uses it 
 reach goal pictures: 20/20 in the point-mass world first, then maze, then 2-joint arm.
 
 ## Current task
-**Start with BOARD.md**: where I am, the agent part by part, conclusions, open questions.
-Next: hierarchy, after guided reading (`reading/PLAN.md`, run in its own session).
-Done before: all class bodies (World, Data, Brain, Agent), stories 1-2, E1-E25.
+**Start with BOARD.md** (where I am, conclusions, open questions), then MILESTONE-1.md (the
+current agent and the test toolkit, explained slowly). Next: the Two-Room world (decided
+2026-11-17). Guided reading runs in its own session (`reading/PLAN.md`).
 
 ## Running
 Python with torch: `.venv/bin/python` (this folder's own venv, git-ignored; or conda env `lerobot`).
-Run from this folder, e.g. `.venv/bin/python -m pytest -q`.
+Always run from this folder:
+- tests: `.venv/bin/python -m pytest -q` (pytest.ini puts this folder on the path)
+- a script: `PYTHONPATH=. .venv/bin/python experiments/<name>.py`
 
 ## Files
-- ARCHITECTURE.md (what the parts are), CONTRACTS.md (shapes + 9 conventions),
-  STORIES.md (who calls what, when, why), IDEAS.md (parking lot)
-- world.py, data.py, brain.py, agent.py + test_*.py (skeletons; 24 tests, all failing)
-- BOARD.md: one page of what is decided and concluded (read first after time away)
-- EXPERIMENTS.md: every experiment, its question, result and conclusion (the evidence)
-- my_sigreg.py (my own SIGReg, copied from the course), experiments/ (scripts; run with PYTHONPATH=.)
+- `BOARD.md`: one page of what is decided and concluded (read first after time away)
+- `MILESTONE-1.md`: the point-mass agent part by part, the TD critic in slow motion, the test toolkit
+- `jepa/`: the agent and its world: `world.py`, `data.py`, `brain.py`, `agent.py`, `eval.py`,
+  `my_sigreg.py` (my own SIGReg, copied from the course). Import as `from jepa.world import ...`
+- `tests/`: shape and behaviour tests of `jepa/`
+- `experiments/`: one script per experiment (E-numbers in docs/EXPERIMENTS.md); `run.py` = stories 1-2
+- `docs/`: `EXPERIMENTS.md` (every experiment: question, result, conclusion), `IDEAS.md` (parking
+  lot), `ARCHITECTURE.md` (what the parts are), `CONTRACTS.md` (shapes + 9 conventions),
+  `STORIES.md` (who calls what, when, why)
+- `reading/`: guided paper reading (its own session)
+- `out/`: logs, pictures, cache (git-ignored)
 
 ## Done tasks
-- 2026-10-28 Architecture designed and accepted -> ARCHITECTURE.md
+- 2026-10-28 Architecture designed and accepted -> docs/ARCHITECTURE.md
 - 2026-10-29 Contracts + stories + skeletons with shape tests (λ = 1 measured)

@@ -1,7 +1,7 @@
 """Shape checks for brain.py. Run: python -m pytest test_brain.py -q"""
 import torch
-from world import PointMassWorld
-from brain import Encoder, Predictor, sigreg, CEM, OraclePredictor
+from jepa.world import PointMassWorld
+from jepa.brain import Encoder, Predictor, sigreg, CEM, OraclePredictor
 
 N, R, D = 4, 32, 16
 LOW, HIGH = torch.tensor([-1.0, -1.0]), torch.tensor([1.0, 1.0])
@@ -48,7 +48,7 @@ def test_oracle_predictor():
 
 def test_ensemble_predictor():
     """(N, D) in -> (K, N, D) out; (K, N, D) in -> each member continues its own z."""
-    from brain import EnsemblePredictor
+    from jepa.brain import EnsemblePredictor
     ens = EnsemblePredictor(K=5, D=16)
     z, a = torch.randn(4, 16), torch.randn(4, 2)
     out = ens(z, a)

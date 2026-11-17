@@ -1,6 +1,6 @@
 """Worlds. Everything special about a world (dynamics, ranges, look) lives in its class.
 
-Contract: CONTRACTS.md, section "World". All arrays are numpy float32, batch-first.
+Contract: docs/CONTRACTS.md, section "World". All arrays are numpy float32, batch-first.
 """
 import numpy as np
   

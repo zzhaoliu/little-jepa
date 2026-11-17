@@ -2,8 +2,8 @@
 Does "pushes needed" fix what Euclidean cost broke (16/20 with full cost)?
 Run: PYTHONPATH=. python experiments/ruler_true_state.py"""
 import numpy as np, torch
-from world import PointMassWorld
-from brain import OraclePredictor
+from jepa.world import PointMassWorld
+from jepa.brain import OraclePredictor
 
 torch.manual_seed(0)
 W, T = PointMassWorld(seed=0), 30

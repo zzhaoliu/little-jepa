@@ -1,6 +1,6 @@
 """Data: make plain sequences (sim only), and cut observations out of them.
 
-Contract: CONTRACTS.md, section "Data". numpy float32, batch-first. See STORIES.md, story 1.
+Contract: docs/CONTRACTS.md, section "Data". numpy float32, batch-first. See docs/STORIES.md, story 1.
 A record = frames [A, B, C], pushes [p, q], states (answer key). Each frame stored once.
 """
 import numpy as np

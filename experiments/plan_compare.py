@@ -9,9 +9,9 @@ Verdicts per state (only where reality prefers B, i.e. real(B) < real(A)):
   SEARCH     : the learned imagination prefers B too -> A's CEM just didn't find B's plan
 Run: PYTHONPATH=. python experiments/plan_compare.py"""
 import numpy as np, torch
-from world import PointMassWorld
-from brain import CEM
-from eval import make_tasks, REACHED
+from jepa.world import PointMassWorld
+from jepa.brain import CEM
+from jepa.eval import make_tasks, REACHED
 from experiments.critic_hindsight import build
 from experiments.swap_imagination import TrueImagination
 

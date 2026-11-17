@@ -15,9 +15,9 @@ Systematic? At pinned states: correlation between how much a plan pushes INTO th
 how much its imagined total flatters it.
 Run: PYTHONPATH=. python experiments/imagination_drift.py"""
 import numpy as np, torch
-from world import PointMassWorld
-from brain import CEM
-from eval import make_tasks, REACHED
+from jepa.world import PointMassWorld
+from jepa.brain import CEM
+from jepa.eval import make_tasks, REACHED
 from experiments.critic_hindsight import build
 
 start, goal = make_tasks(200)

@@ -9,9 +9,9 @@ SAME 70 wall-goal tasks, same seeds:
 If B still pins ~11% of wall goals: imagination is NOT the cause of the floor.
 Run: PYTHONPATH=. python experiments/true_imagination_episodes.py"""
 import time, numpy as np, torch
-from world import PointMassWorld
-from brain import CEM
-from eval import make_tasks, score, report, NEAR_WALL
+from jepa.world import PointMassWorld
+from jepa.brain import CEM
+from jepa.eval import make_tasks, score, report, NEAR_WALL
 from experiments.critic_hindsight import build
 from experiments.swap_imagination import TrueImagination
 

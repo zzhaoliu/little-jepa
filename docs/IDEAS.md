@@ -225,3 +225,16 @@ Questions and ideas that are NOT the current task. Write them here, then let go.
   of z? weight early vs late steps? goal = position only (no "still")? softer walls?
 - "cost at the final step only" scored 0/20 with MPC: goal always 10 steps away -> the
   planner procrastinates. Summing over steps makes arriving early pay.
+
+## Encoder: one frame + predictor history (LeWM) vs two frames + last push (ours) (2026-11-17)
+- LeWM: z_t = enc(ONE frame); the predictor (causal transformer) reads the last N z's + action
+  blocks (N = 3 for Push-T/Cube, N = 1 for Two-Room) and must work velocity out from them.
+  Its own probe: joint velocity in z is nearly absent on Cube (linear r = 0.095 vs DINO-WM 0.763).
+- Ours: z alone is the full state (position + velocity), so the goal and the critic can say
+  "still" and a one-step MLP predictor suffices. Cost: each frame is encoded twice.
+- Brain: fast motion is sensed EARLY (direction-selective cells, area MT; damage there gives
+  "frozen snapshot" vision), i.e. a two-moment comparison, like our encoder; the efference copy
+  of one's own command is like our "last push" input. Slower context lives in working memory,
+  like LeWM's history.
+- Open: if we switch, "still" must come from a WINDOW of z's in the goal and the critic.
+  Try only when a world needs more than one push of history.

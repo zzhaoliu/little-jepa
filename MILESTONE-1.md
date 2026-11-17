@@ -5,7 +5,7 @@ the agent as it stands, part by part. Part 2 is the TD critic in slow motion, wi
 from seed 0. Part 3 is the testing toolkit (methods I can reuse in any world). Part 4 is how to
 enter a new world without going blind.
 
-Where the numbers come from: EXPERIMENTS.md (E1-E29) and `experiments/td_example.py`
+Where the numbers come from: docs/EXPERIMENTS.md (E1-E29) and `experiments/td_example.py`
 (log: `out/td_example.log`).
 
 ---
@@ -18,7 +18,7 @@ Where the numbers come from: EXPERIMENTS.md (E1-E29) and `experiments/td_example
 3. A push `a` is a 2D vector, each part between -1 and +1, held for 5 ticks. One push from
    rest moves the dot about 0.12 and leaves it moving at about 0.34 (table in 2.2).
 4. Walls: if a step would leave the table, the dot is clipped to the edge and that axis's speed
-   is set to 0 (`world.py:36`). That is the only constraint.
+   is set to 0 (`jepa/world.py:36`). That is the only constraint.
 5. The agent sees 32x32 pictures: a soft blob at the dot's position.
 6. A task: start still somewhere, end "there AND still" (within 0.05, speed below 0.05),
    40 pushes allowed.

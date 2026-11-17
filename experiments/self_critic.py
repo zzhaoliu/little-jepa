@@ -20,11 +20,11 @@ than A on average AND lower in >= 4 of 5 seeds. Otherwise: the critic's data is 
 remaining cause; close the pin question (the rest is the search).
 Run: PYTHONPATH=. python experiments/self_critic.py"""
 import time, numpy as np, torch
-from world import PointMassWorld
-from data import batches
-from brain import Encoder, Predictor, CEM
-from agent import Agent
-from eval import make_tasks, score, report
+from jepa.world import PointMassWorld
+from jepa.data import batches
+from jepa.brain import Encoder, Predictor, CEM
+from jepa.agent import Agent
+from jepa.eval import make_tasks, score, report
 from experiments.critic_hindsight import build, train_critic
 from experiments.self_data import run, eval_start, eval_goal, wall_goal
 

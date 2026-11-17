@@ -5,8 +5,8 @@ Baseline = E16's 32x32 row (same seeds; one-step training is bit-identical, chec
 Decision rule (set before running): drop chain training if pins don't drop beyond the spread.
 Run: PYTHONPATH=. python experiments/chain_training.py"""
 import time, numpy as np, torch
-from brain import CEM
-from eval import make_tasks, run_episodes, score, report, REACHED
+from jepa.brain import CEM
+from jepa.eval import make_tasks, run_episodes, score, report, REACHED
 from experiments.critic_hindsight import build
 
 start, goal = make_tasks(200)

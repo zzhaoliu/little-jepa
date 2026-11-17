@@ -27,7 +27,7 @@ tasks, several training seeds, and results split by task type.
 5. **Thresholds in units that mean something** (pushes, world distance), not latent units.
 
 "Reached" = the dot's TRUE position ends within 0.05 of the goal. E4-E9 use 20 fixed goals
-(world seed 7); from E10 on, 200 fixed tasks from `eval.py` (seed 123).
+(world seed 7); from E10 on, 200 fixed tasks from `jepa/eval.py` (seed 123).
 
 ## Terms (read this first)
 
@@ -113,7 +113,7 @@ the imagined steps). Only two things vary between experiments:
   is always "10 steps from now"). Adopted `init_std = 0.5`. Position-only cost is not available
   to the learned agent (z mixes velocity in), so the full cost stays.
 
-## E5. First full run: train, probe, 20 goals (2026-10-29) `run.py`
+## E5. First full run: train, probe, 20 goals (2026-10-29) `experiments/run.py`
 - **Result:** probe x .99 y .99 vx .92 vy .85. **15/20 reached.** 4 misses pinned at walls;
   **3 misses ~1.0 away** (the far side of the table). Agent believed it arrived: 0/20 (the 0.1
   latent threshold is far too strict: the 15 hits end at latent distance 0.12-0.99, misses ≥ 3.8).

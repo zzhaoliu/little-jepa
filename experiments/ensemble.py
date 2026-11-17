@@ -8,8 +8,8 @@ Control row: beta = 0 (average of 5 imaginations, no penalty) separates "averagi
 Baseline: E16's 32x32 row (pins 5.0 +- 4.1). Decision rule: drop if pins don't drop beyond spread.
 Run: PYTHONPATH=. python experiments/ensemble.py"""
 import time, torch
-from brain import CEM, EnsemblePredictor
-from eval import make_tasks, run_episodes, score, report
+from jepa.brain import CEM, EnsemblePredictor
+from jepa.eval import make_tasks, run_episodes, score, report
 from experiments.critic_hindsight import build
 
 start, goal = make_tasks(200)

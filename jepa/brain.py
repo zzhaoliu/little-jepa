@@ -1,12 +1,12 @@
 """Brain parts: encoder, predictor, sigreg, planner (+ oracle predictor for diagnosis).
 
-Contract: CONTRACTS.md, section "Brain". torch float32 only, batch-first (convention 8:
+Contract: docs/CONTRACTS.md, section "Brain". torch float32 only, batch-first (convention 8:
 numpy never enters here; the Agent converts at its door).
 The parts don't know about each other; the Agent wires them together.
 """
 import numpy as np
 import torch
-from my_sigreg import sigreg as _my_sigreg
+from jepa.my_sigreg import sigreg as _my_sigreg
 
 
 class Encoder(torch.nn.Module):

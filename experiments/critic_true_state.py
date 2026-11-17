@@ -4,9 +4,9 @@ TC (trained):   pushes until IC first becomes 0, learned from random walks (hind
 Compared on the 200 eval tasks with E10's Euclidean oracle (75%).
 Run: PYTHONPATH=. python experiments/critic_true_state.py"""
 import numpy as np, torch
-from world import PointMassWorld
-from brain import CEM
-from eval import make_tasks, run_episodes, score, report, OracleAgent, REACHED, STILL
+from jepa.world import PointMassWorld
+from jepa.brain import CEM
+from jepa.eval import make_tasks, run_episodes, score, report, OracleAgent, REACHED, STILL
 
 torch.manual_seed(0)
 W, T = PointMassWorld(seed=0), 30

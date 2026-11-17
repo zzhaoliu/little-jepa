@@ -26,11 +26,11 @@ control (same seed), wall-goal pins drop by >= 3 points on average AND are lower
 seeds. Otherwise drop it and close the pin question.
 Run: PYTHONPATH=. python experiments/self_data.py"""
 import time, numpy as np, torch
-from world import PointMassWorld
-from data import data_maker, batches
-from brain import Encoder, Predictor, CEM
-from agent import Agent
-from eval import make_tasks, score, report, NEAR_WALL
+from jepa.world import PointMassWorld
+from jepa.data import data_maker, batches
+from jepa.brain import Encoder, Predictor, CEM
+from jepa.agent import Agent
+from jepa.eval import make_tasks, score, report, NEAR_WALL
 from experiments.critic_hindsight import build, train_critic
 from experiments.swap_imagination import TrueImagination
 

@@ -4,7 +4,7 @@ Each test fails until its method is written. They check the contract (shape, dty
 range), not whether the physics is right.
 """
 import numpy as np
-from world import PointMassWorld
+from jepa.world import PointMassWorld
 
 W = PointMassWorld()
 N, R = 3, W.res

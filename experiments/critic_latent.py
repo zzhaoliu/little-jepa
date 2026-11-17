@@ -5,11 +5,11 @@ TC: pushes until IC first says arrived, from random walks encoded by the frozen 
 Planner: CEM imagines with the learned predictor, scores with the critic.
 Run: PYTHONPATH=. python experiments/critic_latent.py"""
 import time, numpy as np, torch
-from world import PointMassWorld
-from data import data_maker, batches
-from brain import Encoder, Predictor, CEM
-from agent import Agent
-from eval import make_tasks, run_episodes, score, report
+from jepa.world import PointMassWorld
+from jepa.data import data_maker, batches
+from jepa.brain import Encoder, Predictor, CEM
+from jepa.agent import Agent
+from jepa.eval import make_tasks, run_episodes, score, report
 
 T, N_WALKS = 30, 3000
 start, goal = make_tasks(200)

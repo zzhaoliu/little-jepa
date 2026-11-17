@@ -1,12 +1,12 @@
 """Evaluation: one fixed task set, many tasks, scored by TRUE distance, split by task type.
 
 A task = (start, goal), both standing still. The same tasks every time (seed 123), so any
-two configurations are compared on identical problems. See EXPERIMENTS.md for the noise
+two configurations are compared on identical problems. See docs/EXPERIMENTS.md for the noise
 warning: with 200 tasks a score still moves about ±3% by luck.
 """
 import numpy as np
 import torch
-from world import PointMassWorld
+from jepa.world import PointMassWorld
 
 REACHED = 0.05      # true distance counted as "reached"
 STILL = 0.05        # speed below this = "nearly still" (top speed is 0.5)
@@ -98,7 +98,7 @@ class OracleAgent:
         return np.zeros(len(self.env.true_state()), dtype=bool)   # stops only by budget
 
     def plan(self):
-        from brain import OraclePredictor
+        from jepa.brain import OraclePredictor
         s = torch.from_numpy(self.env.true_state())
         return self.planner(s, self.goal, OraclePredictor(self.env),
                             torch.from_numpy(self.env.action_low), torch.from_numpy(self.env.action_high)).numpy()

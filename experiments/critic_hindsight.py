@@ -6,11 +6,11 @@ Label for (moment i, goal moment j >= i) of the same walk = j - i pushes.
 No self-stop: arrive_dist = 0, the 40-push budget ends every episode (both rows).
 Run: PYTHONPATH=. python experiments/critic_hindsight.py"""
 import time, numpy as np, torch
-from world import PointMassWorld
-from data import data_maker, batches
-from brain import Encoder, Predictor, CEM
-from agent import Agent
-from eval import make_tasks, run_episodes, score, report
+from jepa.world import PointMassWorld
+from jepa.data import data_maker, batches
+from jepa.brain import Encoder, Predictor, CEM
+from jepa.agent import Agent
+from jepa.eval import make_tasks, run_episodes, score, report
 
 T, N_WALKS, P_REST, REST = 30, 3000, 0.15, 3
 start, goal = make_tasks(200)

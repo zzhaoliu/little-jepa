@@ -6,9 +6,9 @@ plan B (found with true imagination), imagine each with the PREDICTOR and measur
   drift   = distance between the imagined z and the real z of the same step (latent units)
 Run: PYTHONPATH=. python experiments/plan_offmap.py"""
 import numpy as np, torch
-from world import PointMassWorld
-from brain import CEM
-from eval import make_tasks, REACHED
+from jepa.world import PointMassWorld
+from jepa.brain import CEM
+from jepa.eval import make_tasks, REACHED
 from experiments.critic_hindsight import build
 from experiments.swap_imagination import TrueImagination
 

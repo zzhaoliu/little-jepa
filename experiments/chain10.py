@@ -7,9 +7,9 @@ relative to that model's typical latent step size).
 Baseline pins: E16's 32x32 row (5.0 +- 4.1). Decision rule: drop if pins don't drop beyond spread.
 Run: PYTHONPATH=. python experiments/chain10.py"""
 import time, numpy as np, torch
-from world import PointMassWorld
-from brain import CEM
-from eval import make_tasks, run_episodes, score, report
+from jepa.world import PointMassWorld
+from jepa.brain import CEM
+from jepa.eval import make_tasks, run_episodes, score, report
 from experiments.critic_hindsight import build
 
 start, goal = make_tasks(200)

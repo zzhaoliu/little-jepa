@@ -1,7 +1,7 @@
 # Board: what I know, in one page
 
 Read this first after time away. MILESTONE-1.md explains the current agent and the test
-toolkit slowly (TD critic with real numbers). EXPERIMENTS.md is the full log (evidence); IDEAS.md is the
+toolkit slowly (TD critic with real numbers). docs/EXPERIMENTS.md is the full log (evidence); docs/IDEAS.md is the
 parking lot (not yet decided). This board holds only what is DECIDED or CONCLUDED, one line
 each, with the experiments behind it. Updated after every experiment or decision.
 
@@ -134,7 +134,7 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
    learn on demand from what the tasks you actually get expose, like pull production in a
    supply chain. The loop never ends: new tasks -> new states -> new errors -> new rounds.
 
-## 5. How I work (method rules, from EXPERIMENTS.md)
+## 5. How I work (method rules, from docs/EXPERIMENTS.md)
 
 1. 200 tasks and 5 seeds for any comparison. 2. One change at a time. 3. Test where the failure
 happens, including who picks the inputs. 4. Every diagnosis needs a control. 5. Thresholds in
