@@ -21,9 +21,11 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   taught as far, and the agent collapses (E27, E29 B). Here walks-only is enough (1-2 misses
   per 200), so this world can't show a fix HELPS; carried into the next world.
 - **Next (decided 2026-11-17):** grow the world step by step, one change at a time, fixing what
-  breaks: first an inner wall with a door (maze step 1), later more. The critic-from-own-
-  episodes question gets tested where walks fall short by nature. Guided reading runs in its
-  own session (`reading/PLAN.md`).
+  breaks. Now: **Two-Room** (inner wall + door; `docs/WORLD-TWO-ROOM.md`). Skeleton and tests
+  are written; the collision rule `TwoRoomWorld.inner_wall` is mine to write. Then E30: the
+  current agent as-is, split same room / other room. Random walks give 3x fewer cross-room
+  critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.
+- **Code:** cost terms and critic trainers now live in `jepa/cost.py` (moved, verified identical).
 
 ## 2. The agent, part by part
 
@@ -34,7 +36,7 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
 | Predictor | MLP: (z, push) -> next z, trained one step at a time | chains and ensembles didn't help pins (E23a, E24) | settled for now |
 | World-model data | 30k random records + the agent's own episodes, 3 rounds of play -> retrain | own states cut wall pins 11 -> 4% (E26), with TD critic 4.3 -> 0.6% (E29); same amount of random data doesn't | settled |
 | Training loss | prediction MSE + λ·SIGReg, λ = 1, 64 directions | λ=0 collapses, λ=10 loses position (E1) | settled |
-| Cost | TD critic on (z, z_goal), trained on random walks only: "pushes until there and still"; target 1 + min V_slow over {real next, stay, 7 imagined pushes}; plain MSE | same data as E13: 89.9 -> 97.5%, still 84.9 -> 95.5% (E28); hindsight critic beat latent distance 79 -> 88.5% (E13) | settled |
+| Cost | `jepa/cost.py`. TD critic on (z, z_goal), trained on random walks only: "pushes until there and still"; target 1 + min V_slow over {real next, stay, 7 imagined pushes}; plain MSE | same data as E13: 89.9 -> 97.5%, still 84.9 -> 95.5% (E28); hindsight critic beat latent distance 79 -> 88.5% (E13) | settled |
 | Planner | CEM, 10-push horizon, 300 samples, 5 rounds, start std 0.5, replan every push | start std 0.5 took the oracle 13 -> 16/20; more search didn't help (E4) | settled |
 | Stopping | none: every episode uses 40 pushes | self-stop needs its own threshold; removing it changed nothing (E13) | decided |
 | Goal | a picture of "there AND still" | my decision: no compromise on stillness | decided |

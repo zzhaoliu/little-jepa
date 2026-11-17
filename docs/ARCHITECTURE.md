@@ -18,10 +18,14 @@
       but decoupled: can be finetuned alone on a frozen encoder
     - **planner**: (z now, z goal) -> action. Swappable (CEM/MPC today, something from
       a paper tomorrow, maybe a trained policy later)
+    - **cost** (`jepa/cost.py`, added 2026-11-17): (imagined z, z goal [, push]) -> how bad,
+      per imagined step. Fixed terms (IC: energy; later safety) + learned terms (TC: critics,
+      with their trainers and their data from walks or own episodes). Swappable and summable.
   - the parts don't know about each other or the agent; the agent wires them together
   - **planner is handed**: z now, z goal (already encoded by the agent), the predictor
     (to imagine), and the world's action limits (to sample only allowed actions).
-    Cost function, sampling distribution and search method stay inside the planner.
+    The cost is handed to the planner at creation (amended 2026-11-17: it was inside the
+    planner). Sampling distribution and search method stay inside the planner.
   - agent's jobs: train the weights it is allowed to train, plan, act, collect data
   - real world: explores via the body face, collects its own data, improves progressively
 

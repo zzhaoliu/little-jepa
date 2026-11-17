@@ -76,3 +76,53 @@ class PointMassWorld:
     def true_state(self):
         """Sim only, answer key for scoring. The agent never calls this. -> state (N, 4)."""
         return self._state.copy()                  # a copy, so nobody can secretly move the dot
+
+
+class TwoRoomWorld(PointMassWorld):
+    """The point mass with ONE change: an inner wall at x = 0.5 with a door (docs/WORLD-TWO-ROOM.md).
+
+    Same state, action, friction, pushes, outer walls, camera. New:
+      - solid wall: x in [WALL_X - HALF, WALL_X + HALF] and y outside [DOOR_LO, DOOR_HI]
+      - the wall is drawn in every frame (shade WALL_SHADE); the dot is drawn on top
+      - sample_states never puts the dot inside the solid wall
+    """
+    WALL_X, HALF = 0.5, 1 / 31            # 2 pixel columns at 32x32 (centres 15/31 and 16/31)
+    DOOR_LO, DOOR_HI = 0.4, 0.6           # 6 pixel rows open
+    WALL_SHADE = 0.5
+
+    def in_solid(self, p):
+        """p (N, 2) -> bool (N,): inside the solid wall (touching a face is NOT inside)."""
+        in_band = np.abs(p[:, 0] - self.WALL_X) < self.HALF
+        in_door = (p[:, 1] >= self.DOOR_LO) & (p[:, 1] <= self.DOOR_HI)   # touching an edge = in the doorway
+        return in_band & ~in_door
+
+    def step(self, state, action):
+        """ONE tick: the point-mass tick (friction, push, outer walls), then the inner wall."""
+        new = super().step(state, action)
+        return self.inner_wall(state, new)
+
+    def inner_wall(self, old, new):
+        """YOUR PART (docs/WORLD-TWO-ROOM.md, "The collision rule").
+        old, new: states (N, 4) before and after one tick (outer walls already applied).
+        -> corrected new state (N, 4), float32. Tests: tests/test_two_room.py."""
+        raise NotImplementedError("write the inner-wall rule: see docs/WORLD-TWO-ROOM.md")
+
+    def render(self, state):
+        """state (N, 4) -> frames (N, res, res): the wall (constant) and the dot on top."""
+        frames = super().render(state)
+        return np.maximum(frames, self.wall_image()[None])
+
+    def wall_image(self):
+        """(res, res): WALL_SHADE on solid-wall pixels, 0 elsewhere."""
+        y, x = np.mgrid[0:self.res, 0:self.res] / (self.res - 1)
+        solid = self.in_solid(np.stack([x.ravel(), y.ravel()], 1)).reshape(self.res, self.res)
+        return (solid * self.WALL_SHADE).astype(np.float32)
+
+    def sample_states(self, n):
+        """n -> state (n, 4): anywhere outside the solid wall, any speed (redraw the bad ones)."""
+        s = super().sample_states(n)
+        bad = self.in_solid(s[:, :2])
+        while bad.any():
+            s[bad] = super().sample_states(int(bad.sum()))
+            bad = self.in_solid(s[:, :2])
+        return s

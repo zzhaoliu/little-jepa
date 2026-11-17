@@ -83,6 +83,17 @@ All numpy float32.
 | `sigreg(z, dirs)` | z (N, D); dirs (D, M) random unit directions, fresh each step; torch | scalar torch: 0 when z looks like an isotropic Gaussian | my own `my_sigreg.py` (copied in) may be reused |
 | `planner(z_now, z_goal, predictor, action_low, action_high)` | z_now, z_goal (N, D); predictor; action box (2,) each; torch | first action (N, 2) torch, inside the box | runs under no_grad; settings fixed at creation, e.g. `CEM(horizon, n_samples, n_elites, n_iters, init_std=0.5, min_std, cost=None)`; cost(z, z_goal) -> (M,), default squared latent distance |
 
+## Cost (`jepa/cost.py`; torch float32, batch-first)
+| Name | In | Out | Notes |
+|---|---|---|---|
+| term `(z, z_goal)` | z (M, D), z_goal (M, D) | (M,) | when `term.uses_push` is False |
+| term `(z, z_goal, push)` | + push (M, 2) | (M,) | when `term.uses_push` is True; CEM checks the flag |
+| `LatentDistance`, `Learned(net)`, `Energy`, `Total((w, term), ...)` | | | the terms so far |
+| `critic_net()` | | net: (N, 32) -> (N, 1) | (z_here, z_goal) concatenated -> pushes to go |
+| `encode_goals(world, enc, states, pushes, rest=3)` | states (W, T+1, 4), pushes (W, T, 2) numpy | z (W, T, D), zg (W, T, D), gw, gt | goal moments = after `rest` zero pushes |
+| `train_hindsight(world, enc, walks, ...)` | walks = (states, pushes) | critic net | counted labels j - i (E13) |
+| `train_td(world, enc, predictor, walks, ...)` | + predictor | critic net | step rule (E28); slow copy only makes targets |
+
 ## Agent (public methods take and return numpy; torch stays inside)
 | method | inputs | outputs | notes |
 |---|---|---|---|

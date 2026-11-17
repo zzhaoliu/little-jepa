@@ -73,7 +73,8 @@ class CEM:
     """
 
     def __init__(self, horizon=10, n_samples=300, n_elites=30, n_iters=5, init_std=0.5, min_std=0.05, cost=None):
-        """cost(z, z_goal) -> (M,) per imagined step; default = squared latent distance."""
+        """cost: a term from jepa/cost.py, or any cost(z, z_goal) -> (M,) per imagined step.
+        If cost.uses_push, it is called as cost(z, z_goal, push). Default: squared latent distance."""
         self.horizon, self.n_samples, self.n_elites = horizon, n_samples, n_elites
         self.n_iters, self.init_std, self.min_std = n_iters, init_std, min_std
         self.cost = cost if cost is not None else (lambda z, g: ((z - g) ** 2).sum(dim=1))
@@ -92,9 +93,11 @@ class CEM:
             z = z_now.repeat_interleave(S, dim=0)              # (N*S, D)
             goal = z_goal.repeat_interleave(S, dim=0)
             cost = torch.zeros(N * S, device=z_now.device)
+            uses_push = getattr(self.cost, "uses_push", False)
             for h in range(H):
-                z = predictor(z, acts[:, :, h].reshape(N * S, 2))
-                cost += self.cost(z, goal)                     # sum over steps: arriving early is cheaper
+                a = acts[:, :, h].reshape(N * S, 2)
+                z = predictor(z, a)
+                cost += self.cost(z, goal, a) if uses_push else self.cost(z, goal)   # sum over steps: arriving early is cheaper
             # 3. keep the best n_elites, refit the sampling distribution to them
             best = cost.view(N, S).topk(self.n_elites, dim=1, largest=False).indices   # (N, E)
             elites = acts[torch.arange(N)[:, None], best]       # (N, E, H, 2): each dot picks its own rows

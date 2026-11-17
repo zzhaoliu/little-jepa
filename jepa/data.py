@@ -50,3 +50,21 @@ def batches(frames, pushes, batch_size, rng=None):
     while True:                                    # endless: the trainer decides how many steps
         i = rng.integers(0, len(frames), batch_size)
         yield frames[i], pushes[i]
+
+
+def walks_with_rests(world, n_walks=3000, T=30, p_rest=0.15, rest=3):
+    """Sim only. Random walks that sometimes REST: before each push, a p_rest chance to start
+    `rest` zero pushes in a row. After a rest the body is still, and the agent knows it from its
+    own pushes, so that moment can serve as a "there and still" goal (the critic's data, E13).
+    -> states (n_walks, T+1, 4), pushes (n_walks, T, 2)."""
+    s = world.sample_states(n_walks); states, acts = [s], []
+    rest_left = np.zeros(n_walks, int)
+    for _ in range(T):
+        rest_left[(rest_left == 0) & (world.rng.random(n_walks) < p_rest)] = rest
+        a = world.sample_actions(n_walks)
+        a[rest_left > 0] = 0
+        rest_left = np.maximum(rest_left - 1, 0)
+        for _ in range(world.ticks_per_act):
+            s = world.step(s, a)
+        states.append(s); acts.append(a)
+    return np.stack(states, 1), np.stack(acts, 1)

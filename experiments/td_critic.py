@@ -18,65 +18,11 @@ and no seed falls below 80%.
 Run: PYTHONPATH=. python experiments/td_critic.py"""
 import time, numpy as np, torch
 from experiments.critic_hindsight import build, encode_source
+from jepa.cost import train_td, critic_net, TD_K, TD_STEPS, TD_COPY_EVERY, TD_BATCH
 
-K, STEPS, COPY_EVERY, BATCH = 8, 20000, 400, 1024
-
-
-def train_critic_td(world, enc, predictor, walks, seed=0, verbose=True, extra=None, extra_frac=0.5,
-                    log=None, on_copy=None):
-    """-> critic (same shape as E13's). extra: optional own episodes (states, pushes) with rests."""
-    torch.manual_seed(seed)
-    sources = []
-    for st, ac in [walks] + ([extra] if extra is not None else []):
-        z, zg, gw, gt = encode_source(world, enc, st, ac)
-        sources.append((z, zg, gw, gt))
-    low, high = torch.from_numpy(world.action_low), torch.from_numpy(world.action_high)
-
-    def draw(source, n):
-        z, zg, gw, gt = source
-        k = torch.randint(0, len(gw), (n,))
-        w, j = gw[k], gt[k]
-        i = (torch.rand(n) * (j + 1).float()).long()                  # 0 <= i <= j
-        nxt = torch.clamp(i + 1, max=z.shape[1] - 1)                   # real next moment (unused if i == j)
-        return z[w, i], z[w, nxt], zg[w, j], (i == j)
-
-    def batch(n):
-        if len(sources) == 1:
-            return draw(sources[0], n)
-        m = int(n * extra_frac)
-        a, b = draw(sources[0], n - m), draw(sources[1], m)
-        return tuple(torch.cat([x, y]) for x, y in zip(a, b))
-
-    def net():
-        return torch.nn.Sequential(torch.nn.Linear(32, 128), torch.nn.ReLU(),
-                                   torch.nn.Linear(128, 128), torch.nn.ReLU(), torch.nn.Linear(128, 1))
-    critic, slow = net(), net()
-    slow.load_state_dict(critic.state_dict())
-    opt = torch.optim.Adam(critic.parameters(), 1e-3)
-    V = lambda c, z, g: c(torch.cat([z, g], 1)).squeeze(1)
-    for step in range(STEPS):
-        zh, zn, g, at_goal = batch(BATCH)
-        with torch.no_grad():
-            pushes = low + (high - low) * torch.rand(K, BATCH, 2)
-            pushes[0] = 0                                               # "stay" is always a candidate
-            cands = [zn] + [predictor(zh, pushes[k]) for k in range(K)]
-            best = torch.stack([V(slow, c, g) for c in cands]).min(0).values.clamp(min=0)
-            target = torch.where(at_goal, torch.zeros_like(best), 1 + best)
-        loss = ((V(critic, zh, g) - target) ** 2).mean()
-        opt.zero_grad(); loss.backward(); opt.step()
-        if (step + 1) % COPY_EVERY == 0:
-            slow.load_state_dict(critic.state_dict())
-            if log is not None:
-                log.append((step + 1, loss.item(), target.mean().item()))
-            if on_copy is not None:
-                on_copy(step + 1, critic)                               # e.g. snapshots for teaching
-    if verbose:
-        zh, zn, g, at_goal = batch(20000)
-        with torch.no_grad():
-            p = V(critic, zh, g)
-        print(f"  seed {seed}: TD critic mean prediction {p.mean():.1f} pushes, at the goal itself "
-              f"{p[at_goal].mean():.2f}, last loss {loss.item():.2f}", flush=True)
-    return critic
+# moved to jepa/cost.py (2026-11-17); old names kept so every experiment still runs
+K, STEPS, COPY_EVERY, BATCH = TD_K, TD_STEPS, TD_COPY_EVERY, TD_BATCH
+train_critic_td = train_td
 
 
 def round0(seed):
@@ -106,8 +52,7 @@ def round0(seed):
     world.rng.bit_generator.state = c["rng"]                     # as if explore() had run
     agent = Agent(Encoder(world.res, 16), Predictor(16), CEM(), world.action_low, world.action_high, arrive_dist=0.0)
     agent.encoder.load_state_dict(c["enc"]); agent.predictor.load_state_dict(c["pred"])
-    critic = torch.nn.Sequential(torch.nn.Linear(32, 128), torch.nn.ReLU(),
-                                 torch.nn.Linear(128, 128), torch.nn.ReLU(), torch.nn.Linear(128, 1))
+    critic = critic_net()
     critic.load_state_dict(c["critic"])
     return world, agent, critic, dict(frames=frames, pushes=pushes, walks=c["walks"])
 
