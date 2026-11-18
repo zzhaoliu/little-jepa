@@ -976,34 +976,34 @@ the number of 1s still to pay = pushes until arrival.
 6. **Result.** 5 seeds, about 50 min with all 5 in parallel. The point-mass agents reproduce E28
    per seed (97.5 / 95.0 / 99.0 / 99.0 / 97.0). Full output: `out/e30_summary.txt`.
 
-   | agent | reached | still | same room | door straight | detour | path <0.3 | 0.3-0.6 | 0.6-0.9 | 0.9+ | inner pins | outer pins |
-   |---|---|---|---|---|---|---|---|---|---|---|---|
-   | Z (zero-shot) | 3.6 | 2.2 | 5.3 | 3.8 | 1.3 | 4.9 | 5.3 | 1.8 | 1.0 | 27.3 | 32.7 |
-   | N10 | 52.4 | 41.2 | 61.2 | 61.0 | 38.4 | 60.0 | 58.1 | 43.9 | 45.7 | 14.5 | 14.4 |
-   | F10 | 61.4 | 53.8 | 71.6 | 76.2 | 43.9 | 77.3 | 67.7 | 49.6 | 48.6 | 16.6 | 11.7 |
-   | N100 | 77.0 | 72.3 | 80.2 | 82.9 | 71.2 | 82.7 | 77.6 | 72.5 | 79.0 | 9.2 | 5.0 |
-   | **F100** | **82.9** | **80.5** | **91.0** | **91.4** | 69.9 | 90.8 | 90.9 | 73.4 | 70.5 | 10.6 | 6.1 |
+   | agent         | reached  | still    | same room | door straight | detour | path <0.3 | 0.3-0.6 | 0.6-0.9 | 0.9+ | inner pins | outer pins |
+   | ------------- | -------- | -------- | --------- | ------------- | ------ | --------- | ------- | ------- | ---- | ---------- | ---------- |
+   | Z (zero-shot) | 3.6      | 2.2      | 5.3       | 3.8           | 1.3    | 4.9       | 5.3     | 1.8     | 1.0  | 27.3       | 32.7       |
+   | N10           | 52.4     | 41.2     | 61.2      | 61.0          | 38.4   | 60.0      | 58.1    | 43.9    | 45.7 | 14.5       | 14.4       |
+   | F10           | 61.4     | 53.8     | 71.6      | 76.2          | 43.9   | 77.3      | 67.7    | 49.6    | 48.6 | 16.6       | 11.7       |
+   | N100          | 77.0     | 72.3     | 80.2      | 82.9          | 71.2   | 82.7      | 77.6    | 72.5    | 79.0 | 9.2        | 5.0        |
+   | **F100**      | **82.9** | **80.5** | **91.0**  | **91.4**      | 69.9   | 90.8      | 90.9    | 73.4    | 70.5 | 10.6       | 6.1        |
 
    Per seed, reached:
 
-   | agent | per seed |
-   |---|---|
-   | Z | 6.0 / 5.0 / 1.0 / 1.5 / 4.5 |
-   | N10 | 54.5 / 50.5 / 62.5 / 41.0 / 53.5 |
-   | F10 | 68.5 / 54.0 / 61.0 / 61.0 / 62.5 |
-   | N100 | 77.5 / 65.0 / 82.0 / 87.0 / 73.5 |
-   | F100 | 89.5 / 81.0 / 86.5 / 77.5 / 80.0 |
+   | agent | per seed                         |
+   | ----- | -------------------------------- |
+   | Z     | 6.0 / 5.0 / 1.0 / 1.5 / 4.5      |
+   | N10   | 54.5 / 50.5 / 62.5 / 41.0 / 53.5 |
+   | F10   | 68.5 / 54.0 / 61.0 / 61.0 / 62.5 |
+   | N100  | 77.5 / 65.0 / 82.0 / 87.0 / 73.5 |
+   | F100  | 89.5 / 81.0 / 86.5 / 77.5 / 80.0 |
 
    Forgetting: F100 on the old open-table tasks reaches **39.2%** (36.5 / 29.5 / 41.0 / 42.0 /
    47.0), against 97.5% before fine-tuning.
 
    Failure detectors, AUROC on N100, per seed (F100 in brackets):
 
-   | detector | per seed |
-   |---|---|
-   | (a) surprise | 0.88 / 0.62 / 0.86 / 0.55 / 0.56 (F100: 0.89-0.96) |
-   | (b) TD shortfall | 0.81 / 0.83 / 0.88 / 0.84 / 0.81 (0.91-0.97) |
-   | (c) final value | 0.93 / 0.91 / 0.92 / 0.91 / 0.83 (0.96-0.98) |
+   | detector         | per seed                                           |
+   | ---------------- | -------------------------------------------------- |
+   | (a) surprise     | 0.88 / 0.62 / 0.86 / 0.55 / 0.56 (F100: 0.89-0.96) |
+   | (b) TD shortfall | 0.81 / 0.83 / 0.88 / 0.84 / 0.81 (0.91-0.97)       |
+   | (c) final value  | 0.93 / 0.91 / 0.92 / 0.91 / 0.83 (0.96-0.98)       |
 
    Rules:
    - TRANSFER HELPS: **YES**. +9.0 points at 10% data; F > N in 4 of 5 seeds.
@@ -1014,12 +1014,12 @@ the number of 1s still to pay = pushes until arrival.
 
    Learner's predictions vs result:
 
-   | prediction | result |
-   |---|---|
-   | N100: 99 / 99 / 99 | 80 / 83 / 71 |
-   | F vs N at 10%: 95 vs 70 | 61 vs 52 (right direction) |
-   | F vs N at 100%: 95 vs 95 | 83 vs 77 |
-   | zero-shot 61.5 | 3.6 |
+   | prediction                    | result                                               |
+   | ----------------------------- | ---------------------------------------------------- |
+   | N100: 99 / 99 / 99            | 80 / 83 / 71                                         |
+   | F vs N at 10%: 95 vs 70       | 61 vs 52 (right direction)                           |
+   | F vs N at 100%: 95 vs 95      | 83 vs 77                                             |
+   | zero-shot 61.5                | 3.6                                                  |
    | TD error is the best detector | usable at 5 of 5; the final value is a little better |
 
 7. **Conclusion.**
@@ -1092,11 +1092,11 @@ the number of 1s still to pay = pushes until arrival.
 6. **Result.** Full output: `out/e31_summary.txt`. Position error (mean over 5 seeds, world
    units):
 
-   | encoder | home | transfer | refit | velocity R² home -> transfer | z moved by the background (typical z spread) |
-   |---|---|---|---|---|---|
-   | PM (home: table) | 0.039 | **0.176** | 0.068 | 0.89 -> **-0.13** | **7.44** (3.77) |
-   | N100 (home: Two-Room) | 0.048 | 0.176 | 0.080 | 0.85 -> 0.57 | 1.60 (3.79) |
-   | F100 (home: Two-Room) | 0.045 | 0.090 | 0.050 | 0.85 -> 0.73 | 1.69 (3.77) |
+   | encoder               | home  | transfer  | refit | velocity R² home -> transfer | z moved by the background (typical z spread) |
+   | --------------------- | ----- | --------- | ----- | ---------------------------- | -------------------------------------------- |
+   | PM (home: table)      | 0.039 | **0.176** | 0.068 | 0.89 -> **-0.13**            | **7.44** (3.77)                              |
+   | N100 (home: Two-Room) | 0.048 | 0.176     | 0.080 | 0.85 -> 0.57                 | 1.60 (3.79)                                  |
+   | F100 (home: Two-Room) | 0.045 | 0.090     | 0.050 | 0.85 -> 0.73                 | 1.69 (3.77)                                  |
 
    PM transfer per seed: 0.176 / 0.285 / 0.122 / 0.196 / 0.102. No difference between near and
    far from the wall (0.148 vs 0.180): the stripe moves the WHOLE map, not just the area around
@@ -1110,6 +1110,7 @@ the number of 1s still to pay = pushes until arrival.
    - MAP MOVED, NOT LOST: n/a (it depends on the rule above). For the record, refit PM 0.068 is
      worse than home 0.039, so the information is partly lost, not only moved.
    - N100's OWN MAP IS FINE: **YES.** 0.048 vs PM 0.039, within 0.01.
+
 7. **Conclusion.**
    - The rule failed on a threshold I calibrated badly. The effect itself is large:
      - For the point-mass encoder, the stripe moves z by 7.4. That is twice the typical
@@ -1123,9 +1124,11 @@ the number of 1s still to pay = pushes until arrival.
      doubles (0.045 -> 0.090) and z moves less (1.7). Its map moved, but less than PM's. The task
      drop (97.5 -> 39%) probably also comes from the predictor and critic, both trained only on
      Two-Room. This probe can't split those.
-   - **The newborn's own encoder is fine in Two-Room** (0.048, velocity R² 0.85). So the encoder
-     is NOT why N100 fails 20% of same-room tasks. Look at the predictor and the critic, i.e. the
-     data. That fits the learner's next step: play-retrain (E26/E29-A loop) on Two-Room.
+   - **The newborn's own encoder is fine in Two-Room, in free space** (0.048, velocity R² 0.85).
+     Correction (learner, 2026-11-18): the probe excluded every record that touches the wall
+     region. So it says nothing about the states where pins happen (pressed against or sliding
+     along the inner wall). There, the encoder may be as under-trained as the predictor: they are
+     trained jointly on the same records. That fits the learner's next step: play-retrain (E26/E29-A loop) on Two-Room.
    - Fine-tuning gives a more background-tolerant encoder (transfer 0.090 vs 0.176 for both
      single-world encoders). Seeing two backgrounds, one after the other, already helps a little.
 8. **Method lesson.**
@@ -1133,3 +1136,123 @@ the number of 1s still to pay = pushes until arrival.
      home error of a linear probe, then set the bar. A rule with an uncalibrated threshold can
      fail while the effect is 4x the margin. Keep the verdict as written, report the effect
      next to it, and fix the habit, not the past rule.
+
+## E32. Two-Room: learn from my own episodes (E26 loop), 3 rounds, world model only, 5 seeds (2026-11-18) `experiments/two_room_self.py`
+
+1. **Problem seen** (E30, E31):
+   - The newborn on full data reaches 77.0% in Two-Room. The same recipe reached 97.5% on the
+     open table.
+   - It fails 20% of SAME-room tasks; inner-wall pins 9.2%, outer 5.0%.
+   - Its encoder is fine on FREE-SPACE states (E31: position 0.048, velocity R² 0.85). But E31
+     only used records whose whole push stays clear of the wall region, so states pressed
+     against or sliding along the inner wall were NOT tested (learner's correction, 2026-11-18).
+2. **Suspected cause** (learner): data coverage. Random records rarely contain what the planner
+   actually does: pressing into the inner wall, sliding along it, passing the door (3.1% of
+   records change side). Encoder and predictor are trained JOINTLY, so both have missed these
+   states, and both can be wrong there. Play-retrain retrains both.
+   - Precedent: on the open table, adding own episodes cut wall pins 11 -> 4% (E26), and with the
+     TD critic took reached 97.5 -> 99.5% (E29 A).
+3. **Change and test.** Start from the E30 newborn (N100, round 0). Each round r = 1..3:
+   - **SELF:** the round r-1 agent plays 200 TRAINING tasks in Two-Room (task seed 1000 + r,
+     never the eval tasks), 40 pushes each.
+     - The episodes are cut into records (7,800 per round) and added to the pool.
+     - JEPA is retrained from scratch (same seed, 3000 steps).
+     - The TD critic is retrained on the new map, on the SAME random walks. Only the world model's
+       data changes, as in E29 A.
+   - **CONTROL:** the same pool sizes, but the extra records are RANDOM Two-Room records. This
+     separates "my own data" from "just more data".
+   - Pool: 30k -> 37.8k -> 45.6k -> 53.4k records.
+   - **Looks (no rule), per round:**
+     - the E30 splits and path-length bins; inner and outer pins;
+     - failure detectors (TD shortfall, final value);
+     - coverage: % of the round's new records that change side.
+   - Not in E32: the critic learning from own episodes. It needs the arrival-judgement fix to
+     the dataset (BOARD open question 7); deferred by the learner.
+   - **Learner's prediction** (fill in before running):
+     - SELF r3 reached: 90% (round 0: 77.0).
+     - CONTROL r3 reached: 77.0%.
+     - Same room at SELF r3: 95% (round 0: 80.2); detour at SELF r3: 85% (71.2).
+     - Inner-wall pins at SELF r3: 4.6% (9.2).
+4. **Rules set before running** (mean over 5 seeds). Calibration (method rule 10): on the open
+   table, CONTROL moved reached by -1.4 to +2.8 points from round 0 (E26). So a gap of 5 is
+   above what extra random data alone did there.
+   - **OWN DATA HELPS:** SELF r3 − CONTROL r3 >= +5 points reached, AND SELF > CONTROL in at least
+     4 of 5 seeds.
+   - **CLOSES THE GAP:** SELF r3 reaches >= 90% (halfway or more from 77 toward the open table's
+     ~99.5). If OWN DATA HELPS but this fails, the rest is likely the critic (walks only).
+   - **SAME ROOM FIXED:** SELF r3 same room >= 90% (round 0: 80.2).
+5. **What will be done.**
+   - Round 0 must reproduce E30 N100 per seed: 77.5 / 65.0 / 82.0 / 87.0 / 73.5.
+   - Practice and eval use the Two-Room world everywhere (the world argument added in E30).
+   - Eval: the E30 Two-Room tasks and the E30 episode loop (same CEM randomness).
+   - **Time:** per seed, round 0 + 2 branches x 3 rounds = 7 trainings (JEPA + TD) and 7
+     evaluations, plus 6 practice runs. About 1.5-2 h for 5 seeds in parallel.
+
+6. **Result.** 5 seeds, about 71 min in parallel. Round 0 reproduces E30 N100 per seed exactly.
+   Full output: `out/e32_summary.txt`.
+
+   | round | reached | still | same room | door straight | detour | inner pins | outer pins | new records changing side |
+   |---|---|---|---|---|---|---|---|---|
+   | round 0 | 77.0 | 72.3 | 80.2 | 82.9 | 71.2 | 9.2 | 5.0 | (random 3.1) |
+   | self r1 | 87.5 | 81.6 | 89.6 | 92.4 | 83.4 | 6.7 | 2.0 | 2.6 |
+   | control r1 | 82.6 | 77.0 | 86.9 | 91.4 | 74.5 | 8.9 | 3.6 | 3.2 |
+   | self r2 | 85.3 | 79.6 | 89.2 | 90.5 | 78.7 | 6.1 | 3.6 | 2.2 |
+   | control r2 | 73.1 | 65.1 | 79.4 | 82.9 | 62.1 | 10.9 | 6.4 | 3.2 |
+   | **self r3** | **92.8** | **87.2** | **93.7** | **96.2** | **90.6** | **3.1** | **1.3** | 3.0 |
+   | control r3 | 79.3 | 73.7 | 83.7 | 82.9 | 72.5 | 7.5 | 5.0 | 3.3 |
+
+   Per seed, reached:
+
+   | round | per seed |
+   |---|---|
+   | self r3 | 94.5 / 94.5 / 93.0 / 94.5 / 87.5 |
+   | control r3 | 82.5 / 85.5 / 86.5 / 73.0 / 69.0 |
+
+   Path length at self r3: 94.6 / 93.9 / 90.7 / 92.4 (flat). Detector AUROC is unchanged across
+   rounds: TD shortfall 0.82-0.86, final value 0.88-0.93.
+
+   Rules:
+   - OWN DATA HELPS: **YES.** +13.5 points; SELF > CONTROL in 5 of 5 seeds.
+   - CLOSES THE GAP: **YES** (92.8%).
+   - SAME ROOM FIXED: **YES** (93.7%).
+
+   Learner's predictions vs result:
+
+   | prediction | result |
+   |---|---|
+   | SELF 90 | 92.8 |
+   | CONTROL 77 | 79.3 |
+   | same room 95 | 93.7 |
+   | detour 85 | 90.6 |
+   | inner pins 4.6 | 3.1 |
+
+   All close; detour and pins came out better than predicted.
+7. **Conclusion.**
+   - **Learning from my own episodes works in Two-Room too, and more strongly than on the open
+     table.**
+     - 77.0 -> 92.8% reached; same room 80 -> 94%; detour 71 -> 91%; inner pins 9.2 -> 3.1%.
+     - More RANDOM data does not do this (control r3: 79.3%).
+     - The learner's coverage reasoning is confirmed. Encoder and predictor are retrained jointly,
+       so this result can't split the gain between them.
+   - **But it is NOT more door crossings.** Own records change side 2.2-3.0% of the time, no more
+     than random (3.1%), yet detours went 71 -> 91%. What the own data adds is the states the
+     PLANNER produces: pressing into and sliding along the inner wall, braking near goals, the
+     approach to the door. Coverage of the planner's own states matters, not coverage of
+     "rare events" in general. E26 found the same on the open table (pins).
+   - **Retraining is noisy in Two-Room.** CONTROL moved -9 to +5 points from round 0 across
+     rounds, and SELF dipped at r2 (85.3). This is far more than on the open table (E26: -1.4 to
+     +2.8), so my calibration for rule 1 was too tight in the other direction. The rule still
+     passed with a wide margin (+13.5, 5 of 5 seeds).
+   - **Still open:**
+     - 92.8% vs 99.5% for the same loop on the open table (E29 A r3);
+     - the critic still learns from random walks only (open question 7);
+     - no hierarchy signal: success is flat over path length (94.6 / 93.9 / 90.7 / 92.4).
+     - Next candidates:
+       - (a) the critic learning from own episodes, with an arrival judgement in its data;
+       - (b) a probe on wall-contact states, before vs after the rounds (the encoder's share of
+         the gain);
+       - (c) the maze, where flat planning should start to fail.
+8. **Method lesson.**
+   - Calibrate a "noise" threshold in the SAME world. Seed-to-seed and run-to-run spread can grow
+     a lot when the world gets harder. E26's spread on the open table understated Two-Room's by
+     about 4x.

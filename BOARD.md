@@ -41,9 +41,19 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
       spread);
     - position readout 0.039 -> 0.176; velocity lost. This explains the zero-shot collapse.
     - Rule NO only on a threshold I set without calibrating; the effect is 4x the margin.
-    - The newborn's OWN encoder is fine in Two-Room (0.048), so its same-room failures come
-      from the predictor, the critic or the data.
-  - Next: play-retrain on Two-Room (E29-A loop), world model only. Random walks give 3x fewer cross-room
+    - The newborn's OWN encoder is fine in Two-Room in FREE SPACE (0.048). Wall-contact states
+      were not probed. Encoder and predictor are trained jointly, so both may be weak there (my
+      correction).
+  - **E32 done:** play-retrain on Two-Room (world model only) takes 77.0 -> 92.8% reached:
+    - same room 94%, detour 91%, inner pins 3.1%;
+    - the random-data control stays at 79.3%; all 3 rules YES; my predictions were close;
+    - own records cross the door no more often than random. The gain comes from covering the
+      planner's own states (wall contact, braking), not from rare events.
+    - Retraining is noisy here (control -9 to +5 between rounds).
+  - Next candidates:
+    - (a) the critic from own episodes, with an arrival judgement (open question 7);
+    - (b) a wall-contact probe (the encoder's share of the gain);
+    - (c) the maze. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.
 - **Code:** cost terms and critic trainers now live in `jepa/cost.py` (moved, verified identical).
 
