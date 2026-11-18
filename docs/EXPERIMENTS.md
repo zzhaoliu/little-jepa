@@ -884,3 +884,172 @@ the number of 1s still to pay = pushes until arrival.
     counted as away. The learner's "the 3 rests poison the data" is part of it (at the goal: B 0.98
     vs A 0.65); the long hover before the rests multiplies it.
   - Fix: a fixed arrival judgement (IC): target = 0 when the state is close to the goal and still.
+
+## E30. Two-Room, round 0: newborn vs fine-tuned from the point mass, 5 seeds (2026-11-18) `experiments/two_room_r0.py`
+
+1. **Problem seen.** None yet: first run in a new world (`docs/WORLD-TWO-ROOM.md`). What we
+   expect to bite:
+   - random walks rarely pass the door: critic examples whose start and goal are on opposite
+     sides drop 17.9 -> 5.3%; world-model records that change side drop 14.6 -> 3.1%;
+   - for the first time, greedy is wrong: the dot must first move AWAY from the goal to reach
+     the door.
+
+2. **Suspected cause.** Not a diagnosis entry. It measures where the agent stands and tests one
+   change.
+
+3. **Change and test.**
+   - **The one change:** how the agent starts.
+     - **N (newborn):** random weights.
+     - **F (fine-tuned):** encoder, predictor and TD critic start from the point-mass round-0
+       agent of the same seed (cached, `round0(seed)`).
+   - Everything else is identical between N and F:
+     - same Two-Room data;
+     - same training steps (JEPA 3000, TD 20000);
+     - same tasks.
+   - **Data sizes:** 100% (30,000 records + 3,000 walks, as before) and 10% (3,000 + 300).
+     - Transfer shows as data saved, so the 10% size is where F can show a benefit.
+     - Adding 30% would cost about 40% more run time.
+   - **Also measured (no rule, looks only):**
+     - **Z (zero-shot):** the point-mass agent on Two-Room with no new training. What does the
+       old agent already do in a walled world it never saw?
+     - **Forgetting:** F at 100% on the old open-table tasks. Compare with its point-mass
+       starting point (97.5%).
+     - **Failure detectors** (open question 8), per episode, using only what a real robot
+       has. How well each one picks out the true failures (AUROC: 0.5 = chance, 1 = perfect):
+       - (a) surprise: mean |predicted z − encoded z| after each push;
+       - (b) TD shortfall during play: (1 + V(next)) − V(here), how much LESS than the
+         promised 1 push of progress was made. Mean over pushes where V(here) >= 2 (outside the
+         goal pit, where it is ~1 by construction even after success). Defined before running.
+       - (c) own "not arrived": the critic's value at the end of the episode.
+   - Rounds of play (E26/E29 loop) are NOT in E30. They come after, as the learning-from-failure
+     experiment.
+   - **Learner's prediction** (fill in before running):
+     - N at 100%: same room 99%; other room, straight line through the door 99%; other room
+       with a detour 99%.
+     - F vs N at 10%: 95% vs 70%.
+     - F vs N at 100%: 95% vs 95%.
+     - Z (zero-shot): 61.5% (102+21 out of 200 task).
+     - The best failure detector: TD error, since the biggest change is "the the sense of right or wrong & the extent to which a state is closer to a goal". The Predictor only needs to adapt for the long range barrier suprise, its local scale preformance should not drop too badly.
+
+4. **Rule set before running** (mean over 5 seeds; "reached" as always: within 0.05 at the end
+   of 40 pushes):
+   - **TRANSFER HELPS:** at 10% data, F − N >= 5 points reached, AND F > N in at least 4 of 5
+     seeds.
+   - **TRANSFER HURTS:** at 100% data, F < N by 2 or more points.
+   - **CROSS-ROOM IS THE PROBLEM:** N at 100%: the detour split is 10 or more points below same
+     room. If so, the next entry diagnoses whether the critic or the predictor fails. Use a swap:
+     true imagination with the learned critic, and learned imagination with the true-distance
+     critic.
+   - **DETECTOR USABLE:** AUROC >= 0.8 on 4 of 5 seeds (scored on N100; n/a for a seed with fewer
+     than 5 failures).
+
+5. **What will be done.**
+   - **Tasks:** 200 fixed tasks from `TwoRoomWorld(seed=123)`; start and goal still and outside
+     the wall. They split three ways, by path:
+     - **same room:** 102 tasks;
+     - **other room, straight line through the door:** 21;
+     - **other room, detour needed:** 77. Mean detour 0.08 longer than the straight line, at
+       most 0.46.
+   - **Also split by path length** (the shortest way around the wall): 0-0.3 (37 tasks),
+     0.3-0.6 (75), 0.6-0.9 (67), 0.9 or more (21). If failures pile up at long paths while short
+     ones succeed, that is the hierarchy signal.
+   - **Metrics:**
+     - reached; reached AND still;
+     - outer-wall pins;
+     - inner-wall pins: ended on a face or door edge, not at the goal.
+   - **Per seed:**
+     - N10, N100, F10, F100: 4 trainings;
+     - Z: 1 evaluation;
+     - forgetting: 1 evaluation;
+     - the 5 point-mass round-0 agents are made once and cached (only seed 0 exists now).
+   - **Code to change first:**
+     - `make_tasks`, `self_data.run` and `build` hard-code `PointMassWorld`; they need a
+       world-class argument;
+     - default stays `PointMassWorld`, so old experiments run unchanged. Checked: the cached
+       seed-0 agent gives 97.5% on the old tasks through both `self_data.run` and the new episode
+       loop, as in E28;
+     - `train_td(init=...)` starts the critic from given weights (F).
+   - **Time:** each training is about 3-4 min per seed at 8 threads (JEPA 30 s, TD 140 s,
+     evaluation 55 s). About 20 min per seed, about 1.5 h for 5 seeds run in parallel, plus about
+     20 min once for the point-mass caches.
+
+6. **Result.** 5 seeds, about 50 min with all 5 in parallel. The point-mass agents reproduce E28
+   per seed (97.5 / 95.0 / 99.0 / 99.0 / 97.0). Full output: `out/e30_summary.txt`.
+
+   | agent | reached | still | same room | door straight | detour | path <0.3 | 0.3-0.6 | 0.6-0.9 | 0.9+ | inner pins | outer pins |
+   |---|---|---|---|---|---|---|---|---|---|---|---|
+   | Z (zero-shot) | 3.6 | 2.2 | 5.3 | 3.8 | 1.3 | 4.9 | 5.3 | 1.8 | 1.0 | 27.3 | 32.7 |
+   | N10 | 52.4 | 41.2 | 61.2 | 61.0 | 38.4 | 60.0 | 58.1 | 43.9 | 45.7 | 14.5 | 14.4 |
+   | F10 | 61.4 | 53.8 | 71.6 | 76.2 | 43.9 | 77.3 | 67.7 | 49.6 | 48.6 | 16.6 | 11.7 |
+   | N100 | 77.0 | 72.3 | 80.2 | 82.9 | 71.2 | 82.7 | 77.6 | 72.5 | 79.0 | 9.2 | 5.0 |
+   | **F100** | **82.9** | **80.5** | **91.0** | **91.4** | 69.9 | 90.8 | 90.9 | 73.4 | 70.5 | 10.6 | 6.1 |
+
+   Per seed, reached:
+
+   | agent | per seed |
+   |---|---|
+   | Z | 6.0 / 5.0 / 1.0 / 1.5 / 4.5 |
+   | N10 | 54.5 / 50.5 / 62.5 / 41.0 / 53.5 |
+   | F10 | 68.5 / 54.0 / 61.0 / 61.0 / 62.5 |
+   | N100 | 77.5 / 65.0 / 82.0 / 87.0 / 73.5 |
+   | F100 | 89.5 / 81.0 / 86.5 / 77.5 / 80.0 |
+
+   Forgetting: F100 on the old open-table tasks reaches **39.2%** (36.5 / 29.5 / 41.0 / 42.0 /
+   47.0), against 97.5% before fine-tuning.
+
+   Failure detectors, AUROC on N100, per seed (F100 in brackets):
+
+   | detector | per seed |
+   |---|---|
+   | (a) surprise | 0.88 / 0.62 / 0.86 / 0.55 / 0.56 (F100: 0.89-0.96) |
+   | (b) TD shortfall | 0.81 / 0.83 / 0.88 / 0.84 / 0.81 (0.91-0.97) |
+   | (c) final value | 0.93 / 0.91 / 0.92 / 0.91 / 0.83 (0.96-0.98) |
+
+   Rules:
+   - TRANSFER HELPS: **YES**. +9.0 points at 10% data; F > N in 4 of 5 seeds.
+   - TRANSFER HURTS: **NO**. At 100% data, F is +5.9 points (F > N in 4 of 5 seeds).
+   - CROSS-ROOM IS THE PROBLEM: **NO** (N100 same room − detour = +9.0, the rule needed 10).
+   - DETECTOR USABLE: surprise NO (2 of 5 seeds); TD shortfall YES (5 of 5); final value YES
+     (5 of 5).
+
+   Learner's predictions vs result:
+
+   | prediction | result |
+   |---|---|
+   | N100: 99 / 99 / 99 | 80 / 83 / 71 |
+   | F vs N at 10%: 95 vs 70 | 61 vs 52 (right direction) |
+   | F vs N at 100%: 95 vs 95 | 83 vs 77 |
+   | zero-shot 61.5 | 3.6 |
+   | TD error is the best detector | usable at 5 of 5; the final value is a little better |
+
+7. **Conclusion.**
+   - **Transfer helps, at both data sizes.** Starting from the point-mass weights gives +9 points
+     at 10% data and +6 at 100%. The point-mass agent is useless here as it is (3.6%), yet it is a
+     better STARTING point than random weights. What transfers is not "a working agent" but
+     something reusable inside it.
+   - **The surprise: the whole agent got worse, not just at crossing rooms.** The newborn on full
+     data reaches 77% (point mass: 97.5%). It fails 20% of SAME-room tasks, where the wall is
+     never in the way. Detours are only 9 points worse than same room, and long paths are not
+     clearly worse than short ones (82.7 / 77.6 / 72.5 / 79.0). So, as of now: no hierarchy
+     signal, and the cross-room rule failed.
+   - **The agent depends on its exact background.** The point-mass agent drops 97.5 -> 3.6% when
+     a constant 2-pixel stripe appears. After learning Two-Room, it drops 97.5 -> 39% on the
+     plain table. Both directions say the map (encoder -> z) is tied to the exact background, not
+     only to the dot. Hypothesis, not yet tested: the encoder reads the whole frame, so a changed
+     background moves every z.
+   - **Failure detection without the answer key works.** The critic's own final value picks out
+     the failures (AUROC 0.83-0.98), and the TD shortfall during play does almost as well
+     (0.81-0.97). The TD shortfall matters more for a real robot: it is available DURING the
+     episode, so it can stop early or ask for practice. Surprise is unreliable on the newborn.
+     All detectors get better as the agent gets better.
+   - **Open, next:**
+     - Why do same-room tasks fail in Two-Room? Candidates: the wall stripe changes perception
+       (encoder); the critic or predictor near the wall; less coverage of the data. The test:
+       swap parts as in E19, i.e. true imagination and a true-distance cost, on N100.
+     - Background dependence: a linear probe of position from z, trained on open-table frames
+       and tested on Two-Room frames (and the reverse).
+
+8. **Method lesson.**
+   - Measure zero-shot and forgetting even when they look like side questions. Here they gave
+     the strongest signal of the run, and one nobody predicted: the agent depends on its
+     background. That matters for the SO-101, where the background changes all the time.

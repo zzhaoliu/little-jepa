@@ -10,7 +10,7 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
 
 ---
 
-## 1. Where I am (2026-11-17)
+## 1. Where I am (2026-11-18)
 
 - **Agent today:** pixels -> JEPA world model (retrained on its OWN episodes, 3 rounds) -> CEM
   planner scoring with a **TD critic** (step rule, model-based best next push; critic data =
@@ -26,8 +26,17 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   2026-11-18 (my catch):** "where it lands" can't tell which surface was touched first, and a
   path can cut a wall corner while both ends are free (0.21% of random ticks, about as many as
   door passages). The rule is now first contact along each tick's straight path; there are 3
-  new tests. Then E30: the
-  current agent as-is, split same room / other room. Random walks give 3x fewer cross-room
+  new tests. **E30 done (2026-11-18):**
+  - Two-Room is much harder than predicted: newborn 77% (I said 99), fine-tuned from the point
+    mass 83%.
+  - Transfer HELPS: +9 at 10% data, +6 at 100%.
+  - Failures are NOT mainly about crossing rooms: same room fails 20% too, and there is no clear
+    effect of path length (so no hierarchy signal yet).
+  - Zero-shot 3.6% and forgetting (back to the open table: 39%): the agent depends on its exact
+    background.
+  - Failure detectors: the critic's final value (AUROC >= 0.83) and the TD shortfall (>= 0.81)
+    work; surprise does not.
+  - Next: why same-room tasks fail (swap test on N100) and a background probe. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.
 - **Code:** cost terms and critic trainers now live in `jepa/cost.py` (moved, verified identical).
 

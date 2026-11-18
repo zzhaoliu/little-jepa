@@ -14,9 +14,9 @@ NEAR_WALL = 0.1     # goal within this of any wall = a "wall" task
 LONG = 0.5          # start-goal distance above this = a "long" task
 
 
-def make_tasks(n=200, seed=123):
-    """-> start (n, 4), goal (n, 4), both with v = 0. Fixed by seed."""
-    w = PointMassWorld(seed=seed)
+def make_tasks(n=200, seed=123, world_cls=None):
+    """-> start (n, 4), goal (n, 4), both with v = 0. Fixed by seed. world_cls: default PointMassWorld."""
+    w = (world_cls or PointMassWorld)(seed=seed)
     start, goal = w.sample_states(n), w.sample_states(n)
     start[:, 2:] = 0
     goal[:, 2:] = 0

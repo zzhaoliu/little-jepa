@@ -144,7 +144,7 @@ TD_K, TD_STEPS, TD_COPY_EVERY, TD_BATCH = 8, 20000, 400, 1024
 
 
 def train_td(world, enc, predictor, walks, seed=0, verbose=True, extra=None, extra_frac=0.5,
-             log=None, on_copy=None, K=None, steps=None, copy_every=None, batch_size=None):
+             log=None, on_copy=None, K=None, steps=None, copy_every=None, batch_size=None, init=None):
     """The step rule (E28). Example = moment i, its real next moment i+1, goal moment j >= i.
       target = 0                                       if i == j
       target = 1 + min over candidates of V_slow(candidate, z_goal), clamped at >= 0, otherwise
@@ -152,7 +152,7 @@ def train_td(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ext
     V_slow = a copy of the critic's weights, refreshed every copy_every steps; used ONLY to make
     targets. Loss: plain squared error. Encoder and predictor are frozen.
     extra: optional own episodes (states, pushes) with rests. on_copy(step, critic): a hook at
-    every refresh. -> critic net."""
+    every refresh. init: optional critic to start from (fine-tuning, E30). -> critic net."""
     K, steps = K or TD_K, steps or TD_STEPS
     copy_every, B = copy_every or TD_COPY_EVERY, batch_size or TD_BATCH
     torch.manual_seed(seed)
@@ -169,6 +169,8 @@ def train_td(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ext
 
     batch = _mixer(sources, draw, extra_frac)
     critic, slow = critic_net(), critic_net()
+    if init is not None:
+        critic.load_state_dict(init.state_dict())
     slow.load_state_dict(critic.state_dict())
     opt = torch.optim.Adam(critic.parameters(), 1e-3)
     V = lambda c, z, g: c(torch.cat([z, g], 1)).squeeze(1)

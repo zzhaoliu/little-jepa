@@ -49,7 +49,7 @@ def run(agent, critic, start, goal, world, record=False, measure=False, rest=0):
     planner = CEM(cost=C)
     true_im = TrueImagination(world, agent.encoder)
     torch.manual_seed(0)                                   # same CEM samples for both arms
-    env = PointMassWorld()
+    env = type(world)()                                    # same kind of world as the agent's (E30)
     frames = env.reset(len(start), start=start)
     agent.reset(len(start)); agent.receive_goal(env.render(goal))
     seq_f, seq_p, flat, wall = [frames[:, 1]], [], [], []
