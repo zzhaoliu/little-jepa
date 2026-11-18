@@ -1249,10 +1249,71 @@ the number of 1s still to pay = pushes until arrival.
      - no hierarchy signal: success is flat over path length (94.6 / 93.9 / 90.7 / 92.4).
      - Next candidates:
        - (a) the critic learning from own episodes, with an arrival judgement in its data;
-       - (b) a probe on wall-contact states, before vs after the rounds (the encoder's share of
-         the gain);
+       - (b) a probe on wall-contact states, before vs after the rounds. It can show whether the
+         encoder got better there, so part of the gain is likely the encoder's. It can't measure
+         HOW MUCH (learner's correction);
        - (c) the maze, where flat planning should start to fail.
 8. **Method lesson.**
    - Calibrate a "noise" threshold in the SAME world. Seed-to-seed and run-to-run spread can grow
      a lot when the world gets harder. E26's spread on the open table understated Two-Room's by
      about 4x.
+
+## E33. Is the "goal = after 3 zero pushes" recipe biasing the agent? Diagnosis, 5 seeds (DRAFT 2026-11-18, not run) `experiments/rest_bias.py` (to write)
+
+1. **Problem seen.**
+   - "Reached AND still" lags "reached": open table 99.5 vs 95.9 (E29 A r3); Two-Room 92.8 vs 87.2
+     (E32 self r3).
+   - The critic collapses when it learns from own episodes (E27, E29 B).
+2. **Suspected cause** (learner, 2026-11-18). The ONLY way a goal enters the critic's data is a
+   moment right after 3 hard zero pushes. That is a biased picture of "arriving". Stillness
+   always comes from doing nothing and letting friction work, never from actively braking. Two
+   possible consequences, to be tested separately:
+   - **(i) Behaviour:** the agent stops by coasting (pushes near zero) instead of braking (pushing
+     against its velocity). Coasting from speed 0.3 drifts about 0.15 before it is still. That is
+     3x the success radius, so the approach must already be slow.
+   - **(ii) Values:** the critic overcharges MOVING states near the goal. In its data, the only
+     road to "still" is 3 rests, so it may never have learned that one braking push can do the
+     same job.
+   - Learner's design constraint: the fix must not need a hand-set threshold inside the agent
+     (no "within 0.05 counts as arrived"). The world model works on abstract states; a real
+     robot's states have no known units. Thresholds used only to MEASURE (by us, with the answer
+     key) are fine.
+3. **Test** (diagnosis only; no training: the 5 cached point-mass round-0 agents, open table, the
+   200 eval tasks). About 10 min.
+   - **(a) Behaviour near the goal.** For every push made while within 0.15 of the goal and moving
+     (speed > 0.05), classify it:
+     - BRAKE: the push's component against the velocity >= 0.3;
+     - COAST: push size < 0.2;
+     - OTHER: everything else.
+     Compare with the ORACLE (`jepa.eval.OracleAgent`: the same CEM, true physics, true state cost)
+     on the same tasks. The oracle shows what the physics rewards.
+   - **(b) Values vs truth.** States at the goal moving at speed s = 0, 0.1, 0.2, 0.3 (8
+     directions each). TRUE fewest pushes to "within 0.05 and speed < 0.05", by brute force over a
+     grid of pushes (as `td_example` Part 1b), vs the critic's value. The critic carries a known
+     constant offset (+2-3 pushes everywhere, MILESTONE-1 2.4), so compare the GAP (critic −
+     truth) at speed s with the gap at speed 0.
+   - **Learner's prediction** (fill in before running):
+     - BRAKE share near the goal: learned ___% vs oracle ___%.
+     - COAST share: learned ___% vs oracle ___%.
+     - Extra critic gap for speed 0.3 vs speed 0: ___ pushes.
+4. **Rules set before running** (mean over 5 seeds):
+   - **BEHAVIOUR BIAS:** the learned agent's COAST share >= 2x the oracle's AND its BRAKE share
+     <= half the oracle's.
+   - **VALUE BIAS:** gap at speed 0.3 >= gap at speed 0 + 1 push (moving states overcharged by at
+     least 1 push beyond the constant offset).
+   - If neither: the rest recipe isn't what holds back "still". Look at the planner's horizon and
+     the success definition before changing the data.
+5. **Fix candidates, if a bias is found** (no thresholds inside the agent; to decide after the
+   diagnosis):
+   - (A) Goals from ANY future moment of a walk, moving or not. The goal input is 2 frames + push,
+     so it already says how fast the goal moment moves. "Still" stops being a special event made
+     by pauses and becomes one kind of goal among many. Open question: still goals become rare,
+     since random walks are almost never still.
+   - (B) A critic that needs no exact-zero target at all: learn "how likely am I to be at g soon"
+     from future moments of the same walk, contrastively (contrastive RL, Eysenbach et al. 2022).
+     No threshold, no rest. The value comes from how often the future visits g.
+   - (C) Keep the rests but vary them (1-3 zero pushes, or braking pushes), so stillness is reached
+     in more ways. The cheapest, but it is still a hand-made recipe.
+
+6. **Result.** —
+7. **Conclusion.** —

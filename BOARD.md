@@ -50,10 +50,13 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
     - own records cross the door no more often than random. The gain comes from covering the
       planner's own states (wall contact, braking), not from rare events.
     - Retraining is noisy here (control -9 to +5 between rounds).
-  - Next candidates:
-    - (a) the critic from own episodes, with an arrival judgement (open question 7);
-    - (b) a wall-contact probe (the encoder's share of the gain);
-    - (c) the maze. Random walks give 3x fewer cross-room
+  - **Decided (2026-11-18): fix the known issues before a harder world.** No hand-set arrival
+    threshold inside the agent. My suspect is the data: goals only ever come after 3 hard zero
+    pushes, so the agent may learn to stop by coasting instead of braking, and the critic may
+    overcharge moving states near the goal.
+    - E33 (drafted, a diagnosis) tests both before any fix.
+    - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
+      how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.
 - **Code:** cost terms and critic trainers now live in `jepa/cost.py` (moved, verified identical).
 
