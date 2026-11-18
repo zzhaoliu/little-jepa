@@ -71,12 +71,17 @@ def critic_net():
 
 
 # ---------------- critic data ----------------
-def encode_goals(world, enc, states, acts, rest=REST):
+def encode_goals(world, enc, states, acts, rest=REST, goals="rest"):
     """One critic source (walks or episodes with rests): states (W, T+1, 4), pushes (W, T, 2)
     -> z (W, T, D) moments, zg (W, T, D) goal latents, gw, gt = goal moments (walk, moment - 1).
-    Moment t (1..T): frames (t-1, t) + the push between them. Goal format = deployment format:
-    frame t twice, zero push ("there, still"). Goal moments: the last `rest` pushes were zero,
-    known from the agent's own pushes (no threshold, no sensor)."""
+    Moment t (1..T): frames (t-1, t) + the push between them.
+    goals="rest" (E13-E33): goal format = deployment format: frame t twice, zero push ("there,
+      still"). Goal moments: the last `rest` pushes were zero, known from the agent's own pushes
+      (no threshold, no sensor).
+    goals="any" (E34, recipe A): EVERY moment is a goal moment, encoded as it was seen (its own
+      z: two frames + the push between them, so a moving moment is a moving goal). Still goals
+      are not special: a moment after zero pushes simply looks still. A task's goal
+      (frame twice, zero push) is one such still moment."""
     W, T = acts.shape[:2]
     imgs = torch.from_numpy(np.stack([world.render(x) for x in states.transpose(1, 0, 2)], 1))  # (W, T+1, res, res)
     acts_t = torch.from_numpy(acts)
@@ -84,6 +89,9 @@ def encode_goals(world, enc, states, acts, rest=REST):
         z = torch.stack([enc(imgs[:, t - 1:t + 1], acts_t[:, t - 1]) for t in range(1, T + 1)], 1)
         zg = torch.stack([enc(torch.stack([imgs[:, t], imgs[:, t]], 1), torch.zeros(W, 2))
                           for t in range(1, T + 1)], 1)    # (W, T, D), index t-1
+    if goals == "any":
+        gw, gt = torch.ones(W, T, dtype=torch.bool).nonzero(as_tuple=True)
+        return z, z, gw, gt
     zero = torch.from_numpy((acts == 0).all(2))           # (W, T): push t-1 was zero
     ok = torch.zeros_like(zero)
     for t in range(rest, T + 1):
@@ -144,7 +152,8 @@ TD_K, TD_STEPS, TD_COPY_EVERY, TD_BATCH = 8, 20000, 400, 1024
 
 
 def train_td(world, enc, predictor, walks, seed=0, verbose=True, extra=None, extra_frac=0.5,
-             log=None, on_copy=None, K=None, steps=None, copy_every=None, batch_size=None, init=None):
+             log=None, on_copy=None, K=None, steps=None, copy_every=None, batch_size=None, init=None,
+             goals="rest"):
     """The step rule (E28). Example = moment i, its real next moment i+1, goal moment j >= i.
       target = 0                                       if i == j
       target = 1 + min over candidates of V_slow(candidate, z_goal), clamped at >= 0, otherwise
@@ -152,11 +161,13 @@ def train_td(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ext
     V_slow = a copy of the critic's weights, refreshed every copy_every steps; used ONLY to make
     targets. Loss: plain squared error. Encoder and predictor are frozen.
     extra: optional own episodes (states, pushes) with rests. on_copy(step, critic): a hook at
-    every refresh. init: optional critic to start from (fine-tuning, E30). -> critic net."""
+    every refresh. init: optional critic to start from (fine-tuning, E30).
+    goals: "rest" (goal moments after rests, still format) or "any" (every moment, its own z;
+    E34). -> critic net."""
     K, steps = K or TD_K, steps or TD_STEPS
     copy_every, B = copy_every or TD_COPY_EVERY, batch_size or TD_BATCH
     torch.manual_seed(seed)
-    sources = [encode_goals(world, enc, st, ac) for st, ac in [walks] + ([extra] if extra is not None else [])]
+    sources = [encode_goals(world, enc, st, ac, goals=goals) for st, ac in [walks] + ([extra] if extra is not None else [])]
     low, high = torch.from_numpy(world.action_low), torch.from_numpy(world.action_high)
 
     def draw(source, n):

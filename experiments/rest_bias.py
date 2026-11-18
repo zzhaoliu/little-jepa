@@ -103,16 +103,20 @@ def behaviour(S, P, goal):
 BINS = [0.0, 0.1, 0.2, 0.3]
 
 
-def value_states(per_bin=64, seed=999):
+def value_states(per_bin=64, seed=999, world_cls=PointMassWorld):
     """Records (s0 --push--> s1) with s1 in the middle of the table and speed in a bin.
-    Goal = s1's position, still. -> s0, push, s1, bin index."""
-    w = PointMassWorld(seed=seed)
+    Goal = s1's position, still. -> s0, push, s1, bin index.
+    world_cls with an inner wall (E34): s1 also kept 0.2 or more from the wall's centre line."""
+    w = world_cls(seed=seed)
     out = {b: [] for b in range(len(BINS))}
     while min(len(v) for v in out.values()) < per_bin:
         s0 = w.sample_states(20000); p = w.sample_actions(20000); s1 = s0.copy()
         for _ in range(w.ticks_per_act):
             s1 = w.step(s1, p)
-        mid = ((s1[:, :2] > 0.15) & (s1[:, :2] < 0.85)).all(1); sp = np.linalg.norm(s1[:, 2:], axis=1)
+        mid = ((s1[:, :2] > 0.15) & (s1[:, :2] < 0.85)).all(1)
+        if hasattr(w, "in_solid"):
+            mid &= np.abs(s1[:, 0] - w.WALL_X) >= 0.2
+        sp = np.linalg.norm(s1[:, 2:], axis=1)
         for b, c in enumerate(BINS):
             m = mid & ((sp < 0.025) if c == 0 else (np.abs(sp - c) < 0.025))
             for i in np.where(m)[0][:per_bin - len(out[b])]:
@@ -122,9 +126,9 @@ def value_states(per_bin=64, seed=999):
     return s0.astype(np.float32), p.astype(np.float32), s1.astype(np.float32), b
 
 
-def truth_pushes(s1, max_depth=3):
+def truth_pushes(s1, max_depth=3, world_cls=PointMassWorld):
     """Fewest pushes (7x7 grid) from s1 to within 0.05 of s1's position with speed < 0.05."""
-    w = PointMassWorld(seed=0)
+    w = world_cls(seed=0)
     g = np.linspace(-1, 1, 7); grid = np.array([[x, y] for x in g for y in g], np.float32)   # (49, 2)
     out = np.full(len(s1), max_depth + 1)
     for k, s in enumerate(s1):

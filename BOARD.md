@@ -63,6 +63,14 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
       - The real failure of the rest recipe is still E29 B (critic from own episodes). Fixes
         (A) goals from any future moment, or (B) a contrastive critic, would address both,
         without thresholds.
+    - **Chosen: (A)** (learner, 2026-11-19: more general; contrastive judged hard to scale).
+      **E34 done:**
+      - A does no harm on reached (78.0 vs 77.0) and removes the overcharge, but OVERSHOOTS:
+        moving-at-goal states are now undercharged (−0.57 against truth).
+      - Reached AND still drops 72.3 -> 65.5 (5 of 5 seeds): it gets there but doesn't settle.
+      - The bias rule was one-sided, so it passed anyway. Lesson: two-sided bias rules.
+      - Next: E35 = A + own episodes (they are full of near-goal settling moments); rules must
+        include "still".
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.

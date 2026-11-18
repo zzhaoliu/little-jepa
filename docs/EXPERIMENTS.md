@@ -1334,23 +1334,23 @@ the number of 1s still to pay = pushes until arrival.
 
    (a) Pushes made within 0.15 of the goal while moving (% of those pushes; mean over 5 seeds):
 
-   | condition | who | BRAKE | COAST | OTHER | approach speed | reached | still |
-   |---|---|---|---|---|---|---|---|
-   | standard | learned | 0.6 | 79.0 | 20.5 | 0.215 | 97.5 | 95.5 |
-   | standard | oracle | 0.0 | 82.7 | 17.3 | 0.129 | 75.0 | 72.5 |
-   | moving | learned | **18.6** | 61.8 | 19.7 | 0.484 | 99.5 | **97.2** |
-   | moving | oracle | 14.6 | 77.9 | 7.5 | 0.478 | 100.0 | 95.0 |
+   | condition | who     | BRAKE    | COAST | OTHER | approach speed | reached | still    |
+   | --------- | ------- | -------- | ----- | ----- | -------------- | ------- | -------- |
+   | standard  | learned | 0.6      | 79.0  | 20.5  | 0.215          | 97.5    | 95.5     |
+   | standard  | oracle  | 0.0      | 82.7  | 17.3  | 0.129          | 75.0    | 72.5     |
+   | moving    | learned | **18.6** | 61.8  | 19.7  | 0.484          | 99.5    | **97.2** |
+   | moving    | oracle  | 14.6     | 77.9  | 7.5   | 0.478          | 100.0   | 95.0     |
 
    Learned BRAKE / COAST per seed on moving tasks: 19 / 63 | 20 / 62 | 16 / 64 | 18 / 61 | 20 / 59.
 
    (b) Dots AT the goal, moving at speed s (64 states per speed):
 
-   | speed | truth (fewest pushes) | critic | gap | gap per seed |
-   |---|---|---|---|---|
-   | 0 | 0.00 | 2.23 | 2.23 | 2.48 / 2.21 / 2.16 / 2.32 / 2.00 |
-   | 0.1 | 1.00 | 3.12 | 2.12 | |
-   | 0.2 | 1.77 | 4.26 | 2.49 | |
-   | 0.3 | 1.39 | 4.72 | **3.33** | 3.54 / 3.30 / 3.37 / 3.21 / 3.23 |
+   | speed | truth (fewest pushes) | critic | gap      | gap per seed                     |
+   | ----- | --------------------- | ------ | -------- | -------------------------------- |
+   | 0     | 0.00                  | 2.23   | 2.23     | 2.48 / 2.21 / 2.16 / 2.32 / 2.00 |
+   | 0.1   | 1.00                  | 3.12   | 2.12     |                                  |
+   | 0.2   | 1.77                  | 4.26   | 2.49     |                                  |
+   | 0.3   | 1.39                  | 4.72   | **3.33** | 3.54 / 3.30 / 3.37 / 3.21 / 3.23 |
 
    Rules:
    - BEHAVIOUR BIAS: **NO** in both conditions. The learned agent coasts LESS than the oracle and,
@@ -1360,11 +1360,11 @@ the number of 1s still to pay = pushes until arrival.
 
    Learner's predictions vs result:
 
-   | prediction | result |
-   |---|---|
-   | BRAKE 10% vs 90% | 0.6 vs 0.0 (standard), 18.6 vs 14.6 (moving) |
-   | COAST 90% vs 10% | 79 vs 83, 62 vs 78 |
-   | extra gap 3 vs 1 pushes | +1.1 |
+   | prediction              | result                                       |
+   | ----------------------- | -------------------------------------------- |
+   | BRAKE 10% vs 90%        | 0.6 vs 0.0 (standard), 18.6 vs 14.6 (moving) |
+   | COAST 90% vs 10%        | 79 vs 83, 62 vs 78                           |
+   | extra gap 3 vs 1 pushes | +1.1                                         |
 
 7. **Conclusion.**
    - **The behaviour part of the hypothesis is refuted, in THIS world.** Even the oracle, which
@@ -1397,3 +1397,126 @@ the number of 1s still to pay = pushes until arrival.
      the same tasks). Here 80% coasting looked like a symptom, but the oracle does the same.
    - Adding a stress condition (the moving tasks) was the right call. It is where braking
      matters, and there the learned agent beat the oracle.
+
+## E34. Critic recipe A: goals from ANY moment (encoded as seen) vs the rest recipe, Two-Room round 0, 5 seeds (2026-11-19) `experiments/any_goals.py`
+
+1. **Problem seen.**
+   - The rest recipe's measured failure: the critic can't learn from own episodes (E27, E29 B:
+     collapse to about 32%).
+   - Its measured bias: fast states near the goal are overcharged by about 1.1 pushes (E33 b).
+   - Both come from the same design: "goal" enters the data ONLY as the moment after 3 zero
+     pushes, encoded as still.
+2. **Suspected cause** (learner): the hand-made way the goal is put into the data, not the TD
+   rule.
+3. **Change (recipe A, learner's choice; no threshold anywhere):**
+   - EVERY moment j of a walk is a goal moment for every earlier moment i <= j.
+   - The goal is encoded AS IT WAS SEEN: its own z (two frames + the push between them). A moving
+     moment is a moving goal; a moment after zero pushes simply looks still.
+   - A task's goal (goal frame twice, zero push) is one such still moment, nothing special.
+   - The TD rule is unchanged: target 0 if i = j, else 1 + min over {real next, stay, 7
+     imagined pushes} of V_slow(candidate, goal).
+   - The walks are unchanged (they still contain rests, as an idle robot would). Only WHICH
+     moments are goals, and how a goal is encoded, change.
+   - `jepa/cost.py`: `train_td(..., goals="any")`; default "rest" keeps every old experiment
+     unchanged.
+   - **What A does NOT change** (said before running): "0" still exists only at the exact moment
+     i = j. Whether that hurts once own episodes are added is E35's question. E34 only checks that
+     A does no harm and removes the E33 bias.
+   - **Design:**
+     - Two-Room, round 0: the E30 N100 world model (retrained exactly, as in E32 round 0) and
+       the same 3,000 walks.
+     - Critics R (rest recipe) and A (any moment): same TD rule, steps and seed. Paired, as in
+       E28.
+     - Eval: the 200 Two-Room tasks.
+     - Values: E33 (b) in Two-Room physics, with dots at a goal in a room's interior (0.2 or more
+       from the wall).
+     - About 20-25 min.
+   - **Learner's prediction** (fill in before running):
+     - A reached 77% vs R 77% (R should reproduce E30 N100: 77.0).
+     - A "reached AND still" 50% vs R 60%.
+     - A's extra gap at speed 0.3: 0 pushes (R: about +1).
+4. **Rules set before running** (mean over 5 seeds):
+   - **NO HARM:** A reached >= R reached − 2 points. Calibration note: critic-only retraining
+     noise in Two-Room is not measured; E32 showed retraining the WORLD MODEL moves results by
+     up to 9 points. A failure here by only a few points therefore needs a second look, not a
+     verdict.
+   - **VALUE BIAS GONE:** A's gap(0.3) − gap(0) < 0.5 push.
+   - Learner's question before running: the walks still contain rests (15% chance, 3 zero
+     pushes), so near-identical resting moments get different targets (0 at i = j, about 1 at
+     i = j − 1). Kept for E34 (one change; still goals need still moments in the data). The same
+     clash exists in the rest recipe and is the known offset at the goal. Look: gap(0), the
+     critic at a still goal, A vs R. If A's is clearly worse, varying or removing the rests is
+     the next single change.
+   - Next, whatever the result: E35 = recipe A + own episodes in the E32 loop (E29 B's test).
+
+5. **What was done.** As designed in 3: 5 seeds + the brute-force truth as 6 parallel processes,
+   about 20 min.
+6. **Result.** R reproduces E30 N100 exactly (77.0 reached, 72.3 still, per seed 77.5 / 65.0 /
+   82.0 / 87.0 / 73.5). Full output: `out/e34_summary.txt`.
+
+   | critic | reached | reached AND still | same room | door straight | detour | inner pins |
+   |---|---|---|---|---|---|---|
+   | R (rest recipe) | 77.0 | **72.3** | 80.2 | 82.9 | 71.2 | 9.2 |
+   | A (any moment) | 78.0 | **65.5** | 83.7 | 81.0 | 69.6 | 8.5 |
+
+   Per seed:
+
+   | critic | reached | still |
+   |---|---|---|
+   | A | 81.0 / 71.5 / 79.0 / 85.0 / 73.5 | 71.0 / 55.0 / 66.0 / 75.0 / 60.5 |
+   | R | 77.5 / 65.0 / 82.0 / 87.0 / 73.5 | 75.0 / 63.5 / 75.0 / 82.5 / 65.5 |
+
+   Still is lower with A in 5 of 5 seeds.
+
+   Values (dots at a goal in a room's interior, moving at speed s; Two-Room physics):
+
+   | speed | truth | R | R gap | A | A gap |
+   |---|---|---|---|---|---|
+   | 0 | 0.00 | 2.40 | 2.40 | 1.98 | 1.98 |
+   | 0.1 | 1.00 | 3.08 | 2.08 | 2.18 | 1.18 |
+   | 0.2 | 1.83 | 4.01 | 2.18 | 2.48 | 0.65 |
+   | 0.3 | 1.45 | 4.60 | 3.15 | 2.86 | 1.41 |
+
+   Extra gap at 0.3: R +0.75, A **−0.57**.
+
+   Rules:
+   - NO HARM: **YES** (+1.0 points).
+   - VALUE BIAS GONE: **YES as written** (−0.57 < 0.5). But see the conclusion: the rule was
+     one-sided, and A overshot into the OPPOSITE bias.
+
+   Learner's predictions vs result:
+
+   | prediction | result |
+   |---|---|
+   | reached 77 vs 77 | 78.0 vs 77.0 |
+   | still 50 vs 60 (A lower) | 65.5 vs 72.3: A lower, as predicted |
+   | extra gap 0 | −0.57 |
+
+7. **Conclusion.**
+   - **A removes the overcharge, and overshoots into an UNDERcharge.**
+     - The truth says a dot at the goal moving at 0.3 is about 1.45 pushes from "there and still".
+     - A charges only +0.88 over a still dot (2.86 vs 1.98). R charged +2.20.
+     - A's critic treats "at the goal but moving" as almost arrived.
+     - The behaviour shows it: reached is unchanged (78 vs 77), but reached AND still drops 6.8
+       points, in all 5 seeds. The agent gets there but doesn't settle.
+     - The learner predicted the drop in "still"; the size was smaller than predicted.
+   - **The VALUE BIAS rule passed only because it was one-sided** (< 0.5). I set it expecting only
+     the old bias, so it couldn't catch the opposite one. The verdict stands as written; the
+     effect is reported next to it.
+   - **The learner's rest-clash concern did not show as a worse offset.** The critic at a still
+     goal is LOWER with A (1.98 vs 2.40), so the 0-vs-1 clash during rests is no worse under A.
+   - **Why A undercharges is not known yet.** Candidates:
+     - most of A's goals are MOVING moments (rest ends are about 14% of moments), so velocity
+       mismatch matters less to most of its training;
+     - the same 128-unit critic now covers far more kinds of goals.
+     - Not tested.
+   - **Next:**
+     - E35 = A + own episodes, as planned. Own episodes are exactly the missing data: many slow,
+       near-goal, settling moments with their own goals. If A can learn from them, the "still"
+       gap may close. E35's rules should include reached AND still, not only reached.
+     - If E35 doesn't recover "still", look at the undercharge directly.
+8. **Method lesson.**
+   - A bias rule should be two-sided when a fix can overshoot: "|extra gap| < 0.5", not
+     "extra gap < 0.5".
+   - And always score the behaviour the bias is about. Here "reached AND still" exposed what the
+     one-sided value rule missed.
