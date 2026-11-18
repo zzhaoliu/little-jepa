@@ -1191,21 +1191,21 @@ the number of 1s still to pay = pushes until arrival.
 6. **Result.** 5 seeds, about 71 min in parallel. Round 0 reproduces E30 N100 per seed exactly.
    Full output: `out/e32_summary.txt`.
 
-   | round | reached | still | same room | door straight | detour | inner pins | outer pins | new records changing side |
-   |---|---|---|---|---|---|---|---|---|
-   | round 0 | 77.0 | 72.3 | 80.2 | 82.9 | 71.2 | 9.2 | 5.0 | (random 3.1) |
-   | self r1 | 87.5 | 81.6 | 89.6 | 92.4 | 83.4 | 6.7 | 2.0 | 2.6 |
-   | control r1 | 82.6 | 77.0 | 86.9 | 91.4 | 74.5 | 8.9 | 3.6 | 3.2 |
-   | self r2 | 85.3 | 79.6 | 89.2 | 90.5 | 78.7 | 6.1 | 3.6 | 2.2 |
-   | control r2 | 73.1 | 65.1 | 79.4 | 82.9 | 62.1 | 10.9 | 6.4 | 3.2 |
-   | **self r3** | **92.8** | **87.2** | **93.7** | **96.2** | **90.6** | **3.1** | **1.3** | 3.0 |
-   | control r3 | 79.3 | 73.7 | 83.7 | 82.9 | 72.5 | 7.5 | 5.0 | 3.3 |
+   | round       | reached  | still    | same room | door straight | detour   | inner pins | outer pins | new records changing side |
+   | ----------- | -------- | -------- | --------- | ------------- | -------- | ---------- | ---------- | ------------------------- |
+   | round 0     | 77.0     | 72.3     | 80.2      | 82.9          | 71.2     | 9.2        | 5.0        | (random 3.1)              |
+   | self r1     | 87.5     | 81.6     | 89.6      | 92.4          | 83.4     | 6.7        | 2.0        | 2.6                       |
+   | control r1  | 82.6     | 77.0     | 86.9      | 91.4          | 74.5     | 8.9        | 3.6        | 3.2                       |
+   | self r2     | 85.3     | 79.6     | 89.2      | 90.5          | 78.7     | 6.1        | 3.6        | 2.2                       |
+   | control r2  | 73.1     | 65.1     | 79.4      | 82.9          | 62.1     | 10.9       | 6.4        | 3.2                       |
+   | **self r3** | **92.8** | **87.2** | **93.7**  | **96.2**      | **90.6** | **3.1**    | **1.3**    | 3.0                       |
+   | control r3  | 79.3     | 73.7     | 83.7      | 82.9          | 72.5     | 7.5        | 5.0        | 3.3                       |
 
    Per seed, reached:
 
-   | round | per seed |
-   |---|---|
-   | self r3 | 94.5 / 94.5 / 93.0 / 94.5 / 87.5 |
+   | round      | per seed                         |
+   | ---------- | -------------------------------- |
+   | self r3    | 94.5 / 94.5 / 93.0 / 94.5 / 87.5 |
    | control r3 | 82.5 / 85.5 / 86.5 / 73.0 / 69.0 |
 
    Path length at self r3: 94.6 / 93.9 / 90.7 / 92.4 (flat). Detector AUROC is unchanged across
@@ -1218,15 +1218,16 @@ the number of 1s still to pay = pushes until arrival.
 
    Learner's predictions vs result:
 
-   | prediction | result |
-   |---|---|
-   | SELF 90 | 92.8 |
-   | CONTROL 77 | 79.3 |
-   | same room 95 | 93.7 |
-   | detour 85 | 90.6 |
-   | inner pins 4.6 | 3.1 |
+   | prediction     | result |
+   | -------------- | ------ |
+   | SELF 90        | 92.8   |
+   | CONTROL 77     | 79.3   |
+   | same room 95   | 93.7   |
+   | detour 85      | 90.6   |
+   | inner pins 4.6 | 3.1    |
 
    All close; detour and pins came out better than predicted.
+
 7. **Conclusion.**
    - **Learning from my own episodes works in Two-Room too, and more strongly than on the open
      table.**
@@ -1258,7 +1259,7 @@ the number of 1s still to pay = pushes until arrival.
      a lot when the world gets harder. E26's spread on the open table understated Two-Room's by
      about 4x.
 
-## E33. Is the "goal = after 3 zero pushes" recipe biasing the agent? Diagnosis, 5 seeds (DRAFT 2026-11-18, not run) `experiments/rest_bias.py` (to write)
+## E33. Is the "goal = after 3 zero pushes" recipe biasing the agent? Diagnosis, 5 seeds (2026-11-18) `experiments/rest_bias.py`
 
 1. **Problem seen.**
    - "Reached AND still" lags "reached": open table 99.5 vs 95.9 (E29 A r3); Two-Room 92.8 vs 87.2
@@ -1285,17 +1286,29 @@ the number of 1s still to pay = pushes until arrival.
      - BRAKE: the push's component against the velocity >= 0.3;
      - COAST: push size < 0.2;
      - OTHER: everything else.
-     Compare with the ORACLE (`jepa.eval.OracleAgent`: the same CEM, true physics, true state cost)
-     on the same tasks. The oracle shows what the physics rewards.
-   - **(b) Values vs truth.** States at the goal moving at speed s = 0, 0.1, 0.2, 0.3 (8
-     directions each). TRUE fewest pushes to "within 0.05 and speed < 0.05", by brute force over a
-     grid of pushes (as `td_example` Part 1b), vs the critic's value. The critic carries a known
+       Compare with the ORACLE (the same CEM, true physics, true state cost) on the same tasks.
+       The oracle shows what the physics rewards.
+     - Two conditions (added at the learner's request before running: is braking tested where it
+       is actually needed, not in a slow, made-up setting?):
+       - **standard:** the 200 eval tasks, starting still. This is where the "still" failures
+         were observed.
+       - **moving:** 200 run-up tasks. The dot starts still 0.40-0.50 from a goal in
+         [0.3, 0.7]^2, then gets 2 full pushes straight at the goal (the run-up is not the
+         agent's). The agent takes over about 0.08 from the goal moving at about 0.5, near top
+         speed, with the run-up push as its remembered last push. Arriving fast, as a real body
+         often does.
+     - The BEHAVIOUR BIAS rule is applied to each condition separately.
+   - **(b) Values vs truth.** States at the goal moving at speed s = 0, 0.1, 0.2, 0.3 (64
+     states each, random directions; each made by a real random push, so the encoder's input is
+     consistent). TRUE fewest pushes to "within 0.05 and speed < 0.05", by brute force over a
+     7x7 grid of pushes up to 3 pushes (the grid makes the truth an upper bound), vs the critic's
+     value. The critic carries a known
      constant offset (+2-3 pushes everywhere, MILESTONE-1 2.4), so compare the GAP (critic −
      truth) at speed s with the gap at speed 0.
    - **Learner's prediction** (fill in before running):
-     - BRAKE share near the goal: learned ___% vs oracle ___%.
-     - COAST share: learned ___% vs oracle ___%.
-     - Extra critic gap for speed 0.3 vs speed 0: ___ pushes.
+     - BRAKE share near the goal: learned 10% vs oracle 90%.
+     - COAST share: learned 90% vs oracle 10%.
+     - Extra critic gap for speed 0.3 vs speed 0: 3 vs 1 pushes.
 4. **Rules set before running** (mean over 5 seeds):
    - **BEHAVIOUR BIAS:** the learned agent's COAST share >= 2x the oracle's AND its BRAKE share
      <= half the oracle's.
@@ -1315,5 +1328,72 @@ the number of 1s still to pay = pushes until arrival.
    - (C) Keep the rests but vary them (1-3 zero pushes, or braking pushes), so stillness is reached
      in more ways. The cheapest, but it is still a hand-made recipe.
 
-6. **Result.** —
-7. **Conclusion.** —
+6. **Result.** About 10 min, 6 processes in parallel. Check: on the standard tasks the learned
+   agents reproduce E28 per seed (97.5 / 95.0 / 99.0 / 99.0 / 97.0). Full output:
+   `out/e33_summary.txt`.
+
+   (a) Pushes made within 0.15 of the goal while moving (% of those pushes; mean over 5 seeds):
+
+   | condition | who | BRAKE | COAST | OTHER | approach speed | reached | still |
+   |---|---|---|---|---|---|---|---|
+   | standard | learned | 0.6 | 79.0 | 20.5 | 0.215 | 97.5 | 95.5 |
+   | standard | oracle | 0.0 | 82.7 | 17.3 | 0.129 | 75.0 | 72.5 |
+   | moving | learned | **18.6** | 61.8 | 19.7 | 0.484 | 99.5 | **97.2** |
+   | moving | oracle | 14.6 | 77.9 | 7.5 | 0.478 | 100.0 | 95.0 |
+
+   Learned BRAKE / COAST per seed on moving tasks: 19 / 63 | 20 / 62 | 16 / 64 | 18 / 61 | 20 / 59.
+
+   (b) Dots AT the goal, moving at speed s (64 states per speed):
+
+   | speed | truth (fewest pushes) | critic | gap | gap per seed |
+   |---|---|---|---|---|
+   | 0 | 0.00 | 2.23 | 2.23 | 2.48 / 2.21 / 2.16 / 2.32 / 2.00 |
+   | 0.1 | 1.00 | 3.12 | 2.12 | |
+   | 0.2 | 1.77 | 4.26 | 2.49 | |
+   | 0.3 | 1.39 | 4.72 | **3.33** | 3.54 / 3.30 / 3.37 / 3.21 / 3.23 |
+
+   Rules:
+   - BEHAVIOUR BIAS: **NO** in both conditions. The learned agent coasts LESS than the oracle and,
+     when arriving fast, brakes a little MORE (18.6 vs 14.6%).
+   - VALUE BIAS: **YES, barely.** gap(0.3) − gap(0) = +1.10 pushes (bar +1). Per seed +1.06 /
+     +1.09 / +1.21 / +0.89 / +1.23.
+
+   Learner's predictions vs result:
+
+   | prediction | result |
+   |---|---|
+   | BRAKE 10% vs 90% | 0.6 vs 0.0 (standard), 18.6 vs 14.6 (moving) |
+   | COAST 90% vs 10% | 79 vs 83, 62 vs 78 |
+   | extra gap 3 vs 1 pushes | +1.1 |
+
+7. **Conclusion.**
+   - **The behaviour part of the hypothesis is refuted, in THIS world.** Even the oracle, which
+     knows the true physics, coasts on 78-83% of its near-goal pushes. Our friction is strong:
+     0.8 per tick is 0.33 per push, so friction alone removes 2/3 of the speed every push.
+     Letting friction work is close to optimal here. The learned agent's braking matches the
+     oracle's, and when it arrives at top speed it ends still MORE often (97.2 vs 95.0%).
+     - The rest recipe can't show a behaviour cost in a world where resting is nearly the best
+       way to stop. It would show in a world where coasting is costly (low friction, or a heavy
+       arm).
+   - **The value part is confirmed, and small.** For a dot at the goal moving at 0.3, the critic
+     charges about 1 push MORE than its usual offset (truth about 1.4 pushes; critic 4.7, against
+     2.2 at rest). That fits the learner's picture: in the critic's data, the only road to "still"
+     is 3 rests, never one braking push. At 0.1 there is no extra charge. Here the planner
+     compensates (predictor + 10-push search), so the behaviour doesn't suffer.
+   - **The remaining "still" gap is not about braking.** Arriving fast, the agent ends still
+     97.2% of the time. The standard tasks' 2-point gap (97.5 vs 95.5) has another cause, not yet
+     looked at.
+   - Side note: the true-state oracle reaches only 75% on the standard tasks (its plain
+     state-distance cost is short-sighted, known since E4). It is a fair reference on the moving
+     tasks (100%), not on the standard ones.
+   - **What this means for the fix.** No behaviour failure here asks for a fix of the rest recipe
+     on its own. The KNOWN failure of the recipe is still E29 B: the critic can't learn from own
+     episodes, because "0" exists only at the exact rested end moment. A fix of type (A) or (B)
+     (goals from any future moment; contrastive critic) would address that failure AND this value
+     bias together, without thresholds. A low-friction variant of the world would be the place
+     to see whether the bias costs behaviour.
+8. **Method lesson.**
+   - Before calling a behaviour "biased", measure what the physics itself rewards (the oracle on
+     the same tasks). Here 80% coasting looked like a symptom, but the oracle does the same.
+   - Adding a stress condition (the moving tasks) was the right call. It is where braking
+     matters, and there the learned agent beat the oracle.

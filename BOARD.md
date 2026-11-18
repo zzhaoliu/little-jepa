@@ -54,7 +54,15 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
     threshold inside the agent. My suspect is the data: goals only ever come after 3 hard zero
     pushes, so the agent may learn to stop by coasting instead of braking, and the critic may
     overcharge moving states near the goal.
-    - E33 (drafted, a diagnosis) tests both before any fix.
+    - **E33 done (diagnosis):**
+      - BEHAVIOUR bias NO. Even the oracle coasts ~80% near the goal: our friction removes 2/3
+        of the speed every push, so resting is nearly optimal here. Arriving at top speed, the
+        agent brakes as often as the oracle and ends still 97.2% (oracle 95.0%).
+      - VALUE bias YES, small: fast states near the goal are overcharged by about 1.1 pushes.
+      - The remaining "still" gap on standard tasks is not about braking.
+      - The real failure of the rest recipe is still E29 B (critic from own episodes). Fixes
+        (A) goals from any future moment, or (B) a contrastive critic, would address both,
+        without thresholds.
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.
