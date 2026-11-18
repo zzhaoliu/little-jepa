@@ -1053,3 +1053,83 @@ the number of 1s still to pay = pushes until arrival.
    - Measure zero-shot and forgetting even when they look like side questions. Here they gave
      the strongest signal of the run, and one nobody predicted: the agent depends on its
      background. That matters for the SO-101, where the background changes all the time.
+
+## E31. Background probe: is the encoder's map tied to the background? 5 seeds (2026-11-18) `experiments/background_probe.py`
+
+1. **Problem seen** (E30):
+   - The point-mass agent drops 97.5 -> 3.6% when the 2-pixel wall stripe appears.
+   - After fine-tuning on Two-Room it drops 97.5 -> 39% on the plain table.
+   - The newborn in Two-Room fails 20% of same-room tasks.
+2. **Suspected cause** (learner): the encoder never saw the stripe and was never trained to cope
+   with a changing background. So a new background moves its map, and training on the new world
+   only overwrites the old map (forgetting).
+   - Mechanism to check: the encoder is an MLP on raw pixels. The stripe adds a constant 0.5 on
+     52 pixels, so a constant extra input enters every first-layer unit.
+3. **Test.** The SAME dot states, drawn on both backgrounds:
+   - only states whose whole push stays clear of the wall region, so the physics is identical;
+     only the picture differs;
+   - a linear probe reads (x, y, vx, vy) from z.
+   - **Transfer probe:** fit on the encoder's home background, test on the other one.
+   - **Refit probe:** fit and test on the other background. If refit is good but transfer is bad,
+     the information is still there, but the map has MOVED.
+   - Encoders per seed:
+     - PM: point mass, round 0;
+     - N100 and F100 from E30, retrained exactly as in E30 (JEPA only, same seed, 1 thread).
+   - Position errors are in world units; reached = within 0.05.
+   - **Learner's prediction:** the background explains the zero-shot collapse and the forgetting.
+4. **Rules set before running** (mean over 5 seeds; position error = mean distance between the
+   probe's position and the true one):
+   - **BACKGROUND MOVES THE MAP:** PM encoder, open-table probe: error >= 0.05 on Two-Room frames
+     (the same states), while <= 0.025 on open-table frames. The same for F100 in reverse
+     (Two-Room probe, tested on open-table frames).
+   - **MAP MOVED, NOT LOST:** refit error <= 0.025 where the transfer error is >= 0.05.
+   - **N100's OWN MAP IS FINE:** N100's position error on Two-Room frames (its home) is within
+     0.01 of PM's error on open-table frames (its home). If so, the encoder is NOT why N100
+     fails same-room tasks; look at the predictor, critic and data next.
+5. **What was done.** 6000 records (4000 to fit, 2000 to test) whose whole push stays clear of
+   the wall region, from a fixed seed. Each record is drawn on both backgrounds. A linear probe
+   with a bias, by least squares. 3 encoders x 5 seeds, about 3 min in parallel.
+6. **Result.** Full output: `out/e31_summary.txt`. Position error (mean over 5 seeds, world
+   units):
+
+   | encoder | home | transfer | refit | velocity R² home -> transfer | z moved by the background (typical z spread) |
+   |---|---|---|---|---|---|
+   | PM (home: table) | 0.039 | **0.176** | 0.068 | 0.89 -> **-0.13** | **7.44** (3.77) |
+   | N100 (home: Two-Room) | 0.048 | 0.176 | 0.080 | 0.85 -> 0.57 | 1.60 (3.79) |
+   | F100 (home: Two-Room) | 0.045 | 0.090 | 0.050 | 0.85 -> 0.73 | 1.69 (3.77) |
+
+   PM transfer per seed: 0.176 / 0.285 / 0.122 / 0.196 / 0.102. No difference between near and
+   far from the wall (0.148 vs 0.180): the stripe moves the WHOLE map, not just the area around
+   it.
+
+   Rules:
+   - BACKGROUND MOVES THE MAP: **NO by the rule as written.** The transfer part holds
+     (PM 0.176, F100 0.090, both >= 0.05). The home part fails: the home error is 0.039-0.045,
+     not <= 0.025. I set 0.025 without measuring what a LINEAR probe reaches on a map that is
+     not linear. The rule's threshold was wrong, not the effect; the rule stands as written.
+   - MAP MOVED, NOT LOST: n/a (it depends on the rule above). For the record, refit PM 0.068 is
+     worse than home 0.039, so the information is partly lost, not only moved.
+   - N100's OWN MAP IS FINE: **YES.** 0.048 vs PM 0.039, within 0.01.
+7. **Conclusion.**
+   - The rule failed on a threshold I calibrated badly. The effect itself is large:
+     - For the point-mass encoder, the stripe moves z by 7.4. That is twice the typical
+       distance of a z from the centre of the whole map (3.8): the Two-Room frames land OFF the
+       map.
+     - Its position readout gets 4.5x worse (0.039 -> 0.176; the success radius is 0.05).
+     - Velocity is gone (R² 0.89 -> -0.13).
+     - With no position and no velocity, the zero-shot collapse to 3.6% is no surprise. This
+       supports the learner's reasoning for the zero-shot case.
+   - **Forgetting, partly explained.** The fine-tuned encoder on the plain table: position error
+     doubles (0.045 -> 0.090) and z moves less (1.7). Its map moved, but less than PM's. The task
+     drop (97.5 -> 39%) probably also comes from the predictor and critic, both trained only on
+     Two-Room. This probe can't split those.
+   - **The newborn's own encoder is fine in Two-Room** (0.048, velocity R² 0.85). So the encoder
+     is NOT why N100 fails 20% of same-room tasks. Look at the predictor and the critic, i.e. the
+     data. That fits the learner's next step: play-retrain (E26/E29-A loop) on Two-Room.
+   - Fine-tuning gives a more background-tolerant encoder (transfer 0.090 vs 0.176 for both
+     single-world encoders). Seeing two backgrounds, one after the other, already helps a little.
+8. **Method lesson.**
+   - Calibrate a threshold on the known-good case before writing the rule. Here: measure the
+     home error of a linear probe, then set the bar. A rule with an uncalibrated threshold can
+     fail while the effect is 4x the margin. Keep the verdict as written, report the effect
+     next to it, and fix the habit, not the past rule.

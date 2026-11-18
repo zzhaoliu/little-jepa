@@ -36,7 +36,14 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
     background.
   - Failure detectors: the critic's final value (AUROC >= 0.83) and the TD shortfall (>= 0.81)
     work; surprise does not.
-  - Next: why same-room tasks fail (swap test on N100) and a background probe. Random walks give 3x fewer cross-room
+  - **E31 background probe:**
+    - the wall stripe throws the point-mass encoder's z OFF its map (moved 7.4, twice the map's
+      spread);
+    - position readout 0.039 -> 0.176; velocity lost. This explains the zero-shot collapse.
+    - Rule NO only on a threshold I set without calibrating; the effect is 4x the margin.
+    - The newborn's OWN encoder is fine in Two-Room (0.048), so its same-room failures come
+      from the predictor, the critic or the data.
+  - Next: play-retrain on Two-Room (E29-A loop), world model only. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.
 - **Code:** cost terms and critic trainers now live in `jepa/cost.py` (moved, verified identical).
 
@@ -157,6 +164,8 @@ meaningful units. 6. Set the drop rule BEFORE running. 7. Stop a rabbit hole whe
 mechanism and a general fix direction. 8. Stay at 32x32; bigger settings only to verify something.
 9. Never recompute what a seed already has: the round-0 agent is cached (`round0(seed)` in
 `experiments/td_critic.py`, out/cache/; reload verified identical, 140 s -> 1 s).
+10. Calibrate a rule's threshold on the known-good case first (E31: the home error of a linear
+probe is 0.04, so a bar of 0.025 failed while the effect was 4x the margin).
 
 ## 6. Open questions (most important first)
 
