@@ -44,9 +44,17 @@ def far_pairs(n=400, seed=4242):
     return a, b, L
 
 
+def avg_rank(x):
+    """Ranks with TIES AVERAGED (the truth is whole pushes, full of ties; breaking ties by order
+    made E38's first near-rank numbers too low: TD 0.52 -> 0.67)."""
+    x = np.asarray(x, float); r = np.empty(len(x)); r[np.argsort(x, kind="mergesort")] = np.arange(len(x))
+    for v in np.unique(x):
+        m = x == v; r[m] = r[m].mean()
+    return r
+
+
 def spearman(x, y):
-    rx, ry = np.argsort(np.argsort(x)), np.argsort(np.argsort(y))
-    return float(np.corrcoef(rx, ry)[0, 1])
+    return float(np.corrcoef(avg_rank(x), avg_rank(y))[0, 1])
 
 
 def affine_r2(v, t):
@@ -103,6 +111,10 @@ def one_seed(seed):
 
 def summary():
     R = [json.load(open(f"out/e38_seed{s}.json")) for s in range(5)]
+    T = json.load(open("out/e34_truth.json")); nt = np.concatenate([T[f"{c}"] for c in BINS])
+    for r in R:                                        # recompute near rank with ties averaged
+        for k in VARIANTS:
+            r[k]["near_spearman"] = spearman(np.concatenate([r[k]["V"][f"{c}"] for c in BINS]), nt)
     cols = ["reached", "still", "same room", "door straight", "detour"]
     print("E38 SUMMARY (mean over 5 seeds; % for behaviour)")
     print(f"{'':7s}" + "".join(f"{c[:13]:>14s}" for c in cols)

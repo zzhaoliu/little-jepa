@@ -107,12 +107,15 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
             before the next fix; save weights.
         - **E38 done (three single-cause checks):**
           - Valid tests show QRL orders FAR distances as well as TD (rank 0.92 vs 0.94), but has
-            no NEAR ordering at the goal (0.09 vs TD 0.52): it can't tell settled from moving.
+            no NEAR ordering at the goal (0.12 vs TD 0.67, ranks with ties averaged): it can't tell settled from moving.
           - Neither link spread nor 4x width helps (both slightly worse).
           - TD width 64-256 makes no difference.
           - **QRL parked by rule.** The TD rest recipe stays.
-          - Open: TD's own near ordering is only 0.52, where "still" is decided. Encoder and
+          - Open: TD's own near ordering is 0.67, where "still" is decided. Encoder and
             predictor widths are still unchecked.
+        - Heat maps (`experiments/critic_heatmaps.py`, `out/critic_heatmaps.png`, seed 0,
+          rank colour): TD and QRL both learn the wall (path-length agreement 0.97); plain latent
+          distance doesn't (0.81). At the goal, all three form a bowl in velocity.
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.

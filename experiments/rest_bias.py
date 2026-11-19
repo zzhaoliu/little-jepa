@@ -126,10 +126,10 @@ def value_states(per_bin=64, seed=999, world_cls=PointMassWorld):
     return s0.astype(np.float32), p.astype(np.float32), s1.astype(np.float32), b
 
 
-def truth_pushes(s1, max_depth=3, world_cls=PointMassWorld):
-    """Fewest pushes (7x7 grid) from s1 to within 0.05 of s1's position with speed < 0.05."""
+def truth_pushes(s1, max_depth=3, world_cls=PointMassWorld, grid_n=7):
+    """Fewest pushes (grid_n x grid_n grid) from s1 to within 0.05 of s1's position with speed < 0.05."""
     w = world_cls(seed=0)
-    g = np.linspace(-1, 1, 7); grid = np.array([[x, y] for x in g for y in g], np.float32)   # (49, 2)
+    g = np.linspace(-1, 1, grid_n); grid = np.array([[x, y] for x in g for y in g], np.float32)   # (49, 2)
     out = np.full(len(s1), max_depth + 1)
     for k, s in enumerate(s1):
         target = s[:2]

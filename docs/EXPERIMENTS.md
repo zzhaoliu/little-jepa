@@ -1912,12 +1912,12 @@ the number of 1s still to pay = pushes until arrival.
 
    | critic | reached | still | detour | NEAR rank | NEAR fit R² | FAR rank | train time (s) |
    |---|---|---|---|---|---|---|---|
-   | R (TD, 128) | 77.0 | 72.3 | 71.2 | 0.52 | 0.46 | 0.94 | 245 |
-   | TD256 | 76.5 | 71.7 | 70.6 | 0.54 | 0.47 | 0.93 | 415 |
-   | TD64 | 75.2 | 70.2 | 66.5 | 0.52 | 0.44 | 0.94 | 167 |
-   | Q5k | 63.3 | 41.1 | 59.5 | **0.09** | **0.01** | 0.92 | 302 |
-   | QK5k (link spread) | 57.1 | 37.6 | 54.3 | 0.15 | 0.04 | 0.92 | 272 |
-   | QW5k (4x wider) | 58.1 | 37.9 | 56.1 | 0.07 | 0.01 | 0.92 | 1347 |
+   | R (TD, 128) | 77.0 | 72.3 | 71.2 | 0.67 | 0.46 | 0.94 | 245 |
+   | TD256 | 76.5 | 71.7 | 70.6 | 0.68 | 0.47 | 0.93 | 415 |
+   | TD64 | 75.2 | 70.2 | 66.5 | 0.66 | 0.44 | 0.94 | 167 |
+   | Q5k | 63.3 | 41.1 | 59.5 | **0.12** | **0.01** | 0.92 | 302 |
+   | QK5k (link spread) | 57.1 | 37.6 | 54.3 | 0.21 | 0.04 | 0.92 | 272 |
+   | QW5k (4x wider) | 58.1 | 37.9 | 56.1 | 0.09 | 0.01 | 0.92 | 1347 |
 
    Per seed, still:
 
@@ -1929,6 +1929,10 @@ the number of 1s still to pay = pushes until arrival.
    | R | 75.0 / 63.5 / 75.0 / 82.5 / 65.5 |
 
    Rules:
+   - **Correction (2026-11-19, found while drawing heat maps):** NEAR rank first computed with
+     ties broken by order. The truth is whole pushes (0 / 1 / 2), full of ties, so that lowered
+     every critic's number. The table above uses averaged ranks for ties; first-run values were
+     TD 0.52 / 0.54 / 0.52, QRL 0.09 / 0.15 / 0.07. The verdict doesn't change.
    - LINK SPREAD HELPS: **NO** (−3.5; higher in 1 of 5 seeds).
    - QRL CAPACITY HELPS: **NO** (−3.2; 1 of 5).
    - TD CAPACITY MATTERS: **NO** (TD256 −0.5, TD64 −1.8).
@@ -1948,7 +1952,7 @@ the number of 1s still to pay = pushes until arrival.
      invalid gap test.**
      - FAR, ordering over long distances: QRL is as good as TD (0.92 vs 0.94).
      - NEAR, ordering among dots at the goal moving at different speeds: QRL has almost none
-       (rank 0.07-0.15, fit R² about 0). TD has some (0.52, R² 0.46).
+       (rank 0.09-0.21, fit R² about 0). TD has a fair amount (0.67, R² 0.46).
      - So QRL gets "how far across the rooms" right and "how settled at the goal" wrong. That
        is exactly what "reached" (−14) and "still" (−31) show.
    - **Neither link spread nor a 4x wider phi fixes it.** Both are slightly worse, and the wider
@@ -1962,8 +1966,8 @@ the number of 1s still to pay = pushes until arrival.
      - Why QRL can't order near-goal states is still unknown. A reason to reopen: a world where
        TD's exact-index zero blocks progress we need.
    - **Still open:**
-     - TD's NEAR ordering is only moderate (0.52), so the critic we trust is imperfect exactly
-       where "still" is decided. This may be part of the gap "reached" 92.8 vs "still" 87.2
+     - TD's NEAR ordering is moderate (0.67), so the critic we trust is imperfect exactly where
+       "still" is decided. This may be part of the gap "reached" 92.8 vs "still" 87.2
        in the play loop (E32).
      - The critic from own episodes (E29 B, E35) is unchanged.
 8. **Method lesson.**
