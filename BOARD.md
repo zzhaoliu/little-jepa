@@ -125,8 +125,12 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
         - TD's far ordering is done by 5k steps; its near ordering creeps 0.57 -> 0.66 over 40k
           (PLATEAU by rule).
         - QRL's near ordering never forms (0.09-0.16).
-        - Next: a swap test at the near-miss episodes (true physics / true cost / more CEM
-          samples) to see whether the critic is really what causes them.
+        - **E40 swap test: the near-goal failures come from the PREDICTOR.** True physics
+          imagining fixes 91% of them (chance 39%; more search 43%). The critic is good enough
+          once the imagination is right; my critic suspicion was wrong.
+        - Next: the predictor near the goal. Measure its error on near-still states first, then
+          (a) training length (only 3000 steps), (b) predictor and encoder width, (c) data
+          (play adds settling states).
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.

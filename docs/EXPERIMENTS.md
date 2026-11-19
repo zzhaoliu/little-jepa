@@ -2078,3 +2078,71 @@ the number of 1s still to pay = pushes until arrival.
      - (b) a true-state cost instead of the critic;
      - (c) more CEM samples.
      The part whose swap removes the near misses is the cause.
+
+## E40. Swap test on the newborn's near-goal failures: predictor, search, or critic? 5 seeds (2026-11-20) `experiments/swap_near_miss.py`
+
+1. **Problem seen** (E30 failure analysis):
+   - 55% of the newborn's (N100) failures are near-goal: near misses (median 1.3 radii) or
+     arriving without settling.
+   - E38-E39: the critic's near-goal ordering is systematically weak (TD 0.66).
+2. **Suspected cause:** the critic. NOT proven: the predictor's imagination or CEM's precision
+   near the goal could also make near misses. Test before any fix (method rule).
+3. **Test:** replay each failing task in full, swapping one part at a time.
+   - **TARGET:** the tasks that ended as near miss or not settled in E30. 17 / 41 / 23 / 20 / 51
+     per seed, 152 in all.
+   - **CONTROL:** 15 random successes per seed. Do the swaps break successes?
+   - **Variants:**
+     - BASE (must reproduce E30 on all 200 tasks);
+     - RESEED (CEM randomness seeded 1: how many outcomes flip by chance);
+     - BIG (CEM 1200 samples instead of 300);
+     - TRUE (true physics imagines; the same encoder and critic score);
+     - TRUE+BIG (true physics + 600 samples).
+   - The critic is E38's saved R, identical to E30's.
+   - No prediction (learner's choice).
+4. **Rules set before running** (pooled over 5 seeds, on TARGET tasks; fix rate = the share
+   ending as success; chance = RESEED's fix rate):
+   - **PREDICTOR IS A CAUSE:** TRUE fixes >= 50% AND >= chance + 25 points.
+   - **SEARCH IS A CAUSE:** BIG fixes >= 50% AND >= chance + 25 points.
+   - **CRITIC IS THE MAIN CAUSE:** TRUE+BIG fixes < 50%. Exact imagination plus stronger search
+     still leave most of them, so what remains is what the critic asks for.
+5. **What was done.** 5 processes. True imagination re-renders and re-encodes every imagined
+   step, about 9 s per planning call for 20 tasks, so about 60-70 min.
+
+6. **Result.** BASE reproduces E30 on all 200 tasks in all 5 seeds. 152 target tasks, 75 control
+   tasks. Full output: `out/e40_summary.txt`.
+
+   | variant | success | not settled | inner pin | outer pin | near miss | control kept |
+   |---|---|---|---|---|---|---|
+   | BASE | 0.0 | 30.9 | 0.0 | 0.0 | 69.1 | 100.0 |
+   | RESEED (chance) | 38.8 | 3.3 | 4.6 | 2.0 | 51.3 | 90.7 |
+   | BIG (4x search) | 42.8 | 1.3 | 7.2 | 2.0 | 46.7 | 97.3 |
+   | **TRUE (true physics)** | **91.4** | 3.9 | 2.0 | 2.0 | 0.7 | 97.3 |
+   | TRUE+BIG | 94.7 | 1.3 | 2.0 | 2.0 | 0.0 | 97.3 |
+
+   TRUE per seed: 100 / 88 / 100 / 75 / 94% of the targets fixed.
+
+   Rules:
+   - PREDICTOR IS A CAUSE: **YES** (91.4% >= 63.8%).
+   - SEARCH IS A CAUSE: **NO** (42.8%, chance 38.8%).
+   - CRITIC IS THE MAIN CAUSE: **NO** (TRUE+BIG fixes 94.7%).
+7. **Conclusion.**
+   - **The near-goal failures come from the PREDICTOR, not the critic.** With true physics
+     imagining, the same critic and the same CEM turn 91% of them into successes, and nearly
+     all near misses vanish (69% -> 0.7%). Successes are not broken (97% kept).
+   - **The critic's moderate near-goal ordering (E38-E39: 0.66) is good enough** once the
+     imagination is right. My suspicion (the critic) was wrong. The E38/E39 near-ordering tests
+     measured something real, but not the part that decides these failures.
+   - **More search doesn't help** (42.8% vs 38.8% by chance).
+   - **Near misses are fragile:** a different CEM seed alone fixes 39%. The agent lands on the
+     edge of the 0.05 radius, so its imagination is off by about that much near the goal.
+   - **Next candidates, each a single cause, all about the predictor near the goal:**
+     - (a) **Training length:** JEPA trains only 3000 steps. Never checked.
+     - (b) **Width:** predictor and encoder widths are never checked (E38 only checked the
+       critic).
+     - (c) **Data:** slow, settling states near goals are rare in random records. Play (E32) adds
+       them, and E32 self r3 had 92.8 / 87.2. Its failure mix is unknown (no per-task records).
+     - Cheapest first: measure the predictor's one-step and 10-step error on near-still states
+       vs elsewhere. Then sweep (a) and (b) together, one change per branch.
+8. **Method lesson.**
+   - The swap test overturned the suspicion that three experiments (E36-E39) had built on.
+     Swap tests should come BEFORE building fixes for a part.
