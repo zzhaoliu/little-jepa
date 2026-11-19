@@ -78,6 +78,14 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
         the default stays the rest recipe.
       - Fix candidate, no threshold: a QUASIMETRIC critic, 0 for a state and itself by
         construction, nearly 0 for nearly identical states (QRL). Decision pending.
+      - **Step 0 toy** (`experiments/toy_quasimetric.py`, `out/toy_quasimetric.log`, 30 s):
+        a 6-state one-way chain, with and without 20-moment hovers.
+        - With hovers: s0 -> s5 (truth 5): COUNT 12.3, TD 6.4, QRL 5.1. Hover moments
+          (truth 0): COUNT 2.4, TD 1.6, QRL 0.4.
+        - Backwards (impossible, never in the data): COUNT and TD answer about −1.3 (nonsense);
+          QRL answers about 90 (far).
+        - Stitching s0 -> s5 from 4-push walks: QRL 5.15.
+        - The multiplier settles by itself (about 23).
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.
