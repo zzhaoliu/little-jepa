@@ -1792,33 +1792,33 @@ the number of 1s still to pay = pushes until arrival.
 
 6. **Result.** 5 seeds in parallel. Full output: `out/e37_summary.txt`.
 
-   | critic | reached | still | same room | door straight | detour | inner pins | outer pins | train time (s) |
-   |---|---|---|---|---|---|---|---|---|
-   | R (TD, E36) | 77.0 | 72.3 | 80.2 | 82.9 | 71.2 | 9.2 | 5.0 | 210 |
-   | Q (QRL random pairs, E36) | 64.7 | 43.5 | 65.9 | 70.5 | 61.6 | 8.5 | 8.5 | 1167 |
-   | **QL (QRL + local pairs)** | **70.8** | **47.2** | 72.7 | 75.2 | 67.0 | 7.4 | 8.1 | 1107 |
+   | critic                     | reached  | still    | same room | door straight | detour | inner pins | outer pins | train time (s) |
+   | -------------------------- | -------- | -------- | --------- | ------------- | ------ | ---------- | ---------- | -------------- |
+   | R (TD, E36)                | 77.0     | 72.3     | 80.2      | 82.9          | 71.2   | 9.2        | 5.0        | 210            |
+   | Q (QRL random pairs, E36)  | 64.7     | 43.5     | 65.9      | 70.5          | 61.6   | 8.5        | 8.5        | 1167           |
+   | **QL (QRL + local pairs)** | **70.8** | **47.2** | 72.7      | 75.2          | 67.0   | 7.4        | 8.1        | 1107           |
 
    QL per seed, reached: 73.0 / 70.5 / 76.5 / 79.0 / 55.0. Still: 52.0 / 47.0 / 49.0 / 54.0 /
    34.0.
 
    Values (dots at a goal moving at speed s):
 
-   | speed | truth | R | Q | QL |
-   |---|---|---|---|---|
-   | 0 | 0.00 | 2.40 | 0.65 | 0.80 |
-   | 0.1 | 1.00 | 3.08 | 0.70 | 0.83 |
-   | 0.2 | 1.83 | 4.01 | 0.72 | 0.85 |
-   | 0.3 | 1.45 | 4.60 | 0.96 | 1.15 |
+   | speed | truth | R    | Q    | QL   |
+   | ----- | ----- | ---- | ---- | ---- |
+   | 0     | 0.00  | 2.40 | 0.65 | 0.80 |
+   | 0.1   | 1.00  | 3.08 | 0.70 | 0.83 |
+   | 0.2   | 1.83  | 4.01 | 0.72 | 0.85 |
+   | 0.3   | 1.45  | 4.60 | 0.96 | 1.15 |
 
    Extra gap at 0.3: R +0.75, Q −1.14, QL −1.10.
 
    QL values over training (speed 0 / 0.1 / 0.2 / 0.3):
 
-   | steps | values |
-   |---|---|
-   | 5k | 0.64 / 0.70 / 0.71 / 0.96 |
-   | 10k | 0.74 / 0.78 / 0.81 / 1.07 |
-   | 20k | 0.80 / 0.83 / 0.85 / 1.15 |
+   | steps | values                    |
+   | ----- | ------------------------- |
+   | 5k    | 0.64 / 0.70 / 0.71 / 0.96 |
+   | 10k   | 0.74 / 0.78 / 0.81 / 1.07 |
+   | 20k   | 0.80 / 0.83 / 0.85 / 1.15 |
 
    The whole curve rises slowly; its shape stays the same.
 
@@ -1830,6 +1830,7 @@ the number of 1s still to pay = pushes until arrival.
    - STILL NOT WORSE: **NO** (47.2 < 70.3).
 
    Learner's predictions: written separately, before the learner read these results.
+
 7. **Conclusion.**
    - **Local pairs helped a little, and did not fix the flatness.**
      - Reached 64.7 -> 70.8, still 43.5 -> 47.2: both still far below TD.
@@ -1862,3 +1863,112 @@ the number of 1s still to pay = pushes until arrival.
      speed at the same place, could have tested that before a 20-minute run.
    - Also: save trained weights (here the QRL critic), so a diagnosis can reuse them instead of
      retraining.
+
+## E38. Three single-cause checks on the critic: link spread, QRL capacity, TD capacity, Two-Room round 0, 5 seeds (2026-11-19) `experiments/critic_capacity.py`
+
+1. **Problem seen.**
+   - QRL is clearly worse than TD in behaviour (E36: 64.7 / 43.5; E37 with local pairs:
+     70.8 / 47.2; TD: 77.0 / 72.3).
+   - Learner's critique (2026-11-19):
+     - The value-gap test is not valid: the planner needs only order and relative margins, so
+       a raw gap mixes scale with shape.
+     - My E37 locality fix wasn't the one the reasoning points to.
+     - Network capacity was never checked for ANY part.
+2. **Candidate causes**, each tested by exactly one variant against its own baseline:
+   - (a) **The one-push links are never pulled up to 1** (learner's idea). Spread on the step's
+     own links (real next + imagined), half the spread pairs.
+   - (b) **QRL's network is too small:** phi 4x wider (hidden 512).
+   - (c) **The TD critic's size matters at all:** width 256 and 64 vs 128.
+3. **Design.**
+   - The same E30 N100 world model and walks for all.
+   - Critics:
+     - **R** = TD, width 128, 20k steps (must reproduce 77.0 / 72.3);
+     - **TD256**, **TD64**;
+     - **Q5k** = E36's QRL at 5k steps (E37 showed the shape is final by 5k); the baseline for
+       QK5k and QW5k;
+     - **QK5k** = QRL, half the spread pairs = links;
+     - **QW5k** = QRL, phi 4x wider.
+   - Weights saved (`out/cache/e38/`).
+   - **Valid value tests** (looks, no rule):
+     - NEAR: on the 256 dots at a goal moving at 0-0.3, the rank correlation (Spearman) with
+       the truth, and the R² after the best fit a x critic + b (scale and shift removed);
+     - FAR: on 400 pairs of still states anywhere, the rank correlation between the critic and
+       the shortest path length around the wall.
+   - **Learner's prediction** (written while the run goes, before reading the results):
+     - QK5k vs Q5k still: better.
+     - QW5k vs Q5k still: better.
+     - TD256 / TD64 vs R reached: 256 better, 64 worse.
+     - Park QRL? probable, but let's check the result.
+4. **Rules set before running** (mean over 5 seeds):
+   - **LINK SPREAD HELPS:** QK5k − Q5k still >= +5 AND higher in at least 4 of 5 seeds.
+   - **QRL CAPACITY HELPS:** QW5k − Q5k still >= +5 AND higher in at least 4 of 5 seeds.
+   - **TD CAPACITY MATTERS:** TD256 or TD64 differs from R by 5 or more points reached, either
+     way.
+   - **PARK QRL:** if the best QRL variant's still < R still − 2, park QRL. Keep the TD rest
+     recipe and return to "critic from own episodes" when a harder world needs it.
+5. **What was done.** 5 seeds in parallel, 6 critics each. About 40 min.
+
+6. **Result.** R reproduces E34/E36 exactly. Full output: `out/e38_summary.txt`.
+
+   | critic | reached | still | detour | NEAR rank | NEAR fit R² | FAR rank | train time (s) |
+   |---|---|---|---|---|---|---|---|
+   | R (TD, 128) | 77.0 | 72.3 | 71.2 | 0.52 | 0.46 | 0.94 | 245 |
+   | TD256 | 76.5 | 71.7 | 70.6 | 0.54 | 0.47 | 0.93 | 415 |
+   | TD64 | 75.2 | 70.2 | 66.5 | 0.52 | 0.44 | 0.94 | 167 |
+   | Q5k | 63.3 | 41.1 | 59.5 | **0.09** | **0.01** | 0.92 | 302 |
+   | QK5k (link spread) | 57.1 | 37.6 | 54.3 | 0.15 | 0.04 | 0.92 | 272 |
+   | QW5k (4x wider) | 58.1 | 37.9 | 56.1 | 0.07 | 0.01 | 0.92 | 1347 |
+
+   Per seed, still:
+
+   | critic | still |
+   |---|---|
+   | Q5k | 31.0 / 44.5 / 54.0 / 47.5 / 28.5 |
+   | QK5k | 32.0 / 42.0 / 45.5 / 47.0 / 21.5 |
+   | QW5k | 32.5 / 40.5 / 44.0 / 44.5 / 28.0 |
+   | R | 75.0 / 63.5 / 75.0 / 82.5 / 65.5 |
+
+   Rules:
+   - LINK SPREAD HELPS: **NO** (−3.5; higher in 1 of 5 seeds).
+   - QRL CAPACITY HELPS: **NO** (−3.2; 1 of 5).
+   - TD CAPACITY MATTERS: **NO** (TD256 −0.5, TD64 −1.8).
+   - PARK QRL: **PARK** (best QRL still 41.1 vs 70.3 needed).
+
+   Learner's predictions vs result:
+
+   | prediction | result |
+   |---|---|
+   | QK better | worse |
+   | QW better | worse |
+   | TD256 better, TD64 worse | both about the same |
+   | park probable | park |
+
+7. **Conclusion.**
+   - **The valid tests locate QRL's failure precisely, and confirm it independently of the
+     invalid gap test.**
+     - FAR, ordering over long distances: QRL is as good as TD (0.92 vs 0.94).
+     - NEAR, ordering among dots at the goal moving at different speeds: QRL has almost none
+       (rank 0.07-0.15, fit R² about 0). TD has some (0.52, R² 0.46).
+     - So QRL gets "how far across the rooms" right and "how settled at the goal" wrong. That
+       is exactly what "reached" (−14) and "still" (−31) show.
+   - **Neither link spread nor a 4x wider phi fixes it.** Both are slightly worse, and the wider
+     one costs 4.5x the time. So neither "the links are never pulled up" nor "too little
+     capacity" is the cause, at least in these forms.
+   - **The TD critic's width doesn't matter** in 64-256 (all within 2 points). Capacity is not
+     what limits the critic we use. The encoder and predictor widths remain unchecked.
+   - **Decision by rule: QRL is parked.**
+     - Kept: its explainer and code (`docs/CRITIC-QRL.md`, `jepa/cost.py`), the toy, and the
+       E36-E38 findings.
+     - Why QRL can't order near-goal states is still unknown. A reason to reopen: a world where
+       TD's exact-index zero blocks progress we need.
+   - **Still open:**
+     - TD's NEAR ordering is only moderate (0.52), so the critic we trust is imperfect exactly
+       where "still" is decided. This may be part of the gap "reached" 92.8 vs "still" 87.2
+       in the play loop (E32).
+     - The critic from own episodes (E29 B, E35) is unchanged.
+8. **Method lesson.**
+   - Ordinal and fit-after-rescaling tests separated "far ordering" from "near ordering" in one
+     look. The raw gap test could not. Use them as the standard value check from now on
+     (MILESTONE toolkit).
+   - Three causes tested in one run, each against its own baseline, gave three clean answers for
+     about 40 minutes. Better than one fix per run.

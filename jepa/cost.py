@@ -64,10 +64,10 @@ class Total:
         return sum(w * (t(z, g, push) if t.uses_push else t(z, g)) for w, t in self.terms)
 
 
-def critic_net():
-    """(z_here, z_goal) concatenated (N, 32) -> pushes to go (N, 1)."""
-    return torch.nn.Sequential(torch.nn.Linear(32, 128), torch.nn.ReLU(),
-                               torch.nn.Linear(128, 128), torch.nn.ReLU(), torch.nn.Linear(128, 1))
+def critic_net(hidden=128):
+    """(z_here, z_goal) concatenated (N, 32) -> pushes to go (N, 1). hidden: width (E38 sweep)."""
+    return torch.nn.Sequential(torch.nn.Linear(32, hidden), torch.nn.ReLU(),
+                               torch.nn.Linear(hidden, hidden), torch.nn.ReLU(), torch.nn.Linear(hidden, 1))
 
 
 # ---------------- critic data ----------------
@@ -153,7 +153,7 @@ TD_K, TD_STEPS, TD_COPY_EVERY, TD_BATCH = 8, 20000, 400, 1024
 
 def train_td(world, enc, predictor, walks, seed=0, verbose=True, extra=None, extra_frac=0.5,
              log=None, on_copy=None, K=None, steps=None, copy_every=None, batch_size=None, init=None,
-             goals="rest"):
+             goals="rest", hidden=128):
     """The step rule (E28). Example = moment i, its real next moment i+1, goal moment j >= i.
       target = 0                                       if i == j
       target = 1 + min over candidates of V_slow(candidate, z_goal), clamped at >= 0, otherwise
@@ -179,7 +179,7 @@ def train_td(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ext
         return z[w, i], z[w, nxt], zg[w, j], (i == j)
 
     batch = _mixer(sources, draw, extra_frac)
-    critic, slow = critic_net(), critic_net()
+    critic, slow = critic_net(hidden), critic_net(hidden)
     if init is not None:
         critic.load_state_dict(init.state_dict())
     slow.load_state_dict(critic.state_dict())
@@ -247,7 +247,7 @@ class QuasimetricCost:
 
 def train_qrl(world, enc, predictor, walks, seed=0, verbose=True, extra=None, extra_frac=0.5,
               log=None, steps=None, K=None, batch_size=None, saturate=None, local_frac=0.0, local_h=10,
-              snap=None):
+              snap=None, link_frac=0.0, hidden=128):
     """Quasimetric critic by QRL (Wang et al. 2023). Two forces, no bootstrapped target:
       CONSTRAINT: every one-push transition costs <= 1: d(z_t, z_next) <= 1 for the REAL next
                   moment and for K imagined ones, predictor(z_t, push) with push = "stay" and
@@ -264,6 +264,10 @@ def train_qrl(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ex
       never close, so without them short distances get no upward pull (E36). QRL's theory
       allows any distribution of spread pairs; this only changes which pairs get pulled.
     snap(step, d): optional hook at steps 5000 and 10000 (convergence look).
+    link_frac (E38, learner's idea): this fraction of the spread pairs are the step's own one-push
+      LINKS (real next + imagined). Spread then pulls each link up toward its ceiling of 1, so
+      one-push distances (e.g. "moving at the goal" -> "braked") get pulled to their real size.
+    hidden: phi's width (E38 capacity check).
     -> Quasimetric (in pushes)."""
     K, steps = K or QRL_K, steps or QRL_STEPS
     B, sat = batch_size or QRL_BATCH, saturate or QRL_SATURATE
@@ -288,7 +292,7 @@ def train_qrl(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ex
         return z[w, t], z[w, t + 1], p, q
 
     batch = _mixer(sources, draw, extra_frac)
-    d = Quasimetric(sources[0].shape[2])
+    d = Quasimetric(sources[0].shape[2], hidden=hidden)
     opt = torch.optim.Adam(d.parameters(), 1e-3)
     lam = 1.0
     for step in range(steps):
@@ -300,7 +304,13 @@ def train_qrl(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ex
         a, b = torch.cat([zt, zt.repeat(K, 1)]), torch.cat([zn, imagined])
         dist = d(a, b)
         violation = (torch.relu(dist - 1) ** 2).mean()
-        spread = torch.nn.functional.softplus(sat - d(p, q)).mean()
+        m = int(B * link_frac)
+        if m:                                                   # part of the spread on the links themselves
+            pick = torch.randint(0, len(dist), (m,))
+            pair_d = torch.cat([d(p[m:], q[m:]), dist[pick]])
+        else:
+            pair_d = d(p, q)
+        spread = torch.nn.functional.softplus(sat - pair_d).mean()
         loss = spread + lam * violation
         opt.zero_grad(); loss.backward(); opt.step()
         lam = max(0.0, lam + QRL_LAM_LR * (violation.item() - QRL_SLACK))
