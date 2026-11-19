@@ -94,8 +94,10 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
           (moving at 0.3 reads 0.96, truth 1.45), so it barely values stopping.
         - Likely cause: random-pair spread almost never pulls on short distances in a continuous
           world. The 6-state toy hid it.
-        - Next candidate: TD targets + a quasimetric NETWORK (keep TD's local structure, get the
-          anchor from the shape).
+        - **Decided (learner, 2026-11-19): fix QRL's locality instead of mixing in TD**
+          (Occam: a clean method fixed where its theory says). E37 (drafted): half the spread
+          pairs local (same walk, 1-10 moments apart). Risk to watch: local pairs may separate
+          near-identical moments ("rest pairs" look).
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.

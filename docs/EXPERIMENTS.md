@@ -1675,25 +1675,25 @@ the number of 1s still to pay = pushes until arrival.
 6. **Result.** 5 seeds in parallel. R reproduces E34 R exactly in every seed. Full output:
    `out/e36_summary.txt`.
 
-   | critic | reached | still | same room | door straight | detour | inner pins | outer pins | train time (s) |
-   |---|---|---|---|---|---|---|---|---|
-   | R (TD, rest recipe) | 77.0 | 72.3 | 80.2 | 82.9 | 71.2 | 9.2 | 5.0 | 210 |
-   | Q (QRL) | **64.7** | **43.5** | 65.9 | 70.5 | 61.6 | 8.5 | 8.5 | **1167** |
+   | critic              | reached  | still    | same room | door straight | detour | inner pins | outer pins | train time (s) |
+   | ------------------- | -------- | -------- | --------- | ------------- | ------ | ---------- | ---------- | -------------- |
+   | R (TD, rest recipe) | 77.0     | 72.3     | 80.2      | 82.9          | 71.2   | 9.2        | 5.0        | 210            |
+   | Q (QRL)             | **64.7** | **43.5** | 65.9      | 70.5          | 61.6   | 8.5        | 8.5        | **1167**       |
 
    Per seed:
 
-   | critic | reached | still |
-   |---|---|---|
-   | Q | 57.0 / 65.5 / 73.0 / 77.0 / 51.0 | 34.5 / 46.5 / 52.0 / 51.5 / 33.0 |
+   | critic | reached                          | still                            |
+   | ------ | -------------------------------- | -------------------------------- |
+   | Q      | 57.0 / 65.5 / 73.0 / 77.0 / 51.0 | 34.5 / 46.5 / 52.0 / 51.5 / 33.0 |
 
    Values (dots at a goal moving at speed s):
 
-   | speed | truth | R | R gap | Q | Q gap |
-   |---|---|---|---|---|---|
-   | 0 | 0.00 | 2.40 | 2.40 | **0.65** | 0.65 |
-   | 0.1 | 1.00 | 3.08 | 2.08 | 0.70 | −0.30 |
-   | 0.2 | 1.83 | 4.01 | 2.18 | 0.72 | −1.11 |
-   | 0.3 | 1.45 | 4.60 | 3.15 | 0.96 | −0.49 |
+   | speed | truth | R    | R gap | Q        | Q gap |
+   | ----- | ----- | ---- | ----- | -------- | ----- |
+   | 0     | 0.00  | 2.40 | 2.40  | **0.65** | 0.65  |
+   | 0.1   | 1.00  | 3.08 | 2.08  | 0.70     | −0.30 |
+   | 0.2   | 1.83  | 4.01 | 2.18  | 0.72     | −1.11 |
+   | 0.3   | 1.45  | 4.60 | 3.15  | 0.96     | −0.49 |
 
    Extra gap at 0.3: R +0.75, Q **−1.14**. Goal-format check: 0.05 one way, 0.04 back. A
    rest-end moment and its task-goal format are the same point to Q, as intended.
@@ -1705,11 +1705,11 @@ the number of 1s still to pay = pushes until arrival.
 
    Learner's predictions vs result:
 
-   | prediction | result |
-   |---|---|
-   | Q 85 / 80 vs R 77 / 72.3 | 64.7 / 43.5 vs 77.0 / 72.3 |
-   | extra gap 0 | −1.14 |
-   | training time the same or quicker | 5.5x SLOWER |
+   | prediction                        | result                     |
+   | --------------------------------- | -------------------------- |
+   | Q 85 / 80 vs R 77 / 72.3          | 64.7 / 43.5 vs 77.0 / 72.3 |
+   | extra gap 0                       | −1.14                      |
+   | training time the same or quicker | 5.5x SLOWER                |
 
 7. **Conclusion.**
    - **QRL as built here is clearly worse, and the failure has a specific shape.**
@@ -1752,3 +1752,43 @@ the number of 1s still to pay = pushes until arrival.
      anchor and stitching (true), and hid the locality problem.
    - Time estimates from a lone 1000-step test don't hold in a 5-process parallel run. Measure
      the ratio against the baseline in the same run.
+
+## E37. QRL with LOCAL spread pairs, Two-Room round 0, walks only, 5 seeds (2026-11-19) `experiments/qrl_local.py`
+
+1. **Problem seen** (E36): QRL's distances near the goal are nearly flat. A dot at the goal
+   moving at 0.3 reads 0.96, but the truth is 1.45, and "still" collapses 72 -> 44%.
+2. **Suspected cause** (learner and Claude): spread pulls on random pairs over 90,000 moments,
+   which are almost never close. Short distances get no upward pull; the constraint only pulls
+   down. The same kind of failure as E26, E32 and E35: the training distribution decides what
+   gets learned.
+3. **Change** (learner's choice; keep QRL clean, fix it where its theory says): half of the
+   spread pairs are LOCAL, two moments of the same walk 1-10 moments apart, in random order.
+   The other half stay random, as in E36.
+   - QRL's theory allows any distribution of spread pairs. The optimum is still the fewest
+     pushes for every pair the links connect. Only which pairs get pulled, and how hard,
+     changes.
+   - Everything else is identical to E36's Q. R and Q of E36 are deterministic per seed and are
+     reused, not rerun.
+   - **Risk, said before running:** local pairs also pull on near-identical moments, like
+     consecutive rest moments now, or hover moments later in own episodes. If the network
+     separates them, "time passing read as distance" comes back.
+     - Look: **rest pairs** = d between two consecutive near-still moments (speed <= 0.025)
+       of a rest. Truth: 1 push of waiting, and almost the same state.
+     - It matters most for the next step (own episodes).
+   - **Looks:**
+     - values at 5k / 10k / 20k steps (are 20k steps needed? QRL is 5.5x slower than TD);
+     - training time;
+     - the goal-format check.
+   - **Learner's prediction** (run started first, by the learner's choice; predictions are
+     written before the learner reads the results):
+     - QL reached 85%, still 80% (R 77.0 / 72.3; Q 64.7 / 43.5).
+     - QL's extra gap at 0.3: 0 (Q −1.14).
+     - Rest pairs d: 0.
+4. **Rules set before running** (mean over 5 seeds):
+   - **LOCALITY FIXED** (two-sided): |QL extra gap at 0.3| < 0.5 push.
+   - **NO HARM:** QL reached >= 75.0 (R − 2).
+   - **STILL NOT WORSE:** QL still >= 70.3 (R − 2).
+5. **What will be done.** 5 seeds in parallel, world model + QL only. About 20-25 min.
+
+6. **Result.** —
+7. **Conclusion.** —

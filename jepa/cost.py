@@ -246,7 +246,8 @@ class QuasimetricCost:
 
 
 def train_qrl(world, enc, predictor, walks, seed=0, verbose=True, extra=None, extra_frac=0.5,
-              log=None, steps=None, K=None, batch_size=None, saturate=None):
+              log=None, steps=None, K=None, batch_size=None, saturate=None, local_frac=0.0, local_h=10,
+              snap=None):
     """Quasimetric critic by QRL (Wang et al. 2023). Two forces, no bootstrapped target:
       CONSTRAINT: every one-push transition costs <= 1: d(z_t, z_next) <= 1 for the REAL next
                   moment and for K imagined ones, predictor(z_t, push) with push = "stay" and
@@ -258,6 +259,11 @@ def train_qrl(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ex
     a task goal (frame twice, zero push) is a still moment's z. Encoder, predictor frozen.
     extra: optional own episodes (states, pushes), a fraction extra_frac of every batch.
     log: list; gets (step, spread loss, violation, lam, d of transitions) every 1000 steps.
+    local_frac (E37): this fraction of the spread pairs are LOCAL: two moments of the same walk
+      1..local_h moments apart, in random order. Random pairs over 90,000 moments are almost
+      never close, so without them short distances get no upward pull (E36). QRL's theory
+      allows any distribution of spread pairs; this only changes which pairs get pulled.
+    snap(step, d): optional hook at steps 5000 and 10000 (convergence look).
     -> Quasimetric (in pushes)."""
     K, steps = K or QRL_K, steps or QRL_STEPS
     B, sat = batch_size or QRL_BATCH, saturate or QRL_SATURATE
@@ -270,6 +276,15 @@ def train_qrl(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ex
         w, t = torch.randint(0, W, (n,)), torch.randint(0, T - 1, (n,))
         p = z.reshape(-1, z.shape[2])[torch.randint(0, W * T, (n,))]
         q = z.reshape(-1, z.shape[2])[torch.randint(0, W * T, (n,))]
+        m = int(n * local_frac)
+        if m:                                                   # local pairs: same walk, 1..local_h apart
+            lw = torch.randint(0, W, (m,))
+            gap = torch.randint(1, local_h + 1, (m,))
+            i = (torch.rand(m) * (T - gap).clamp(min=1).float()).long()
+            j = (i + gap).clamp(max=T - 1)
+            flip = torch.rand(m) < 0.5
+            a, b = torch.where(flip, j, i), torch.where(flip, i, j)
+            p[:m], q[:m] = z[lw, a], z[lw, b]
         return z[w, t], z[w, t + 1], p, q
 
     batch = _mixer(sources, draw, extra_frac)
@@ -291,6 +306,8 @@ def train_qrl(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ex
         lam = max(0.0, lam + QRL_LAM_LR * (violation.item() - QRL_SLACK))
         if log is not None and (step + 1) % 1000 == 0:
             log.append((step + 1, spread.item(), violation.item(), lam, dist.mean().item()))
+        if snap is not None and (step + 1) in (5000, 10000):
+            snap(step + 1, d)
     if verbose:
         print(f"    QRL critic: {steps} steps, final violation {violation.item():.4f}, lam {lam:.1f}")
     return d
