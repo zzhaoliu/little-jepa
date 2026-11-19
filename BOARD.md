@@ -98,6 +98,13 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
           (Occam: a clean method fixed where its theory says). E37 (drafted): half the spread
           pairs local (same walk, 1-10 moments apart). Risk to watch: local pairs may separate
           near-identical moments ("rest pairs" look).
+        - **E37 done: local pairs help a little** (70.8 / 47.2) **but don't fix the flatness**
+          (−1.10). All rules NO. Rest pairs stay close (0.11): no separation.
+          - The E36 hypothesis is mostly refuted. Untested candidates: missing "same place,
+            different speed" pairs; QRL measures exact-state distance vs our tolerance truth;
+            network resolution.
+          - The TD rest recipe is still the best critic. Lesson: test the assumed cause cheaply
+            before the next fix; save weights.
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.

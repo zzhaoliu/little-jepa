@@ -1790,5 +1790,75 @@ the number of 1s still to pay = pushes until arrival.
    - **STILL NOT WORSE:** QL still >= 70.3 (R − 2).
 5. **What will be done.** 5 seeds in parallel, world model + QL only. About 20-25 min.
 
-6. **Result.** —
-7. **Conclusion.** —
+6. **Result.** 5 seeds in parallel. Full output: `out/e37_summary.txt`.
+
+   | critic | reached | still | same room | door straight | detour | inner pins | outer pins | train time (s) |
+   |---|---|---|---|---|---|---|---|---|
+   | R (TD, E36) | 77.0 | 72.3 | 80.2 | 82.9 | 71.2 | 9.2 | 5.0 | 210 |
+   | Q (QRL random pairs, E36) | 64.7 | 43.5 | 65.9 | 70.5 | 61.6 | 8.5 | 8.5 | 1167 |
+   | **QL (QRL + local pairs)** | **70.8** | **47.2** | 72.7 | 75.2 | 67.0 | 7.4 | 8.1 | 1107 |
+
+   QL per seed, reached: 73.0 / 70.5 / 76.5 / 79.0 / 55.0. Still: 52.0 / 47.0 / 49.0 / 54.0 /
+   34.0.
+
+   Values (dots at a goal moving at speed s):
+
+   | speed | truth | R | Q | QL |
+   |---|---|---|---|---|
+   | 0 | 0.00 | 2.40 | 0.65 | 0.80 |
+   | 0.1 | 1.00 | 3.08 | 0.70 | 0.83 |
+   | 0.2 | 1.83 | 4.01 | 0.72 | 0.85 |
+   | 0.3 | 1.45 | 4.60 | 0.96 | 1.15 |
+
+   Extra gap at 0.3: R +0.75, Q −1.14, QL −1.10.
+
+   QL values over training (speed 0 / 0.1 / 0.2 / 0.3):
+
+   | steps | values |
+   |---|---|
+   | 5k | 0.64 / 0.70 / 0.71 / 0.96 |
+   | 10k | 0.74 / 0.78 / 0.81 / 1.07 |
+   | 20k | 0.80 / 0.83 / 0.85 / 1.15 |
+
+   The whole curve rises slowly; its shape stays the same.
+
+   Goal-format check 0.06 / 0.05. **Rest pairs: d = 0.11** (all seeds 0.10-0.11).
+
+   Rules:
+   - LOCALITY FIXED: **NO** (−1.10).
+   - NO HARM: **NO** (70.8 < 75.0).
+   - STILL NOT WORSE: **NO** (47.2 < 70.3).
+
+   Learner's predictions: written separately, before the learner read these results.
+7. **Conclusion.**
+   - **Local pairs helped a little, and did not fix the flatness.**
+     - Reached 64.7 -> 70.8, still 43.5 -> 47.2: both still far below TD.
+     - The near-goal value curve is as flat as before. From still to moving at 0.3 it rises 0.35
+       (QL) vs 0.31 (Q); the truth rises 1.45.
+     - So "random pairs are never close" was at most a small part of the cause. The hypothesis
+       from E36 is mostly refuted.
+   - **The risk didn't show:** consecutive near-still rest moments stay 0.11 apart. Local pairs
+     did not separate near-identical moments.
+   - **Training length:** the curve keeps rising slowly but keeps its shape. More steps would
+     not fix it, and 5k steps already show the final shape. Useful for cost: diagnosis runs can
+     use 5k steps (4x cheaper).
+   - **Candidate causes, not tested** (the next run should tell them apart, not guess):
+     1. **The pairs that matter are still missing.** Local pairs differ mostly in POSITION (a walk
+        moves about 0.1 per push). "Same place, different speed" pairs, the ones that decide
+        stopping, are rare even among local pairs.
+     2. **What QRL measures differs from our truth.** QRL learns pushes to the EXACT goal
+        state. Our truth counts "within 0.05 and slow" as arrived. A dot that has just stopped
+        is 0 by our truth but about 1 push from the exact "frame twice" goal state. That
+        explains part of the 0.80 at speed 0, not the flat slope.
+     3. **Resolution of the network's shape:** a 32-number phi, symmetric part + one max.
+   - **Where we stand:**
+     - Two QRL experiments, both clearly below the TD rest recipe, each 5x the training cost.
+     - The TD rest recipe is still the best critic: 77.0 / 72.3 at round 0, and 92.8 / 87.2 in
+       the play loop (E32).
+     - The open problem (critic from own episodes) is unchanged.
+8. **Method lesson.**
+   - Before a second fix, measure the thing the first fix assumed. E36's conclusion said
+     "likely cause: random pairs never close". A cheap check, how often local pairs differ in
+     speed at the same place, could have tested that before a 20-minute run.
+   - Also: save trained weights (here the QRL critic), so a diagnosis can reuse them instead of
+     retraining.
