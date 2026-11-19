@@ -86,6 +86,8 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
           QRL answers about 90 (far).
         - Stitching s0 -> s5 from 4-push walks: QRL 5.15.
         - The multiplier settles by itself (about 23).
+      - QRL critic in `jepa/cost.py` (`Quasimetric`, `train_qrl`, `QuasimetricCost`), explained
+        slowly in `docs/CRITIC-QRL.md`. E36 (drafted): QRL vs TD rest recipe, Two-Room round 0.
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.

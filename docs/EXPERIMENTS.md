@@ -1633,3 +1633,42 @@ the number of 1s still to pay = pushes until arrival.
    - A caveat written before running ("0 still exists only at i = j") predicted the outcome
      better than the hoped-for fix did. When a change leaves the suspected root cause untouched,
      expect the failure to stay, and test the root cause directly first.
+
+## E36. Quasimetric critic (QRL) vs the TD rest recipe, Two-Room round 0, walks only, 5 seeds (DRAFT 2026-11-19, not run) `experiments/qrl_critic.py`
+
+1. **Problem seen** (E35): the TD target gives "0" only at the exact goal moment. Near-identical
+   hovering moments get 0 OR 1 + V, so V blows up (4.4 at the goal itself) and the critic
+   collapses when it learns from own episodes. Recipe A, which only changes which moments are
+   goals, doesn't touch this.
+2. **Suspected cause:** the self-copying target with an exact-index zero, not the data recipe.
+3. **Change:** replace the TD critic by a quasimetric critic trained by QRL (explained slowly
+   in `docs/CRITIC-QRL.md`; toy in `experiments/toy_quasimetric.py`).
+   - Built so that d(z, z) = 0, d >= 0, the triangle rule holds and one-way is allowed, for any
+     weights.
+   - Trained by two forces: every one-push link (real next moment + 8 imagined, the same as
+     TD's candidates) costs <= 1; random pairs of moments are pulled apart (saturating at 20).
+   - The multiplier adjusts itself. Goals = any moment (generality, as the learner prefers).
+   - **Design:** paired, as E34. The E30 N100 world model, the same 3000 walks.
+     - R = the TD rest recipe (must reproduce 77.0 / 72.3).
+     - Q = QRL.
+     - The 200 Two-Room tasks; E34's value states and truth.
+   - **Looks:**
+     - training time (R vs Q);
+     - goal-format check: d(rest-end moment's z, its task-goal-format z), both ways, about 0
+       expected.
+   - **Learner's prediction** (fill in before running):
+     - Q reached ___% vs R ___%; Q still ___% vs R ___%.
+     - Q's extra gap at 0.3: ___.
+     - Q training time vs R: ___.
+4. **Rules set before running** (mean over 5 seeds):
+   - **NO HARM:** Q reached >= R reached − 2. Calibration caveat as in E34: critic-only noise is
+     unmeasured; a miss by a few points needs a second look.
+   - **STILL NOT WORSE:** Q still >= R still − 2 (recipe A lost 6.8 here).
+   - **VALUES HONEST** (two-sided): |Q extra gap at 0.3| < 0.5 push.
+   - Next, whatever the result: E37 = Q + own episodes (the collapse test, and the learner's
+     "general first, then adapt" test).
+5. **What will be done.** 5 seeds as parallel processes. Time per seed: world model (about
+   1.5 min) + R (about 6 min) + Q (about 6 min) + 2 evaluations. About 20-25 min.
+
+6. **Result.** —
+7. **Conclusion.** —

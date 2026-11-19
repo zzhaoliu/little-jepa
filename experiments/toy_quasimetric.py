@@ -115,8 +115,14 @@ class Quasimetric(torch.nn.Module):
         return sym + one_way
 
 
-def train_qrl(M, steps=4000, log=None):
+def train_qrl(M, steps=4000, log=None, snap=None, model=None):
+    """snap(step, d, lam, violation): optional hook at chosen steps (teaching trace).
+    model: a list; the trained Quasimetric is appended to it (teaching look)."""
     d = Quasimetric(); opt = torch.optim.Adam(d.parameters(), 1e-3)
+    if model is not None:
+        model.append(d)
+    if snap is not None:
+        snap(0, d, 1.0, float("nan"))
     lam, lam_lr, slack = torch.tensor(1.0), 0.05, 0.001
     allx = torch.cat([x for _, x in M]); alls = np.concatenate([st for st, _ in M])
     for step in range(steps):
@@ -131,6 +137,8 @@ def train_qrl(M, steps=4000, log=None):
         lam = torch.clamp(lam + lam_lr * (violation.detach() - slack) * 100, min=0)   # multiplier: up if broken
         if log is not None and (step + 1) % 500 == 0:
             log.append((step + 1, spread.item(), violation.item(), lam.item()))
+        if snap is not None and (step + 1) in (50, 250, 500, 1000, 2000, 4000):
+            snap(step + 1, d, lam.item(), violation.item())
     return lambda x, y: d(x, y)
 
 
@@ -151,6 +159,36 @@ def table(name, M, learners):
             xa = torch.cat([h[:1] for h in hov]); xb = torch.cat([h[-1:] for h in hov])
             print(f"  {'first -> last hover moment':30s}{'0':>12s}" + "".join(f"{f(xa, xb).mean().item():9.2f}" for f in learners.values()))
 
+
+def teach():
+    """The trace for docs/CRITIC-QRL.md: how QRL's distances form on WALKS + HOVER, and what
+    the two parts of d look like for one trained pair."""
+    M = to_moments(make_walks()) + to_moments(make_hover())
+    hov = [x[S:] for st, x in M if len(st) > 10]
+    ha, hb = torch.cat([h[:1] for h in hov]), torch.cat([h[-1:] for h in hov])
+
+    def snap(step, d, lam, viol):
+        with torch.no_grad():
+            row = [d(torch.from_numpy(obs([0] * 200)), torch.from_numpy(obs([k] * 200))).mean().item() for k in range(1, S + 1)]
+            back = d(torch.from_numpy(obs([S] * 200)), torch.from_numpy(obs([0] * 200))).mean().item()
+            hv = d(ha, hb).mean().item()
+        print(f"  {step:5d} | " + " ".join(f"{v:5.2f}" for v in row) + f" | {hv:5.2f} | {back:6.2f} | {lam:5.1f} | {viol:.4f}")
+    print("How the distances form (WALKS + HOVER). Columns: d(s0 -> s1 .. s5) | first -> last hover moment | "
+          "s5 -> s0 | multiplier | violation")
+    model = []
+    train_qrl(M, snap=snap, model=model)
+    d = model[0]
+    with torch.no_grad():
+        x0, x5 = torch.from_numpy(obs([0])), torch.from_numpy(obs([S]))
+        for a, b, name in [(x0, x5, "s0 -> s5"), (x5, x0, "s5 -> s0")]:
+            fa, fb = d.net(a), d.net(b)
+            sym = (fa[:, :8] - fb[:, :8]).norm(dim=1).item()
+            one = torch.relu(fb[:, 8:] - fa[:, 8:]).max(1).values.item()
+            print(f"  {name}: symmetric part {sym:.2f} + one-way part {one:.2f} = d {sym + one:.2f}")
+
+
+if __name__ == "__main__" and len(__import__("sys").argv) > 1 and __import__("sys").argv[1] == "teach":
+    teach(); raise SystemExit
 
 if __name__ == "__main__":
     walks = to_moments(make_walks())

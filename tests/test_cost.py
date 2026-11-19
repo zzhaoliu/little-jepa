@@ -39,3 +39,12 @@ def test_any_goals_every_moment_is_a_goal_in_its_own_format():
     w = PointMassWorld(seed=0); st, ac = walks_with_rests(w, 5, T=6)
     z, zg, gw, gt = encode_goals(w, Encoder(w.res, 16), st, ac, goals="any")
     assert z.shape == (5, 6, 16) and (zg == z).all() and len(gw) == 30
+
+
+def test_quasimetric_rules_hold_for_any_weights():
+    import torch
+    from jepa.cost import Quasimetric
+    d = Quasimetric(16); x, y, z = torch.randn(3, 500, 16)
+    assert d(x, x).abs().max() < 1e-5                          # 0 from a state to itself
+    assert (d(x, y) >= 0).all()                                # never negative
+    assert (d(x, z) <= d(x, y) + d(y, z) + 1e-5).all()         # triangle

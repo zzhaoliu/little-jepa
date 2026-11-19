@@ -208,3 +208,89 @@ def train_td(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ext
         print(f"  seed {seed}: TD critic mean prediction {p.mean():.1f} pushes, at the goal itself "
               f"{p[at_goal].mean():.2f}, last loss {loss.item():.2f}", flush=True)
     return critic
+
+
+# ---------------- quasimetric critic (QRL; E36) ----------------
+# Explained slowly in docs/CRITIC-QRL.md. Teaching toy: experiments/toy_quasimetric.py.
+QRL_K, QRL_STEPS, QRL_BATCH = 8, 20000, 1024
+QRL_SATURATE, QRL_SLACK, QRL_LAM_LR = 20.0, 0.001, 5.0
+
+
+class Quasimetric(torch.nn.Module):
+    """d(z, g) = |e(z) - e(g)| + max_k relu(a_k(g) - a_k(z)), with (e, a) = phi(z), phi an MLP.
+    For ANY weights: d(z, z) = 0, d >= 0, d(x, z) <= d(x, y) + d(y, z); and d(z, g) != d(g, z)
+    is allowed (the one-way part). Output in pushes. z (M, D), g (M, D) -> (M,)."""
+    def __init__(self, D=16, hidden=128, k=16):
+        super().__init__()
+        self.k = k
+        self.phi = torch.nn.Sequential(torch.nn.Linear(D, hidden), torch.nn.ReLU(),
+                                       torch.nn.Linear(hidden, hidden), torch.nn.ReLU(),
+                                       torch.nn.Linear(hidden, 2 * k))
+
+    def forward(self, z, g):
+        fz, fg = self.phi(z), self.phi(g)
+        sym = (fz[:, :self.k] - fg[:, :self.k]).norm(dim=1)
+        one_way = torch.relu(fg[:, self.k:] - fz[:, self.k:]).max(1).values
+        return sym + one_way
+
+
+class QuasimetricCost:
+    """Cost term for CEM: d(imagined z, z_goal), in pushes."""
+    uses_push = False
+
+    def __init__(self, d):
+        self.d = d
+
+    def __call__(self, z, z_goal):
+        return self.d(z, z_goal)
+
+
+def train_qrl(world, enc, predictor, walks, seed=0, verbose=True, extra=None, extra_frac=0.5,
+              log=None, steps=None, K=None, batch_size=None, saturate=None):
+    """Quasimetric critic by QRL (Wang et al. 2023). Two forces, no bootstrapped target:
+      CONSTRAINT: every one-push transition costs <= 1: d(z_t, z_next) <= 1 for the REAL next
+                  moment and for K imagined ones, predictor(z_t, push) with push = "stay" and
+                  K-1 random pushes (the same candidates train_td uses).
+      SPREAD:     random pairs of moments (any walk, any order) pushed apart: loss
+                  softplus(saturate - d), so the push fades above `saturate` pushes.
+    A multiplier lam weighs the constraint and adjusts itself: up while the mean squared
+    violation is above QRL_SLACK, down below it. Goals are ANY moments in their own format;
+    a task goal (frame twice, zero push) is a still moment's z. Encoder, predictor frozen.
+    extra: optional own episodes (states, pushes), a fraction extra_frac of every batch.
+    log: list; gets (step, spread loss, violation, lam, d of transitions) every 1000 steps.
+    -> Quasimetric (in pushes)."""
+    K, steps = K or QRL_K, steps or QRL_STEPS
+    B, sat = batch_size or QRL_BATCH, saturate or QRL_SATURATE
+    torch.manual_seed(seed)
+    sources = [encode_goals(world, enc, st, ac, goals="any")[0] for st, ac in [walks] + ([extra] if extra is not None else [])]
+    low, high = torch.from_numpy(world.action_low), torch.from_numpy(world.action_high)
+
+    def draw(z, n):                                            # transitions + random pairs from one source
+        W, T = z.shape[:2]
+        w, t = torch.randint(0, W, (n,)), torch.randint(0, T - 1, (n,))
+        p = z.reshape(-1, z.shape[2])[torch.randint(0, W * T, (n,))]
+        q = z.reshape(-1, z.shape[2])[torch.randint(0, W * T, (n,))]
+        return z[w, t], z[w, t + 1], p, q
+
+    batch = _mixer(sources, draw, extra_frac)
+    d = Quasimetric(sources[0].shape[2])
+    opt = torch.optim.Adam(d.parameters(), 1e-3)
+    lam = 1.0
+    for step in range(steps):
+        zt, zn, p, q = batch(B)
+        with torch.no_grad():
+            pushes = low + (high - low) * torch.rand(K, B, 2)
+            pushes[0] = 0                                       # "stay"
+            imagined = torch.cat([predictor(zt, pushes[k]) for k in range(K)])
+        a, b = torch.cat([zt, zt.repeat(K, 1)]), torch.cat([zn, imagined])
+        dist = d(a, b)
+        violation = (torch.relu(dist - 1) ** 2).mean()
+        spread = torch.nn.functional.softplus(sat - d(p, q)).mean()
+        loss = spread + lam * violation
+        opt.zero_grad(); loss.backward(); opt.step()
+        lam = max(0.0, lam + QRL_LAM_LR * (violation.item() - QRL_SLACK))
+        if log is not None and (step + 1) % 1000 == 0:
+            log.append((step + 1, spread.item(), violation.item(), lam, dist.mean().item()))
+    if verbose:
+        print(f"    QRL critic: {steps} steps, final violation {violation.item():.4f}, lam {lam:.1f}")
+    return d
