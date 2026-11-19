@@ -247,7 +247,7 @@ class QuasimetricCost:
 
 def train_qrl(world, enc, predictor, walks, seed=0, verbose=True, extra=None, extra_frac=0.5,
               log=None, steps=None, K=None, batch_size=None, saturate=None, local_frac=0.0, local_h=10,
-              snap=None, link_frac=0.0, hidden=128):
+              snap=None, link_frac=0.0, hidden=128, snap_at=(5000, 10000)):
     """Quasimetric critic by QRL (Wang et al. 2023). Two forces, no bootstrapped target:
       CONSTRAINT: every one-push transition costs <= 1: d(z_t, z_next) <= 1 for the REAL next
                   moment and for K imagined ones, predictor(z_t, push) with push = "stay" and
@@ -263,7 +263,7 @@ def train_qrl(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ex
       1..local_h moments apart, in random order. Random pairs over 90,000 moments are almost
       never close, so without them short distances get no upward pull (E36). QRL's theory
       allows any distribution of spread pairs; this only changes which pairs get pulled.
-    snap(step, d): optional hook at steps 5000 and 10000 (convergence look).
+    snap(step, d): optional hook at the steps in snap_at (convergence look; default 5000, 10000).
     link_frac (E38, learner's idea): this fraction of the spread pairs are the step's own one-push
       LINKS (real next + imagined). Spread then pulls each link up toward its ceiling of 1, so
       one-push distances (e.g. "moving at the goal" -> "braked") get pulled to their real size.
@@ -316,7 +316,7 @@ def train_qrl(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ex
         lam = max(0.0, lam + QRL_LAM_LR * (violation.item() - QRL_SLACK))
         if log is not None and (step + 1) % 1000 == 0:
             log.append((step + 1, spread.item(), violation.item(), lam, dist.mean().item()))
-        if snap is not None and (step + 1) in (5000, 10000):
+        if snap is not None and (step + 1) in snap_at:
             snap(step + 1, d)
     if verbose:
         print(f"    QRL critic: {steps} steps, final violation {violation.item():.4f}, lam {lam:.1f}")

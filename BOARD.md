@@ -116,6 +116,17 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
         - Heat maps (`experiments/critic_heatmaps.py`, `out/critic_heatmaps.png`, seed 0,
           rank colour): TD and QRL both learn the wall (path-length agreement 0.97); plain latent
           distance doesn't (0.81). At the goal, all three form a bowl in velocity.
+      - **Failure analysis** (E30 per-task records, `experiments/failure_analysis.py`):
+        - Newborn: 55% of failures are at or one radius off the goal (near miss at a median 1.3
+          radii, or not settled); 33% are inner-wall pins on detours (median 2.9 radii).
+        - Fine-tuned: mostly inner-wall pins (54%, median 5.7 radii).
+        - No far misses anywhere.
+      - **E39 done:** the near-goal weakness is SYSTEMATIC, not under-training.
+        - TD's far ordering is done by 5k steps; its near ordering creeps 0.57 -> 0.66 over 40k
+          (PLATEAU by rule).
+        - QRL's near ordering never forms (0.09-0.16).
+        - Next: a swap test at the near-miss episodes (true physics / true cost / more CEM
+          samples) to see whether the critic is really what causes them.
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.

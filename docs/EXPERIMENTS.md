@@ -1054,6 +1054,33 @@ the number of 1s still to pay = pushes until arrival.
      the strongest signal of the run, and one nobody predicted: the agent depends on its
      background. That matters for the SO-101, where the background changes all the time.
 
+9. **Failure analysis** (look, added 2026-11-19, `experiments/failure_analysis.py`, from the saved
+   per-task records; `out/failure_analysis_e30.txt`). Each of 1000 tests (200 tasks x 5 seeds)
+   gets exactly one outcome. Severity = final distance to the goal (median, in success radii of
+   0.05).
+
+   | outcome | N100 % of all | N100 % of fails | N100 median distance | F100 % of all | F100 % of fails | F100 median distance |
+   |---|---|---|---|---|---|---|
+   | success | 72.3 | | 0.024 | 80.5 | | 0.017 |
+   | not settled (reached, still moving) | 4.7 | 17.0 | 0.027 (0.5 radii) | 2.4 | 12.3 | 0.027 |
+   | inner-wall pin | 9.2 | 33.2 | **0.143 (2.9 radii)** | 10.6 | **54.4** | **0.286 (5.7)** |
+   | outer-wall pin | 3.3 | 11.9 | 0.058 (1.2) | 4.5 | 23.1 | 0.060 |
+   | near miss (0.05-0.3, not pinned) | 10.5 | **37.9** | 0.064 (1.3) | 2.0 | 10.3 | 0.067 |
+   | far miss (> 0.3) | 0 | 0 | | 0 | 0 | |
+
+   - **Newborn N100:** 55% of its failures are AT the goal or one radius off: near misses at a
+     median 1.3 radii, plus not-settled. That is precision and settling, exactly where the
+     critics' near-goal ordering is weak (E38).
+     - A third are inner-wall pins: real failures (median 2.9 radii), concentrated in detour
+       tasks (16.6% of detour tests).
+     - No far misses at all.
+   - **Fine-tuned F100:** near misses mostly gone (10.5 -> 2.0%). Inner-wall pins dominate: 54%
+     of its failures, 25% of detour tests, median 5.7 radii.
+   - So the two agents fail for different reasons. One misses by a hair at the goal; the other
+     gets stuck on the wall on detours.
+   - The best agent (E32 self r3, 92.8 / 87.2) has no per-task records; this analysis needs a
+     rerun to cover it.
+
 ## E31. Background probe: is the encoder's map tied to the background? 5 seeds (2026-11-18) `experiments/background_probe.py`
 
 1. **Problem seen** (E30):
@@ -1976,3 +2003,78 @@ the number of 1s still to pay = pushes until arrival.
      (MILESTONE toolkit).
    - Three causes tested in one run, each against its own baseline, gave three clean answers for
      about 40 minutes. Better than one fix per run.
+
+## E39. Under-trained or systematic? TD and QRL critics over training, Two-Room round 0, seeds 0 and 1 (2026-11-19) `experiments/critic_training_length.py`
+
+1. **Problem seen.**
+   - The TD critic's near-goal ordering is moderate (E38: rank 0.67). QRL's is almost absent
+     (0.12), though both get far ordering right (0.92-0.94).
+   - Learner's question: is the near-goal structure not yet formed (too few steps), or does
+     the training method or data make it wrong however long we train?
+2. **Candidate explanations, with studies that predict each:**
+   - **Spectral bias** (Rahaman et al. 2019): sharp, fast-changing detail is learned last.
+     Predicts: near ordering keeps improving with more steps.
+   - **Implicit under-parameterization** (Kumar et al. 2021): with bootstrapped (TD) targets,
+     features lose expressiveness over training. Predicts: TD gets WORSE with more steps.
+   - **Systematic:** neither. It plateaus below the truth.
+3. **Test.**
+   - The same world model and walks as E30 N100 / E38. TD and QRL each trained to 40k steps (2x
+     the usual 20k).
+   - Snapshots at 1.2k, 2k, 5.2k, 10k, 20k, 40k steps, each with:
+     - NEAR rank and fit R², and FAR rank (E38 tests, ties averaged);
+     - the goal-A position map and velocity map (heat-map strips).
+   - Behaviour (reached, still) at 2k, 10k, 20k, 40k.
+   - 2 seeds (0 and 1). No prediction (learner's choice).
+4. **Rules set before running** (per critic, mean over the 2 seeds):
+   - **STILL LEARNING:** NEAR rank at 40k >= NEAR rank at 20k + 0.10.
+   - **DEGRADES:** NEAR rank at 40k <= its best snapshot − 0.10, OR reached at 40k <= reached at
+     20k − 5.
+   - **PLATEAU:** neither. More training neither helps nor hurts; the near structure is set by
+     the method or data, not by training length.
+5. **What was done.** 2 processes, about 45-60 min (QRL at 40k steps is the long part).
+
+6. **Result.** Both seeds ran cleanly. The TD 20k snapshot reproduces E38 R per seed (77.5, 65.0).
+   Full output: `out/e39_summary.txt`. Strips (seed 0): `out/e39_training_strips.png`.
+
+   | critic | steps | NEAR rank | NEAR fit R² | FAR rank | reached | still |
+   |---|---|---|---|---|---|---|
+   | TD | 1.2k | 0.57 | 0.33 | 0.45 | | |
+   | TD | 2k | 0.57 | 0.34 | 0.64 | 56.0 | 53.5 |
+   | TD | 5.2k | 0.56 | 0.31 | 0.94 | | |
+   | TD | 10k | 0.60 | 0.36 | 0.94 | 72.0 | 67.0 |
+   | TD | 20k | 0.62 | 0.37 | 0.94 | 71.2 | 69.2 |
+   | TD | 40k | 0.66 | 0.41 | 0.93 | 74.2 | 69.2 |
+   | QRL | 1.2k | 0.12 | 0.01 | 0.89 | | |
+   | QRL | 2k | 0.13 | 0.01 | 0.90 | 53.2 | 34.0 |
+   | QRL | 10k | 0.16 | 0.03 | 0.92 | 57.2 | 36.8 |
+   | QRL | 20k | 0.15 | 0.03 | 0.93 | 61.3 | 40.5 |
+   | QRL | 40k | 0.09 | 0.02 | 0.93 | 61.3 | 41.0 |
+
+   Rules:
+   - TD: **PLATEAU** (NEAR 0.62 -> 0.66, below the +0.10 bar; reached 71.2 -> 74.2).
+   - QRL: **PLATEAU** (NEAR 0.15 -> 0.09; reached unchanged).
+7. **Conclusion.**
+   - **The near-goal weakness is systematic, not under-training.**
+     - TD's FAR ordering is done by about 5k steps (the strips: noisy at 1.2-2k, smooth by
+       5.2k).
+     - Its NEAR ordering creeps up only slowly (0.57 -> 0.66 over 40k steps); doubling training
+       adds about 3 points of reached.
+     - QRL's NEAR ordering never forms (0.09-0.16 at every snapshot), while its FAR ordering is
+       there from the start (0.89 at 1.2k).
+     - Spectral bias (detail learned late) fits TD's slow creep but doesn't explain QRL. No sign
+       of "worse with more training" for TD. QRL's NEAR rank dips at 40k, but within noise for
+       2 seeds.
+   - **Heat-map strips:** QRL's velocity bowl starts off-centre and slowly moves toward "still"
+     over training, yet its NEAR rank on the E38 test states doesn't improve. The two test sets
+     differ: the strips use coasting arrivals (zero push), E38's states arrive under a push. So
+     QRL seems to mishandle states that arrived under a push. Not tested.
+   - **Link to the failure analysis (E30, item 9):** 55% of the newborn's failures are
+     near-goal precision (near miss at 1.3 radii, or not settled). The critic's near-goal
+     ordering is systematically weak. So it is a plausible cause, but NOT proven: the predictor
+     or CEM's precision near the goal could also produce near misses.
+   - **Next step (the cheapest test of the assumed cause):** a swap test at the near-miss
+     episodes. Replay them with
+     - (a) true physics instead of the predictor;
+     - (b) a true-state cost instead of the critic;
+     - (c) more CEM samples.
+     The part whose swap removes the near misses is the cause.
