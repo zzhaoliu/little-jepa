@@ -138,6 +138,13 @@ for an impossible move.
    imagined ones. With a wrong predictor, an imagined link can be wrong, exactly as for TD.
 5. **The goal format** relies on a still moment's z being close to the task-goal z. E36 checks
    it.
+6. **Found in E36: local resolution.**
+   - Spread pulls on RANDOM pairs. In a continuous world with 90,000 moments these are almost
+     always far apart, so short distances (1-2 pushes, e.g. "at the goal moving" vs "at the
+     goal still") get almost no upward pull. The constraint only pulls down.
+   - Result: near the goal the distance is nearly flat (0.65 still vs 0.96 moving at 0.3;
+     truth 0 vs 1.45), and "still" dropped 72 -> 44%.
+   - The 6-state toy could not show this: its random pairs covered every distance.
 
 ## Q.7 The settings, and how much to worry
 | setting | value | what it does | worry |
@@ -152,8 +159,10 @@ for an impossible move.
 ## Q.8 Cost
 - **Per step:** phi on about 11,000 z's, plus 8 predictor calls on 1024 z's. The TD critic
   also makes 8 predictor calls plus 9 critic calls per example.
-- **Measured** (1 thread, 1000 steps on the round-0 point-mass agent): 18 s including
-  encoding, so about 6 min for 20000 steps. The same order as the TD critic. E36 records it.
+- **Estimate before E36** (1 thread, 1000 steps, alone): 18 s, so about 6 min for 20000
+  steps. **Wrong.** In E36's parallel run QRL took 1167 s vs TD's 210 s: **5.5x slower.** The
+  constraint runs phi forward AND backward on 9,216 links every step; TD's 9 critic calls per
+  example are forward only (no gradient).
 
 ## Q.9 TD critic vs QRL critic
 | | TD critic (E28) | QRL critic |

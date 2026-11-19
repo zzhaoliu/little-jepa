@@ -1567,20 +1567,20 @@ the number of 1s still to pay = pushes until arrival.
    .3" = the extra gap at speed 0.3; "loiter" = critic on own moments already within 0.05 of the
    end spot.)
 
-   | round | reached | still | same room | detour | outer pins | gap(0) | extra .3 | loiter |
-   |---|---|---|---|---|---|---|---|---|
-   | round 0 (A) | 78.0 | 65.5 | 83.7 | 69.6 | 4.2 | 1.98 | −0.57 | |
-   | A-walks r1 | 84.1 | 70.4 | 84.9 | 81.3 | 2.3 | 1.93 | −0.55 | 2.08 |
-   | A-own r1 | **26.6** | 12.1 | 27.5 | 24.7 | 22.4 | **4.54** | −0.51 | **4.95** |
-   | A-walks r3 | 85.7 | 70.6 | 84.9 | 86.0 | 4.0 | 1.89 | −0.52 | 2.01 |
-   | A-own r3 | **30.7** | 18.7 | 33.7 | 26.5 | 21.4 | **4.36** | −0.20 | **4.81** |
-   | E32 self r3 (rest recipe, reference) | 92.8 | 87.2 | 93.7 | 90.6 | 1.3 | | | |
+   | round                                | reached  | still | same room | detour | outer pins | gap(0)   | extra .3 | loiter   |
+   | ------------------------------------ | -------- | ----- | --------- | ------ | ---------- | -------- | -------- | -------- |
+   | round 0 (A)                          | 78.0     | 65.5  | 83.7      | 69.6   | 4.2        | 1.98     | −0.57    |          |
+   | A-walks r1                           | 84.1     | 70.4  | 84.9      | 81.3   | 2.3        | 1.93     | −0.55    | 2.08     |
+   | A-own r1                             | **26.6** | 12.1  | 27.5      | 24.7   | 22.4       | **4.54** | −0.51    | **4.95** |
+   | A-walks r3                           | 85.7     | 70.6  | 84.9      | 86.0   | 4.0        | 1.89     | −0.52    | 2.01     |
+   | A-own r3                             | **30.7** | 18.7  | 33.7      | 26.5   | 21.4       | **4.36** | −0.20    | **4.81** |
+   | E32 self r3 (rest recipe, reference) | 92.8     | 87.2  | 93.7      | 90.6   | 1.3        |          |          |          |
 
    Per seed, round 3:
 
-   | branch | reached | still |
-   |---|---|---|
-   | A-own | 29.0 / 35.0 / 30.5 / 34.0 / 25.0 | 17.0 / 19.5 / 19.0 / 23.0 / 15.0 |
+   | branch  | reached                          | still                            |
+   | ------- | -------------------------------- | -------------------------------- |
+   | A-own   | 29.0 / 35.0 / 30.5 / 34.0 / 25.0 | 17.0 / 19.5 / 19.0 / 23.0 / 15.0 |
    | A-walks | 89.5 / 80.5 / 82.5 / 90.0 / 86.0 | 78.5 / 64.5 / 65.0 / 72.5 / 72.5 |
 
    Rules:
@@ -1591,11 +1591,11 @@ the number of 1s still to pay = pushes until arrival.
 
    Learner's predictions vs result:
 
-   | prediction | result |
-   |---|---|
-   | A-own 95 / 90 | 30.7 / 18.7 |
+   | prediction      | result      |
+   | --------------- | ----------- |
+   | A-own 95 / 90   | 30.7 / 18.7 |
    | A-walks 92 / 85 | 85.7 / 70.6 |
-   | extra gap 0 | −0.20 |
+   | extra gap 0     | −0.20       |
 
 7. **Conclusion.**
    - **Recipe A does not prevent the collapse.** A-own falls to 30.7%, the same as E29 B with the
@@ -1616,8 +1616,8 @@ the number of 1s still to pay = pushes until arrival.
         21%).
      5. In walks the same clash exists but is short: rests are 3 moments. So the damage is
         small; it is the known offset at the goal. Own episodes stretch it to 25 moments.
-     The learner's concern about near-identical states getting different targets was right. It
-     is the core problem, and it is in the TD target, not in the rests.
+        The learner's concern about near-identical states getting different targets was right. It
+        is the core problem, and it is in the TD target, not in the rests.
    - **Recipe A is also worse WITHOUT own episodes.** A-walks r3 reaches 85.7 / 70.6, against the
      rest recipe's 92.8 / 87.2 in the same loop (E32 self r3, deterministic per seed). So the
      default stays the rest recipe; A is not adopted.
@@ -1634,7 +1634,7 @@ the number of 1s still to pay = pushes until arrival.
      better than the hoped-for fix did. When a change leaves the suspected root cause untouched,
      expect the failure to stay, and test the root cause directly first.
 
-## E36. Quasimetric critic (QRL) vs the TD rest recipe, Two-Room round 0, walks only, 5 seeds (DRAFT 2026-11-19, not run) `experiments/qrl_critic.py`
+## E36. Quasimetric critic (QRL) vs the TD rest recipe, Two-Room round 0, walks only, 5 seeds (2026-11-19) `experiments/qrl_critic.py`
 
 1. **Problem seen** (E35): the TD target gives "0" only at the exact goal moment. Near-identical
    hovering moments get 0 OR 1 + V, so V blows up (4.4 at the goal itself) and the critic
@@ -1656,10 +1656,12 @@ the number of 1s still to pay = pushes until arrival.
      - training time (R vs Q);
      - goal-format check: d(rest-end moment's z, its task-goal-format z), both ways, about 0
        expected.
-   - **Learner's prediction** (fill in before running):
-     - Q reached ___% vs R ___%; Q still ___% vs R ___%.
-     - Q's extra gap at 0.3: ___.
-     - Q training time vs R: ___.
+   - **Learner's prediction** (run started before the predictions were written, by the
+     learner's choice, to save waiting. They are written before the results are SEEN; the
+     numbers are held back until then):
+     - Q reached 85% vs R 77%; Q still 80% vs R 72.3%.
+     - Q's extra gap at 0.3: 0.
+     - Q training time vs R: about the same or quicker (maybe due to less critic calling times).
 4. **Rules set before running** (mean over 5 seeds):
    - **NO HARM:** Q reached >= R reached − 2. Calibration caveat as in E34: critic-only noise is
      unmeasured; a miss by a few points needs a second look.
@@ -1670,5 +1672,83 @@ the number of 1s still to pay = pushes until arrival.
 5. **What will be done.** 5 seeds as parallel processes. Time per seed: world model (about
    1.5 min) + R (about 6 min) + Q (about 6 min) + 2 evaluations. About 20-25 min.
 
-6. **Result.** —
-7. **Conclusion.** —
+6. **Result.** 5 seeds in parallel. R reproduces E34 R exactly in every seed. Full output:
+   `out/e36_summary.txt`.
+
+   | critic | reached | still | same room | door straight | detour | inner pins | outer pins | train time (s) |
+   |---|---|---|---|---|---|---|---|---|
+   | R (TD, rest recipe) | 77.0 | 72.3 | 80.2 | 82.9 | 71.2 | 9.2 | 5.0 | 210 |
+   | Q (QRL) | **64.7** | **43.5** | 65.9 | 70.5 | 61.6 | 8.5 | 8.5 | **1167** |
+
+   Per seed:
+
+   | critic | reached | still |
+   |---|---|---|
+   | Q | 57.0 / 65.5 / 73.0 / 77.0 / 51.0 | 34.5 / 46.5 / 52.0 / 51.5 / 33.0 |
+
+   Values (dots at a goal moving at speed s):
+
+   | speed | truth | R | R gap | Q | Q gap |
+   |---|---|---|---|---|---|
+   | 0 | 0.00 | 2.40 | 2.40 | **0.65** | 0.65 |
+   | 0.1 | 1.00 | 3.08 | 2.08 | 0.70 | −0.30 |
+   | 0.2 | 1.83 | 4.01 | 2.18 | 0.72 | −1.11 |
+   | 0.3 | 1.45 | 4.60 | 3.15 | 0.96 | −0.49 |
+
+   Extra gap at 0.3: R +0.75, Q **−1.14**. Goal-format check: 0.05 one way, 0.04 back. A
+   rest-end moment and its task-goal format are the same point to Q, as intended.
+
+   Rules:
+   - NO HARM: **NO** (−12.3).
+   - STILL NOT WORSE: **NO** (−28.8).
+   - VALUES HONEST: **NO** (−1.14).
+
+   Learner's predictions vs result:
+
+   | prediction | result |
+   |---|---|
+   | Q 85 / 80 vs R 77 / 72.3 | 64.7 / 43.5 vs 77.0 / 72.3 |
+   | extra gap 0 | −1.14 |
+   | training time the same or quicker | 5.5x SLOWER |
+
+7. **Conclusion.**
+   - **QRL as built here is clearly worse, and the failure has a specific shape.**
+     - Its distance is right at the goal: 0.65 for a still dot, where R gives 2.40 and the truth
+       is 0.
+     - But it is nearly FLAT nearby: a dot at the goal moving at 0.3 reads 0.96, while the truth
+       is 1.45 pushes.
+     - It hardly tells "here and still" from "here and moving". So the planner sees almost no
+       value in stopping: still 72 -> 44%. Reaching suffers less (77 -> 65%).
+   - **Likely cause (a hypothesis, not tested): the spread force hardly reaches SHORT distances
+     in a continuous world.**
+     1. Spread pulls on RANDOM pairs of moments. Among 90,000 moments spread over two rooms,
+        almost all random pairs are many pushes apart. Pairs 1-2 pushes apart, like "at the goal
+        moving" vs "at the goal still", are almost never drawn.
+     2. The constraint (each link <= 1) only pushes DOWN. So near the goal nothing pushes the
+        distance up to its true value, and it stays compressed.
+     3. In the toy this could not show: 6 discrete states, so random pairs covered every
+        distance, near ones included. The toy was easy on exactly the property that failed.
+   - **My cost estimate was wrong:** Q took 5.5x longer than R (about 19 vs 3.5 min in the same
+     parallel run), not "the same order". The constraint runs phi forward and backward on 9,216
+     links every step; R's 9 critic calls per example are forward-only (no gradient).
+     `docs/CRITIC-QRL.md` Q.8 is corrected.
+   - **Settled:** the built-in anchor works. d(goal, goal) is close to 0 (0.65 vs R's 2.40) and
+     the goal formats agree (0.05). What is missing is local resolution, not the anchor.
+   - **Next candidates** (learner decides):
+     - (a) **Keep TD's targets, change only the network to a quasimetric** (TD with a
+       quasimetric critic, as metric residual networks are used).
+       - TD's step-by-step targets gave good LOCAL structure; the anchor and triangle rule come
+         from the network's shape.
+       - The E35 blow-up needs the network to say "near-identical states are several pushes
+         apart". A quasimetric network can hardly say that (d(z, z) = 0, smoothness), so the
+         (1 − p) / p loop has nowhere to go.
+       - Same cost as TD.
+     - (b) Fix QRL's locality: also draw spread pairs from NEAR moments of the same walk. A
+       design change on top of a method that is already 5.5x slower.
+     - (a) is the smaller step and keeps what worked.
+8. **Method lesson.**
+   - A toy must share the property that could break at scale. Here: how often random pairs are
+     close, in a continuous space with 90,000 points vs 6 discrete states. The toy showed the
+     anchor and stitching (true), and hid the locality problem.
+   - Time estimates from a lone 1000-step test don't hold in a 5-process parallel run. Measure
+     the ratio against the baseline in the same run.

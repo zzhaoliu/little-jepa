@@ -87,7 +87,15 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
         - Stitching s0 -> s5 from 4-push walks: QRL 5.15.
         - The multiplier settles by itself (about 23).
       - QRL critic in `jepa/cost.py` (`Quasimetric`, `train_qrl`, `QuasimetricCost`), explained
-        slowly in `docs/CRITIC-QRL.md`. E36 (drafted): QRL vs TD rest recipe, Two-Room round 0.
+        slowly in `docs/CRITIC-QRL.md`.
+      - **E36 done: QRL is worse** (64.7 / 43.5 vs TD 77.0 / 72.3; all 3 rules NO) and 5.5x
+        slower to train.
+        - The anchor works (0.65 at the goal vs TD 2.40), but distances near the goal are FLAT
+          (moving at 0.3 reads 0.96, truth 1.45), so it barely values stopping.
+        - Likely cause: random-pair spread almost never pulls on short distances in a continuous
+          world. The 6-state toy hid it.
+        - Next candidate: TD targets + a quasimetric NETWORK (keep TD's local structure, get the
+          anchor from the shape).
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.
