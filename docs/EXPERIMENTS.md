@@ -1454,28 +1454,28 @@ the number of 1s still to pay = pushes until arrival.
 6. **Result.** R reproduces E30 N100 exactly (77.0 reached, 72.3 still, per seed 77.5 / 65.0 /
    82.0 / 87.0 / 73.5). Full output: `out/e34_summary.txt`.
 
-   | critic | reached | reached AND still | same room | door straight | detour | inner pins |
-   |---|---|---|---|---|---|---|
-   | R (rest recipe) | 77.0 | **72.3** | 80.2 | 82.9 | 71.2 | 9.2 |
-   | A (any moment) | 78.0 | **65.5** | 83.7 | 81.0 | 69.6 | 8.5 |
+   | critic          | reached | reached AND still | same room | door straight | detour | inner pins |
+   | --------------- | ------- | ----------------- | --------- | ------------- | ------ | ---------- |
+   | R (rest recipe) | 77.0    | **72.3**          | 80.2      | 82.9          | 71.2   | 9.2        |
+   | A (any moment)  | 78.0    | **65.5**          | 83.7      | 81.0          | 69.6   | 8.5        |
 
    Per seed:
 
-   | critic | reached | still |
-   |---|---|---|
-   | A | 81.0 / 71.5 / 79.0 / 85.0 / 73.5 | 71.0 / 55.0 / 66.0 / 75.0 / 60.5 |
-   | R | 77.5 / 65.0 / 82.0 / 87.0 / 73.5 | 75.0 / 63.5 / 75.0 / 82.5 / 65.5 |
+   | critic | reached                          | still                            |
+   | ------ | -------------------------------- | -------------------------------- |
+   | A      | 81.0 / 71.5 / 79.0 / 85.0 / 73.5 | 71.0 / 55.0 / 66.0 / 75.0 / 60.5 |
+   | R      | 77.5 / 65.0 / 82.0 / 87.0 / 73.5 | 75.0 / 63.5 / 75.0 / 82.5 / 65.5 |
 
    Still is lower with A in 5 of 5 seeds.
 
    Values (dots at a goal in a room's interior, moving at speed s; Two-Room physics):
 
-   | speed | truth | R | R gap | A | A gap |
-   |---|---|---|---|---|---|
-   | 0 | 0.00 | 2.40 | 2.40 | 1.98 | 1.98 |
-   | 0.1 | 1.00 | 3.08 | 2.08 | 2.18 | 1.18 |
-   | 0.2 | 1.83 | 4.01 | 2.18 | 2.48 | 0.65 |
-   | 0.3 | 1.45 | 4.60 | 3.15 | 2.86 | 1.41 |
+   | speed | truth | R    | R gap | A    | A gap |
+   | ----- | ----- | ---- | ----- | ---- | ----- |
+   | 0     | 0.00  | 2.40 | 2.40  | 1.98 | 1.98  |
+   | 0.1   | 1.00  | 3.08 | 2.08  | 2.18 | 1.18  |
+   | 0.2   | 1.83  | 4.01 | 2.18  | 2.48 | 0.65  |
+   | 0.3   | 1.45  | 4.60 | 3.15  | 2.86 | 1.41  |
 
    Extra gap at 0.3: R +0.75, A **−0.57**.
 
@@ -1486,11 +1486,11 @@ the number of 1s still to pay = pushes until arrival.
 
    Learner's predictions vs result:
 
-   | prediction | result |
-   |---|---|
-   | reached 77 vs 77 | 78.0 vs 77.0 |
+   | prediction               | result                              |
+   | ------------------------ | ----------------------------------- |
+   | reached 77 vs 77         | 78.0 vs 77.0                        |
    | still 50 vs 60 (A lower) | 65.5 vs 72.3: A lower, as predicted |
-   | extra gap 0 | −0.57 |
+   | extra gap 0              | −0.57                               |
 
 7. **Conclusion.**
    - **A removes the overcharge, and overshoots into an UNDERcharge.**
@@ -1520,3 +1520,116 @@ the number of 1s still to pay = pushes until arrival.
      "extra gap < 0.5".
    - And always score the behaviour the bias is about. Here "reached AND still" exposed what the
      one-sided value rule missed.
+
+## E35. Recipe A + own episodes (E29 B's test, with any-moment goals), Two-Room, 3 rounds, 5 seeds (2026-11-19) `experiments/any_goals_self.py`
+
+1. **Problem seen.**
+   - With the rest recipe, the critic collapses when it also learns from own episodes (E29 B:
+     99.5 -> 31.8% on the open table). "0" existed only at the exact rested end moment of each
+     episode.
+   - Recipe A (E34) makes every moment a goal and does no harm on reached, but it undercharges
+     moving-at-goal states. "Still" drops 72.3 -> 65.5.
+2. **Suspected cause** (learner): A lacks data of the agent settling at goals. Own episodes are
+   full of it: slow, near-goal moments, each one now a goal of its own.
+3. **Change:** the critic learns from walks + all own practice episodes so far (half of each
+   batch, as E29 B), with recipe A.
+   - **Design:** the E32 loop in Two-Room. Round 0 = E34's A agent (E30 N100 world model + A
+     critic on walks). Each round r = 1..3, the agent plays 200 training tasks (seed 1000 + r),
+     and the world model learns from its own episodes in BOTH branches (settled in E32).
+     - **A-walks:** A critic on the walks only (as E32 self, but recipe A).
+     - **A-own:** A critic on walks + own episodes (40 planned pushes + 3 rests, as E29).
+     - The only difference between the branches: own episodes in the critic's data.
+   - **Reference, not rerun:** E32 self r3 (rest recipe, walks only): 92.8 reached, 87.2 still.
+     It is deterministic per seed, so it is a fair comparison.
+   - **Looks (no rule):**
+     - the E30 splits;
+     - loiter value (E29): the critic on own-episode moments already within 0.05 of where the
+       episode ends;
+     - failure detectors.
+   - **Learner's prediction** (fill in before running):
+     - A-own r3: reached 95%, still 90%.
+     - A-walks r3: reached 92%, still 85%.
+     - A-own's extra gap at speed 0.3: 0 (A at round 0: −0.57).
+4. **Rules set before running** (mean over 5 seeds, round 3). Calibration (rule 10, in THIS
+   world): retraining moves Two-Room results by up to about 9 points between rounds (E32
+   control). The collapse being guarded against was about 65 points (E29 B).
+   - **NO COLLAPSE:** A-own reached >= A-walks reached − 5, AND no A-own seed below 70%.
+   - **OWN EPISODES HELP STILL:** A-own still >= A-walks still + 5 points, AND higher in at least
+     4 of 5 seeds.
+   - **VALUES HONEST** (two-sided, E34 lesson): A-own |gap(0.3) − gap(0)| < 0.5 push, measured as
+     in E34.
+   - Reported, no rule: A-own vs the E32 reference (87.2 still).
+5. **What will be done.** Round 0 must reproduce E34's A per seed (81.0 / 71.5 / 79.0 / 85.0 /
+   73.5). Round 0 + 2 branches x 3 rounds. About 70-80 min in parallel.
+
+6. **Result.** About 75 min in parallel. Round 0 reproduces E34's A per seed exactly. Full
+   output: `out/e35_summary.txt`. ("gap(0)" = critic − truth for a still dot at the goal; "extra
+   .3" = the extra gap at speed 0.3; "loiter" = critic on own moments already within 0.05 of the
+   end spot.)
+
+   | round | reached | still | same room | detour | outer pins | gap(0) | extra .3 | loiter |
+   |---|---|---|---|---|---|---|---|---|
+   | round 0 (A) | 78.0 | 65.5 | 83.7 | 69.6 | 4.2 | 1.98 | −0.57 | |
+   | A-walks r1 | 84.1 | 70.4 | 84.9 | 81.3 | 2.3 | 1.93 | −0.55 | 2.08 |
+   | A-own r1 | **26.6** | 12.1 | 27.5 | 24.7 | 22.4 | **4.54** | −0.51 | **4.95** |
+   | A-walks r3 | 85.7 | 70.6 | 84.9 | 86.0 | 4.0 | 1.89 | −0.52 | 2.01 |
+   | A-own r3 | **30.7** | 18.7 | 33.7 | 26.5 | 21.4 | **4.36** | −0.20 | **4.81** |
+   | E32 self r3 (rest recipe, reference) | 92.8 | 87.2 | 93.7 | 90.6 | 1.3 | | | |
+
+   Per seed, round 3:
+
+   | branch | reached | still |
+   |---|---|---|
+   | A-own | 29.0 / 35.0 / 30.5 / 34.0 / 25.0 | 17.0 / 19.5 / 19.0 / 23.0 / 15.0 |
+   | A-walks | 89.5 / 80.5 / 82.5 / 90.0 / 86.0 | 78.5 / 64.5 / 65.0 / 72.5 / 72.5 |
+
+   Rules:
+   - NO COLLAPSE: **NO** (30.7 vs 85.7; the lowest seed is 25.0).
+   - HELP STILL: **NO** (−51.9).
+   - VALUES HONEST: YES as written (−0.20). It is meaningless here: the WHOLE curve moved up,
+     and even a still dot exactly at the goal reads 4.4 pushes.
+
+   Learner's predictions vs result:
+
+   | prediction | result |
+   |---|---|
+   | A-own 95 / 90 | 30.7 / 18.7 |
+   | A-walks 92 / 85 | 85.7 / 70.6 |
+   | extra gap 0 | −0.20 |
+
+7. **Conclusion.**
+   - **Recipe A does not prevent the collapse.** A-own falls to 30.7%, the same as E29 B with the
+     rest recipe (31.8%), and already in round 1. So the cause is not which moments are goals.
+     It is what was flagged before running: "0" exists only at the exact moment i = j.
+   - **The mechanism, step by step** (this generalises the learner's E34 question about rests):
+     1. A practice episode reaches the goal area in about 15 pushes, then HOVERS there for about
+        25 pushes. Its moments in the hover are nearly identical: the same place, almost still.
+     2. With every moment a goal, the critic sees many pairs (i, j) inside the hover. Only i = j
+        gets target 0. Every i < j gets 1 + min V_slow(candidate, goal). Since the real next
+        moment and "stay" are both almost the same as z_i, that min is about V(z_i, goal) itself.
+     3. The inputs are almost the same, so the network can't tell these pairs apart. It must fit
+        "0 with chance p, 1 + V otherwise". So V = (1 − p)(1 + V), i.e. V = (1 − p) / p, with p
+        about 1 / (number of hover moments before j). With hovers of 10-25 moments, V is several
+        pushes.
+     4. Measured: a still dot exactly at the goal reads 4.4 (walks only: 1.9); hovering moments
+        read 4.8-5.0 (2.0). Near looks as far as far, so the planner loses its slope (outer pins
+        21%).
+     5. In walks the same clash exists but is short: rests are 3 moments. So the damage is
+        small; it is the known offset at the goal. Own episodes stretch it to 25 moments.
+     The learner's concern about near-identical states getting different targets was right. It
+     is the core problem, and it is in the TD target, not in the rests.
+   - **Recipe A is also worse WITHOUT own episodes.** A-walks r3 reaches 85.7 / 70.6, against the
+     rest recipe's 92.8 / 87.2 in the same loop (E32 self r3, deterministic per seed). So the
+     default stays the rest recipe; A is not adopted.
+   - **What a fix needs, without a threshold:** the critic must give the SAME answer, 0, for
+     "this state vs itself", and nearly 0 for "this state vs a nearly identical one", by
+     construction, not by luck of sampling.
+     - Candidate: a critic built as a QUASIMETRIC. Its output is always >= 0, exactly 0 for a
+       state and itself, and obeys the triangle inequality (QRL, Wang et al. 2023; metric
+       residual networks). Nearly identical z's then get nearly 0 through continuity. The learned
+       representation decides what "close" means; no hand-set radius.
+     - Not tested; next decision for the learner.
+8. **Method lesson.**
+   - A caveat written before running ("0 still exists only at i = j") predicted the outcome
+     better than the hoped-for fix did. When a change leaves the suspected root cause untouched,
+     expect the failure to stay, and test the root cause directly first.

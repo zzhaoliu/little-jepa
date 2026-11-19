@@ -69,8 +69,15 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
         moving-at-goal states are now undercharged (−0.57 against truth).
       - Reached AND still drops 72.3 -> 65.5 (5 of 5 seeds): it gets there but doesn't settle.
       - The bias rule was one-sided, so it passed anyway. Lesson: two-sided bias rules.
-      - Next: E35 = A + own episodes (they are full of near-goal settling moments); rules must
-        include "still".
+      **E35 done:**
+      - A + own episodes still COLLAPSES (30.7%, as E29 B's 31.8%). Recipe A doesn't touch the
+        root cause: "0" only at the exact moment i = j.
+      - Own episodes hover near the goal for about 25 moments. Near-identical inputs get target
+        0 OR 1 + V, so V = (1 − p) / p: several pushes even exactly at the goal (4.4).
+      - A is also worse without own episodes (85.7 / 70.6 vs the rest recipe's 92.8 / 87.2), so
+        the default stays the rest recipe.
+      - Fix candidate, no threshold: a QUASIMETRIC critic, 0 for a state and itself by
+        construction, nearly 0 for nearly identical states (QRL). Decision pending.
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.
