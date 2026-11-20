@@ -165,6 +165,10 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
             48k, while train error keeps falling (gap 1.34). It looks like mild over-fitting of
             multi-step imagination. Weak evidence: one seed, the drift is inside the dots'
             scatter, and the task (E42) did not get worse at 48k. Watch it; no change.
+        - **E43 (drafted, rules to agree):** swap test on all 81 failures of the 48k agent
+          (outer-wall pin 29, inner-wall pin 23, not settled 18, near miss 11). Which part
+          causes them: predictor, search, or critic? Only then data vs capacity (a 2x2 at 48k)
+          if the predictor is still to blame. The E30 transfer recheck waits.
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.

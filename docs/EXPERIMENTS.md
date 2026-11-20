@@ -2319,3 +2319,52 @@ the number of 1s still to pay = pushes until arrival.
      `jepa/agent.py`), open to change later. Older scripts keep their own numbers.
    - **No reason to go past 48k:** held-out one-step error stopped at about 12k and the gap is
      growing (the start of over-fitting on the 30k records).
+
+## E43. Swap test on all failures of the 48k agent: predictor, search, or critic? 5 seeds (2026-11-20) `experiments/swap_failures_48k.py`
+
+1. **Problem seen** (E42): the 48k agent (S48) reaches 93.7% and succeeds on 91.9%. What is
+   left, 81 of 1000 tests (5 seeds x 200), has four kinds:
+   - **outer-wall pin 29**: stuck against the table edge;
+   - **inner-wall pin 23**: stuck against the wall between the rooms;
+   - **not settled 18**: reached but still moving at the end;
+   - **near miss 11**: stopped within 0.3 of the goal, but not within 0.05.
+   - Pins are now the largest kind (52 of 81). In E30 (3k steps), near-goal failures were.
+2. **Not known:** which part causes them. The obvious next step, data coverage vs predictor
+   capacity, assumes the world model is still to blame. With 48k steps its imagination is much
+   better (E41-E42), so the critic or the search may be the limit now. Test before building any
+   fix (method rule, E40).
+3. **Test:** E40's swap test, on every failure of the 48k agent.
+   - **Agent:** E42 S48 rebuilt exactly (every random draw is seeded). Weights cached to
+     `out/cache/e43/`. **Check:** BASE must reproduce E42 S48's outcome counts in every seed.
+   - **TARGET:** every test that did not end as SUCCESS: 16 / 17 / 9 / 17 / 20 per seed, 81 in
+     all.
+   - **CONTROL:** 15 random successes per seed, 75 in all. Do the swaps break successes?
+   - **Variants**, the same as E40; only the named part changes:
+     - BASE (learned imagination, CEM 300 samples);
+     - RESEED (CEM randomness seeded 1: how many outcomes flip by chance);
+     - BIG (CEM 1200 samples: search precision);
+     - TRUE (true physics imagines; the same encoder re-encodes the rendered frames and the
+       same critic scores);
+     - TRUE+BIG (true physics + 600 samples).
+   - What each swap can and cannot show:
+     - TRUE replaces the predictor's dynamics only. The encoder and the critic stay. So a
+       TRUE fix blames the predictor (or what it learned from the data), not the encoder.
+     - The critic is blamed only by elimination: what exact imagination plus stronger search
+       leave. There is no critic swap (no exact "there and still" cost exists cheaply).
+     - It cannot say WHY a part fails (data coverage, capacity, training). That is the
+       follow-up, once we know which part.
+   - No prediction (learner's choice).
+4. **Rules set before running** (pooled over 5 seeds, on TARGET tasks; fix rate = the share
+   ending as success; chance = RESEED's fix rate). Identical to E40, so the two can be compared:
+   - **PREDICTOR IS A CAUSE:** TRUE fixes >= 50% AND >= chance + 25 points.
+   - **SEARCH IS A CAUSE:** BIG fixes >= 50% AND >= chance + 25 points.
+   - **CRITIC IS THE MAIN CAUSE:** TRUE+BIG fixes < 50%.
+   - Look (no rule): the fix rates split by failure kind. The counts are small (11-29 per
+     kind), so a kind's rate is uncertain by about ±10-15 points. A part can be to blame for
+     one kind and not another (for example: pins from the critic, near misses from the
+     predictor).
+5. **What was done.** 5 processes. Rebuilding each 48k agent is about 30 min; the true-physics
+   replays about 60 min (as E40). About 1.5-2 h.
+
+6. **Result.** —
+7. **Conclusion.** —
