@@ -67,7 +67,7 @@ Larger choices than the settings below: changing one changes what the module can
 | knob | value | where | checked | finding |
 |---|---|---|---|---|
 | horizon | 10 pushes | `CEM(horizon=)` | **never** | |
-| samples | 300 | `CEM(n_samples=)` | old (E4 oracle; E40 at 3k) | 4x samples does not fix failures (E40: 43% vs 39% chance) |
+| samples | 300 | `CEM(n_samples=)` | **yes** (E43, 48k) | 4x samples does not fix failures (E43: 39.5% vs 40.7% chance; E40 the same at 3k) |
 | elites | 30 (10%) | `CEM(n_elites=)` | never | |
 | refit rounds | 5 | `CEM(n_iters=)` | old (E4, oracle, point mass) | 10 rounds no better |
 | start spread | 0.5 | `CEM(init_std=)` | old (E4, oracle) | 1.0 wasted samples on clipped pushes |

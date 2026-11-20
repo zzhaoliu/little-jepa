@@ -168,9 +168,16 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
         - **E43 (drafted, rules to agree):** swap test on all 81 failures of the 48k agent
           (outer-wall pin 29, inner-wall pin 23, not settled 18, near miss 11). Which part
           causes them: predictor, search, or critic? Only then data vs capacity (a 2x2 at 48k)
-          if the predictor is still to blame. The E30 transfer recheck waits. Running
-          (started 2026-11-20). The critic verdict reads "critic OR encoder": the encoder is
-          never swapped.
+          if the predictor is still to blame. The E30 transfer recheck waits.
+        - **E43 (done):** BASE reproduced E42 exactly. Of the 81 failures:
+          - ~33 fragile (a reseed alone fixes them: most not-settled and near misses);
+          - ~22 the predictor's (true physics fixes them, chance doesn't; mostly pins);
+          - ~25 left even with true physics + 4x search: 24 of 25 are pins, goals mostly near
+            the outer edge. Critic, encoder or horizon.
+          - Rules: predictor a cause YES (67.9% vs need 65.7%, just); search NO; critic-or-
+            encoder main cause NO. Predictor's share fell from 91% (E40, 3k) to 68%.
+          - Next candidates (learner to choose): a look at the critic's cost along pinned
+            paths; critic on the true state (critic vs encoder); horizon 10 vs 20.
         - **Knobs inventory:** `docs/KNOBS.md`, every setting with its value and whether it was
           ever checked. Never checked: planner horizon, elites, warm start; latent size; batch
           size; most critic settings. Several were checked only on the old 3k model.

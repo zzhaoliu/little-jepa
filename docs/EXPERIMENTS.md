@@ -2372,5 +2372,60 @@ the number of 1s still to pay = pushes until arrival.
 5. **What was done.** 5 processes. Rebuilding each 48k agent is about 30 min; the true-physics
    replays about 60 min (as E40). About 1.5-2 h.
 
-6. **Result.** —
-7. **Conclusion.** —
+6. **Result.** BASE reproduces E42 S48's outcome counts in all 5 seeds. 81 target tasks, 75
+   control tasks. Full output: `out/e43_summary.txt`.
+
+   | variant | success | not settled | inner pin | outer pin | near miss | control kept |
+   |---|---|---|---|---|---|---|
+   | BASE | 0.0 | 22.2 | 28.4 | 35.8 | 13.6 | 100.0 |
+   | RESEED (chance) | 40.7 | 4.9 | 19.8 | 30.9 | 3.7 | 97.3 |
+   | BIG (4x search) | 39.5 | 1.2 | 24.7 | 32.1 | 2.5 | 97.3 |
+   | **TRUE (true physics)** | **67.9** | 2.5 | 12.3 | 17.3 | 0.0 | 97.3 |
+   | TRUE+BIG | 63.0 | 0.0 | 16.0 | 21.0 | 0.0 | 97.3 |
+
+   TRUE per seed: 78 / 71 / 78 / 59 / 60% of the targets fixed.
+
+   Fix rate by failure kind (no rule; small counts):
+
+   | variant | not settled (18) | inner pin (23) | outer pin (29) | near miss (11) |
+   |---|---|---|---|---|
+   | RESEED (chance) | 72 | 30 | 24 | 55 |
+   | BIG | 89 | 22 | 14 | 64 |
+   | TRUE | 89 | 61 | 59 | 73 |
+   | TRUE+BIG | 83 | 52 | 55 | 73 |
+
+   Rules:
+   - PREDICTOR IS A CAUSE: **YES**, just (67.9% >= 65.7%).
+   - SEARCH IS A CAUSE: **NO** (39.5%, chance 40.7%).
+   - CRITIC (OR ENCODER) IS THE MAIN CAUSE: **NO** (TRUE+BIG fixes 63.0%).
+
+   Look at the 25 tasks that neither TRUE nor TRUE+BIG fixed:
+   - 24 of 25 end pinned against a wall (outer 13, inner 11) under true physics.
+   - Their goals sit near the outer edge more often than tasks in general: 16 of 25 within 0.1
+     of the edge, against 39% of all 200 tasks. 15 of 25 are cross-room (49% of all tasks).
+   - One task (42) fails this way in 3 of the 5 seeds.
+7. **Conclusion.**
+   - **The 81 failures split roughly in three:**
+     - **about 33 are fragile:** a different CEM seed alone turns them into successes. Most
+       "not settled" (72%) and near misses (55%) are of this kind. The agent is nearly right
+       and lands on the edge of the 0.05 radius.
+     - **about 22 more are the predictor's:** true physics fixes them, chance does not. They
+       are mostly pins (true physics fixes 61% / 59% of inner / outer pins, chance 30% / 24%).
+     - **about 25 are left with exact imagination and 4x search:** almost all pins, with
+       goals near the outer edge. These are what the critic, the encoder or an untested
+       planner setting (the horizon) asks for.
+   - **Compared with E40 (3k world model):** true physics fixed 91% then and 68% now, against
+     the same chance level (39-41%). Training the world model longer took most of the
+     predictor's share. **The predictor is still a cause, but no longer nearly the only one.**
+   - **More search does nothing** (39.5% vs 40.7% by chance). Settled for samples.
+   - **The fragile third matters for measuring:** 41% of failures flip on a reseed, so per-seed
+     failure counts are noisy (one more reason means over 5 seeds move by 1-2 points).
+   - **Next candidates, for the 25 pins left with exact imagination** (one at a time, each
+     with true physics imagining, so the predictor is out of the way):
+     - (a) **critic vs encoder:** a TD critic trained on the TRUE state (no encoder). If the
+       pins go, the encoder's z is the problem; if not, the critic recipe.
+     - (b) **horizon:** 10 vs 20 pushes. Escaping a pin may need moving away from the goal for
+       longer than 10 pushes.
+     - A look first (cheap): the critic's cost along the pinned path for a few of the 25 (is
+       the wall position cheaper than the way around?).
+
