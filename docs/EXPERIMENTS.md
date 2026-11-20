@@ -2623,3 +2623,42 @@ the number of 1s still to pay = pushes until arrival.
     - Fits play as the fix: a stuck episode feeds exactly those states back into training.
 
 
+
+## E45. Play on the well-trained base: does it still help, and does it fix the stuck-at-the-wall misses? 3 rounds, 5 seeds (2026-11-20) `experiments/play_48k.py`
+
+1. **Problem seen** (E44 looks 10-11):
+   - 10 of the 48k agent's 81 failures end far from the goal (> 0.1). Most are stuck at the
+     inner wall: the chosen plan is imagined going through the wall, while really the dot
+     slides along it (imagined vs real plan end 0.27-0.43).
+   - Imagination is +25% worse while touching the inner wall (0.115 vs about 0.09 in the
+     open). The search does not pick worse-imagined plans on average; the misses are rare bad
+     states that become stuck loops.
+   - Open question from MILESTONE-2: E32's play gain (77 -> 92.8% reached) was measured on the
+     under-trained 3k base. Does play still help a well-trained one?
+2. **Hypothesis** (the learner's): let the agent learn from its own failures. Its stuck
+   episodes put exactly the states where imagination is wrong into the training data.
+3. **Test:** the E32 loop on the 48k base.
+   - Round 0 = the 48k agent (E43 cache). Each round, SELF plays 200 TRAINING tasks (not the
+     test tasks), adds its episodes to the pool, and retrains the world model from scratch
+     (48k steps) and the critic (same walks).
+   - CONTROL adds the same number of RANDOM records instead. It separates "own data" from
+     "more data".
+   - Measured on the 200 test tasks every round:
+     - success and reached;
+     - far misses (ending > 0.1 from the goal);
+     - wall-goal failures (goals 0.045-0.07 from a wall);
+     - the chosen plan's imagined-vs-real 10-push end error while touching the inner wall.
+   - Check: round 0 must reproduce 91.9% success and 10 far misses.
+   - What it cannot show: retraining moves encoder and predictor together (as E32), so it can't
+     split a gain between them.
+   - No prediction (learner's choice).
+4. **Rules set before running** (round 3; 5 seeds; far misses pooled over 1000 tests):
+   - **PLAY HELPS:** SELF success - CONTROL success >= +2 points AND higher in >= 4 of 5 seeds.
+   - **FIXES FAR MISSES:** SELF far misses <= half of round 0's AND fewer than CONTROL's.
+     Low power: about 10 events, so only a large change counts.
+   - **WALL IMAGINATION BETTER:** SELF inner-wall-contact error <= 0.8 x round 0's AND lower
+     than CONTROL's.
+5. **What was done.** 5 processes. 6 retrainings of 48k steps per seed, about 3.5-4 h in all.
+
+6. **Result.** —
+7. **Conclusion.** —

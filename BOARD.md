@@ -202,8 +202,9 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
             wall (0.115 vs 0.09), but on average the chosen plans are no worse-imagined than
             random ones (no broad exploitation). The far misses are the tail made persistent:
             stuck at the wall, the same wrong plan repeats every push.
-          - Next candidate (learner leaning yes): play at 48k (E32 loop) as the fix; it also
-            answers whether play still helps a well-trained base.
+        - **E45 (drafted, rules to agree):** play at 48k (E32 loop, 3 rounds, SELF vs CONTROL).
+          Rules: play helps (+2 success, 4/5 seeds); far misses halved; inner-wall imagination
+          error down 20%. About 3.5-4 h.
           - **Decided (learner, 2026-11-20):** no score-chasing on the wall-goal quirk. Close
             Two-Room with a milestone doc (summary, reflection, lessons), then the next world.
             Play-and-retrain at 48k stays an open question for the next world.
