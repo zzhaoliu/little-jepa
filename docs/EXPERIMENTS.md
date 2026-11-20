@@ -2428,4 +2428,75 @@ the number of 1s still to pay = pushes until arrival.
        longer than 10 pushes.
      - A look first (cheap): the critic's cost along the pinned path for a few of the 25 (is
        the wall position cheaper than the way around?).
+8. **Look after the result (no rule; `experiments/pins_critic_look.py`, `out/pins_critic_look.png`).**
+   8 of the 25 leftovers replayed with true physics; the critic's cost on still dots around
+   each goal.
+   - **The "pins" are not stuck far away.** They end **0.050-0.077 from the goal**, pressed
+     against the wall next to it, almost still. The goals sit about 0.05 from a wall face or
+     the table edge, which is exactly the success radius.
+   - **The critic's order is right:** goal (0.2-1.8) < pin (2.0-4.5) < the mirror point at the
+     same distance on the open side (3.4-5.3). Around each goal its cost rises with distance.
+   - **But it favours the wall side:** the pin costs about what an open point 0.02-0.03 from
+     the goal costs, though it is 0.05 away. Against the wall the dot is still for free (E4's
+     old "reward hacking", now small).
+   - **The gap between pin and success is under one pixel** (1 pixel = 0.032).
+   - **Across all 200 tasks**, the 48k agent's failures by the goal's distance from the
+     nearest wall:
+
+     | goal distance from a wall | goals | failures per test | of the 81 failures |
+     |---|---|---|---|
+     | < 0.045 | 58 | 8.3% | 24 |
+     | **0.045-0.055** | 15 | **36.0%** | 27 |
+     | 0.055-0.07 | 16 | 20.0% | 16 |
+     | 0.07-0.1 | 29 | 5.5% | 8 |
+     | > 0.1 | 82 | 1.5% | 6 |
+
+     Goals 0.045-0.07 from a wall (31 of 200 tasks) produce 43 of the 81 failures. There the
+     wall spot sits right at the edge of the success radius.
+   - So the question for the next step is sharper: is it the **encoder** (32x32 pixels can't
+     resolve "0.05 from the wall" from "at the wall"), or the **critic recipe** (stillness
+     against a wall is cheap)?
+
+## E44. Critic or encoder? A TD critic on the TRUE state, no encoder, 5 seeds (2026-11-20) `experiments/state_critic.py`
+
+1. **Problem seen** (E43 and its look):
+   - 25 of the 48k agent's 81 failures stay even with true physics and 4x search. Almost all
+     end pressed against a wall, 0.05-0.08 from a goal that sits about 0.05 from that wall.
+   - Goals 0.045-0.07 from a wall fail in 20-36% of tests, against 1.5% for open goals.
+   - The critic orders goal < pin correctly but rates the wall spot as if it were closer.
+2. **Two candidate causes**, not separable by E43 (the critic only sees the encoder's z):
+   - **Encoder:** at 32x32 (1 pixel = 0.032), "at the wall" and "0.05 from the wall" differ
+     by about one pixel, so z may barely tell them apart. E16 (64x64 cut pins) points this way.
+   - **Critic recipe:** the TD rest recipe learns "there and still"; against a wall the dot
+     is still for free, so wall spots may be learned as cheap regardless of perception.
+3. **Test:** take the encoder out completely.
+   - **STATE:** the same TD rest-recipe critic (same walks, same 20k steps, same 8 candidates,
+     same width), but its input is the TRUE state (x, y, vx, vy) and the goal is (x, y, 0, 0).
+     Candidates and planning use true physics (OraclePredictor). CEM 300 samples, seed 0.
+     All 200 tasks, 5 seeds. No pixels anywhere.
+   - **STATE-RESEED:** the same with CEM seed 1. Both rules average the two, since 41% of
+     failures flip on a reseed (E43).
+   - Compared with: the 48k agent (E42 S48, E43 per-task outcomes).
+   - What it can and cannot show:
+     - It changes perception AND the critic's input format together (4 exact numbers instead
+       of 16 learned ones). If wall goals heal, perception is the cause. It cannot say which
+       part of perception (resolution, the encoder's training, its width).
+     - If wall goals still fail, the cause is in the recipe or the task definition, since
+       perception and imagination are then perfect.
+   - Smoke check done: a 2000-step state critic trains in 24 s and its cost rises with distance
+     from the goal (1.1 at the goal, 1.8 at 0.05, 4.4 at 0.5).
+   - No prediction (learner's choice).
+4. **Rules set before running** (pooled over 5 seeds, both CEM seeds averaged):
+   - **ENCODER IS A CAUSE:** STATE fixes >= 50% of E43's 25 leftovers (those that failed under
+     both TRUE and TRUE+BIG).
+   - **CRITIC RECIPE IS A CAUSE:** STATE's failure rate on wall goals (0.045-0.07 from a wall)
+     is >= 10% AND >= 3x its rate on open goals (> 0.1 from a wall).
+   - Both can fire: the encoder and the recipe can each be a cause.
+   - Look: STATE's overall success. That is roughly the ceiling of this critic recipe and
+     planner, with perfect perception and imagination.
+5. **What was done.** Code: `train_td` and `critic_net` gained a true-state option (enc=None,
+   D=4); defaults unchanged, tests pass. 5 processes, about 10-15 min each.
+
+6. **Result.** —
+7. **Conclusion.** —
 

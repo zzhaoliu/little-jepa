@@ -64,9 +64,10 @@ class Total:
         return sum(w * (t(z, g, push) if t.uses_push else t(z, g)) for w, t in self.terms)
 
 
-def critic_net(hidden=128):
-    """(z_here, z_goal) concatenated (N, 32) -> pushes to go (N, 1). hidden: width (E38 sweep)."""
-    return torch.nn.Sequential(torch.nn.Linear(32, hidden), torch.nn.ReLU(),
+def critic_net(hidden=128, D=16):
+    """(z_here, z_goal) concatenated (N, 2D) -> pushes to go (N, 1). hidden: width (E38 sweep).
+    D = 4 for a critic on the TRUE state (E44)."""
+    return torch.nn.Sequential(torch.nn.Linear(2 * D, hidden), torch.nn.ReLU(),
                                torch.nn.Linear(hidden, hidden), torch.nn.ReLU(), torch.nn.Linear(hidden, 1))
 
 
@@ -83,6 +84,18 @@ def encode_goals(world, enc, states, acts, rest=REST, goals="rest"):
       are not special: a moment after zero pushes simply looks still. A task's goal
       (frame twice, zero push) is one such still moment."""
     W, T = acts.shape[:2]
+    if enc is None:                                       # E44: TRUE state, no encoder, no pixels
+        st = torch.from_numpy(states.astype(np.float32))
+        z = st[:, 1:]                                     # moment t = the state after push t-1
+        zg = torch.cat([z[..., :2], torch.zeros_like(z[..., 2:])], -1)   # "there, still"
+        if goals == "any":
+            gw, gt = torch.ones(W, T, dtype=torch.bool).nonzero(as_tuple=True)
+            return z, z, gw, gt
+        zero = torch.from_numpy((acts == 0).all(2)); ok = torch.zeros_like(zero)
+        for t in range(rest, T + 1):
+            ok[:, t - 1] = zero[:, t - rest:t].all(1)
+        gw, gt = ok.nonzero(as_tuple=True)
+        return z, zg, gw, gt
     imgs = torch.from_numpy(np.stack([world.render(x) for x in states.transpose(1, 0, 2)], 1))  # (W, T+1, res, res)
     acts_t = torch.from_numpy(acts)
     with torch.no_grad():
@@ -163,7 +176,8 @@ def train_td(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ext
     extra: optional own episodes (states, pushes) with rests. on_copy(step, critic): a hook at
     every refresh. init: optional critic to start from (fine-tuning, E30).
     goals: "rest" (goal moments after rests, still format) or "any" (every moment, its own z;
-    E34). -> critic net."""
+    E34). enc=None + predictor=OraclePredictor: the critic works on the TRUE state (E44).
+    -> critic net."""
     K, steps = K or TD_K, steps or TD_STEPS
     copy_every, B = copy_every or TD_COPY_EVERY, batch_size or TD_BATCH
     torch.manual_seed(seed)
@@ -179,7 +193,8 @@ def train_td(world, enc, predictor, walks, seed=0, verbose=True, extra=None, ext
         return z[w, i], z[w, nxt], zg[w, j], (i == j)
 
     batch = _mixer(sources, draw, extra_frac)
-    critic, slow = critic_net(hidden), critic_net(hidden)
+    D = sources[0][0].shape[-1]                                      # 16 (z) or 4 (true state)
+    critic, slow = critic_net(hidden, D), critic_net(hidden, D)
     if init is not None:
         critic.load_state_dict(init.state_dict())
     slow.load_state_dict(critic.state_dict())

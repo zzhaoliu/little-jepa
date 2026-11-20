@@ -176,8 +176,12 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
             the outer edge. Critic, encoder or horizon.
           - Rules: predictor a cause YES (67.9% vs need 65.7%, just); search NO; critic-or-
             encoder main cause NO. Predictor's share fell from 91% (E40, 3k) to 68%.
-          - Next candidates (learner to choose): a look at the critic's cost along pinned
-            paths; critic on the true state (critic vs encoder); horizon 10 vs 20.
+          - **Look after E43:** the leftover "pins" end 0.05-0.08 from goals that sit ~0.05 from
+            a wall, pressed against it. Goals 0.045-0.07 from a wall: 31 of 200 tasks, 43 of 81
+            failures (fail 20-36% vs 1.5% for open goals). The critic orders goal < pin rightly
+            but rates the wall spot as closer than it is. The miss is under one pixel.
+        - **E44 (drafted, rules to agree):** TD critic on the TRUE state with true physics, no
+          encoder. Does it heal the wall goals (encoder) or not (critic recipe)?
         - **Knobs inventory:** `docs/KNOBS.md`, every setting with its value and whether it was
           ever checked. Never checked: planner horizon, elites, warm start; latent size; batch
           size; most critic settings. Several were checked only on the old 3k model.
