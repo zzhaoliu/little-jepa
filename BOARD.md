@@ -198,6 +198,12 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
             the planner picks plans its predictor imagines passing THROUGH the inner wall;
             really the dot slides along it. Imagined vs real plan end 0.27-0.43 (elsewhere
             ~0.1). The search exploits the model's error at wall contact (as E21-E22).
+          - **How widespread (all 40k pushes):** imagination is +25% worse touching the inner
+            wall (0.115 vs 0.09), but on average the chosen plans are no worse-imagined than
+            random ones (no broad exploitation). The far misses are the tail made persistent:
+            stuck at the wall, the same wrong plan repeats every push.
+          - Next candidate (learner leaning yes): play at 48k (E32 loop) as the fix; it also
+            answers whether play still helps a well-trained base.
           - **Decided (learner, 2026-11-20):** no score-chasing on the wall-goal quirk. Close
             Two-Room with a milestone doc (summary, reflection, lessons), then the next world.
             Play-and-retrain at 48k stays an open question for the next world.

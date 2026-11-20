@@ -117,6 +117,9 @@ With a success radius of 0.06, success would be 95.1%; with 0.07, 96.0%.
    whole episode (elsewhere about 0.1).
 3. Why the search picks exactly these plans: among 300 plans, the ones imagined through the
    wall look cheapest. An optimizer finds the model's errors that flatter it (E21-E22, rule 3).
+   Measured over all 40k pushes: on AVERAGE the chosen plans are no worse-imagined than random
+   ones; imagination is only +25% worse at the inner wall. The far misses are the tail made
+   persistent: once stuck, the state stops changing and the same wrong plan repeats.
 4. Only 1% of tests here, but it will grow wherever contact is common (an arm on a table).
 
 ---

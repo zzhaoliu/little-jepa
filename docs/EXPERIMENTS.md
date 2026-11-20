@@ -2600,5 +2600,26 @@ the number of 1s still to pay = pushes until arrival.
       on the open table, rule 3): among 300 plans, those imagined to pass through the wall look
       cheapest, so CEM picks them. A systematic weakness, not a quirk: rare here (1% of tests),
       but it will grow wherever contact is common.
+11. **Look after (no rule): how widespread** (`experiments/contact_exploit.py`,
+    `out/contact_exploit_summary.txt`). Every push of all 1000 episodes; the CHOSEN plan vs one
+    RANDOM plan from the same state (control: model error where nobody selects).
+
+    | current state | pushes | plan-end error, chosen | random | imagined end on the other side of the inner wall: chosen | random |
+    |---|---|---|---|---|---|
+    | touching the inner wall | 3345 | 0.115 | 0.116 | 16.6% | 11.4% |
+    | touching the table edge | 7402 | 0.096 | 0.088 | 0.0% | 6.0% |
+    | near a wall (< 0.05) | 4105 | 0.089 | 0.101 | 7.6% | 8.9% |
+    | open | 25148 | 0.088 | 0.094 | 2.2% | 7.6% |
+
+    - **Imagination is somewhat worse at the inner wall** (0.115 vs about 0.09 in the open,
+      +25%), and the dot touches it often (8% of all pushes). Most of those episodes succeed.
+    - **On average the search does NOT pick worse-imagined plans:** chosen and random errors are
+      the same in every bin (ratio 0.87-1.10), also in the tail (error > 0.2 at the inner wall:
+      13.2% chosen vs 12.6% random). It picks wall-crossing imagined ends a little more often
+      (16.6% vs 11.4%; this count also includes real door crossings, so it is an upper bound).
+    - **So the 10 far misses are the tail, made persistent:** in a few states the imagination is
+      badly wrong (0.27-0.43), and once the dot is stuck, the state stops changing, so the same
+      wrong plan is picked push after push. A stuck loop, not exploitation everywhere.
+    - Fits play as the fix: a stuck episode feeds exactly those states back into training.
 
 
