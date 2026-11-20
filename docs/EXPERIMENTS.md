@@ -2660,5 +2660,46 @@ the number of 1s still to pay = pushes until arrival.
      than CONTROL's.
 5. **What was done.** 5 processes. 6 retrainings of 48k steps per seed, about 3.5-4 h in all.
 
-6. **Result.** —
-7. **Conclusion.** —
+6. **Result.** Round 0 reproduces the 48k agent (91.9% success, 10 far misses). Full output:
+   `out/e45_summary.txt`.
+
+   | | success | reached | far misses (of 1000) | wall-goal fail | inner-wall imagination error | pool |
+   |---|---|---|---|---|---|---|
+   | round 0 | 91.9 | 93.7 | 10 | 27.7 | 0.117 | 30000 |
+   | self r1 | 92.5 | 93.9 | 7 | 27.7 | **0.085** | 37800 |
+   | control r1 | 88.8 | 90.7 | 19 | 40.0 | 0.116 | 37800 |
+   | self r2 | 93.3 | 95.3 | 3 | 21.3 | 0.090 | 45600 |
+   | control r2 | 89.9 | 91.1 | 10 | 35.5 | 0.112 | 45600 |
+   | self r3 | 91.9 | 93.6 | 8 | 29.0 | **0.085** | 53400 |
+   | control r3 | 90.0 | 90.7 | 6 | 41.9 | 0.091 | 53400 |
+
+   Per seed success, self r3: 90.5 / 95.5 / 90.5 / 90.0 / 93.0; control r3: 95.0 / 87.0 /
+   87.5 / 87.5 / 93.0; round 0: 91.0 / 91.5 / 95.5 / 91.5 / 90.0.
+
+   Rules:
+   - PLAY HELPS: **NO** (+1.9 over control, need +2; higher in 3 of 5 seeds).
+   - FIXES FAR MISSES: **NO** (8 vs 10 in round 0; control 6).
+   - WALL IMAGINATION BETTER: **YES** (0.085 vs 0.117, -27%; control 0.091).
+7. **Conclusion.**
+   - **Play does what it should to the world model:** imagination while touching the inner
+     wall improves 27% already after one round (0.117 -> 0.085). Random data gets there more
+     slowly (0.091 only by round 3).
+   - **But success does not move:** self stays at 92-93% (round 0: 91.9). E44 already said why:
+     with perfect perception and imagination the same recipe gets 90.4%. The world model is no
+     longer the limit, so improving it can't raise success much.
+   - **The far misses are not fixed** (10 -> 7 -> 3 -> 8): too few events to tell from noise,
+     and better imagination on average does not remove the rare stuck states.
+   - **Answer to MILESTONE-2's open question:** E32's large play gain (+13 over control) came
+     on an under-trained base. On a well-trained base, play's gain to the task is about +2 at
+     most, not reliable by the rule.
+   - **Unexplained:** control is BELOW round 0 in every round (88.8-90.0 vs 91.9), and its
+     wall-goal failures rise (28 -> 40%). More random data of the same kind should not hurt.
+     Possibly retraining noise (each retrain is a new draw; round 0 may be a lucky one), so
+     "self beats control" may partly be "control unlucky". Not tested.
+   - **Wall goals stay at about 21-29% failure for self:** as E44 showed, they come from the
+     cost, not the model.
+8. **Method notes.**
+   - One retraining is one draw. Comparing a branch against a single round 0 mixes the effect
+     with draw-to-draw noise; repeated retrains with different data orders would measure it.
+   - Time: 4.4 h (16,000 s per seed, 5 in parallel). See the compute profile below.
+

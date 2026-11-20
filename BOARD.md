@@ -202,9 +202,22 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
             wall (0.115 vs 0.09), but on average the chosen plans are no worse-imagined than
             random ones (no broad exploitation). The far misses are the tail made persistent:
             stuck at the wall, the same wrong plan repeats every push.
-        - **E45 (drafted, rules to agree):** play at 48k (E32 loop, 3 rounds, SELF vs CONTROL).
-          Rules: play helps (+2 success, 4/5 seeds); far misses halved; inner-wall imagination
-          error down 20%. About 3.5-4 h.
+        - **E45 (done):** play on the 48k base, 3 rounds. Play helps NO (+1.9 over control, 3/5
+          seeds); far misses fixed NO (10 -> 8); wall imagination better YES (0.117 -> 0.085,
+          -27% after one round).
+          - Play improves the world model, but success stays at 92-93%: the world model is no
+            longer the limit (E44 ceiling 90.4). E32's +13 came from the under-trained base.
+          - Unexplained: control falls BELOW round 0 (88.8-90.0 vs 91.9). Possibly retrain noise.
+        - **Compute profile** (`experiments/profile_compute.py`, `out/profile_compute.txt`, run
+          alone):
+          - One E45 seed alone: world-model training 65%, critic 25%, planning 10%. The world
+            engine is negligible except in true-physics swaps.
+          - World-model step 14 ms alone, but about 40 ms when 5 runs share the machine: the
+            parallel runs slow each other 2.5x (shared memory, slow efficiency cores).
+          - The M1 GPU gives no gain at this size (13 vs 14 ms): our networks are too small;
+            4 CPU threads give 1.4x.
+          - So today's limit is the number of fast cores, not arithmetic. More cores (cloud CPU)
+            would help now; a GPU only once the models grow (higher resolution, CNN encoders).
           - **Decided (learner, 2026-11-20):** no score-chasing on the wall-goal quirk. Close
             Two-Room with a milestone doc (summary, reflection, lessons), then the next world.
             Play-and-retrain at 48k stays an open question for the next world.

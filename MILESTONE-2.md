@@ -120,6 +120,8 @@ With a success radius of 0.06, success would be 95.1%; with 0.07, 96.0%.
    Measured over all 40k pushes: on AVERAGE the chosen plans are no worse-imagined than random
    ones; imagination is only +25% worse at the inner wall. The far misses are the tail made
    persistent: once stuck, the state stops changing and the same wrong plan repeats.
+   E45: play cuts the inner-wall imagination error 27% but does not remove the far misses
+   (10 -> 8).
 4. Only 1% of tests here, but it will grow wherever contact is common (an arm on a table).
 
 ---
@@ -170,8 +172,10 @@ With a success radius of 0.06, success would be 95.1%; with 0.07, 96.0%.
 ### 5.1 Open questions (unchecked, possibly wrong)
 1. **Transfer (E30):** does starting from the previous world's weights help when total steps
    are matched? Confounded so far.
-2. **Play at 48k:** does learning from own episodes still help once the base model is well
-   trained? E32's gain was measured on the 3k base.
+2. **Play at 48k: answered by E45.** It improves imagination at the wall (-27%) but not
+   success (+1.9 over control, not reliable): the world model is no longer the limit here.
+   Play matters while the model is the bottleneck. Unexplained: random extra data scored
+   below round 0.
 3. **The critic from own episodes** collapses (E29, E35: hover moments). Still unsolved.
 4. **Multi-step imagination may over-fit after ~20k steps** (one seed: 10-push error creeps up
    while train error falls). Watch it with the new curves.
@@ -190,3 +194,12 @@ With a success radius of 0.06, success would be 95.1%; with 0.07, 96.0%.
 3. Run the agent; store final distance and speed for every test.
 4. On failures: failure anatomy first, then the swap test (predictor, search, critic, encoder),
    then the knobs of the failing part, cheapest first.
+
+### 5.3 Compute (measured 2026-11-21, `out/profile_compute.txt`)
+1. One E45 seed alone: world-model training 65%, critic 25%, planning 10%; physics and
+   rendering negligible.
+2. Five runs in parallel slow each other about 2.5x on the M1 (shared memory, 4 slow cores).
+3. The M1 GPU gives no gain at this model size; the networks are too small for a GPU to pay.
+4. Now: more fast cores (cloud CPU) help most. Later, with higher resolution and CNN or ViT
+   encoders, the work becomes arithmetic and a GPU pays.
+
