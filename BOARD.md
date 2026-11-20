@@ -180,8 +180,18 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
             a wall, pressed against it. Goals 0.045-0.07 from a wall: 31 of 200 tasks, 43 of 81
             failures (fail 20-36% vs 1.5% for open goals). The critic orders goal < pin rightly
             but rates the wall spot as closer than it is. The miss is under one pixel.
-        - **E44 (drafted, rules to agree):** TD critic on the TRUE state with true physics, no
-          encoder. Does it heal the wall goals (encoder) or not (critic recipe)?
+        - **E44 (done):** a TD critic on the TRUE state with true physics (no pixels, no
+          encoder, no learned model): success 90.4%, against 91.9% for the 48k agent. Wall goals
+          (0.045-0.07 from a wall) fail 26% with it too (48k agent 28%; open goals 2-3%).
+          - Rules: encoder a cause YES by the rule, but read as NO: the rule was on selected
+            failures (regression to the mean); totals show no gain from perfect perception.
+            Critic recipe a cause YES.
+          - Different systems fail on different tests (20 of ~90 shared); a reseed flips half.
+            The failures are borderline: the wall spot ends a hair outside the 0.05 radius.
+          - **The world model is no longer the limit on these tasks.** What's left: the cost
+            (stillness against a wall is free) and how success near walls is scored.
+          - Not stored: final distances. Needed before deciding whether to change the test or
+            the cost.
         - **Knobs inventory:** `docs/KNOBS.md`, every setting with its value and whether it was
           ever checked. Never checked: planner horizon, elites, warm start; latent size; batch
           size; most critic settings. Several were checked only on the old 3k model.

@@ -2497,6 +2497,62 @@ the number of 1s still to pay = pushes until arrival.
 5. **What was done.** Code: `train_td` and `critic_net` gained a true-state option (enc=None,
    D=4); defaults unchanged, tests pass. 5 processes, about 10-15 min each.
 
-6. **Result.** —
-7. **Conclusion.** —
+6. **Result.** (`out/e44_summary.txt`)
+
+   | agent | success | not settled | inner pin | outer pin | near miss |
+   |---|---|---|---|---|---|
+   | STATE (true state + true physics, CEM seed 0) | 90.6 | 2.1 | 7.2 | 0.0 | 0.1 |
+   | STATE-RESEED (CEM seed 1) | 90.1 | 1.6 | 8.3 | 0.0 | 0.0 |
+   | 48k agent (E42 S48, pixels + learned model) | 91.9 | 2.0 | 2.3 | 4.3 | 1.5 |
+
+   Failure rate by the goal's distance from the nearest wall:
+
+   | goal distance | goals | STATE | 48k agent |
+   |---|---|---|---|
+   | < 0.045 | 58 | 13.4% | 8.3% |
+   | 0.045-0.07 | 31 | **26.1%** | **27.7%** |
+   | 0.07-0.1 | 29 | 4.1% | 5.5% |
+   | > 0.1 | 82 | 2.7% | 1.5% |
+
+   Rules:
+   - ENCODER IS A CAUSE: **YES** by the rule (STATE fixes 64.0% of E43's 25 leftovers).
+   - CRITIC RECIPE IS A CAUSE: **YES** (wall goals 26.1% vs open 2.7%).
+
+   Checks after the rules:
+   - **Which tasks fail:** of the 48k agent's 81 failures and STATE's 94 (CEM seed 0), only 20
+     are the same tests. 61 fail only for the 48k agent, 74 only for STATE.
+   - STATE's own two CEM seeds disagree on 47 tests (about half its failures).
+   - The learner noted (from the E43 look): the leftover "pins" ended 0.050-0.056 from the goal
+     in 6 of 7 cases, i.e. only 0.000-0.006 outside the 0.05 success radius.
+7. **Conclusion.**
+   - **The first rule fired, but it was a weak rule, and I read it as NOT showing the encoder
+     is a cause.**
+     - The 25 leftovers were chosen BECAUSE they failed. Any changed system "fixes" many of
+       them by chance (regression to the mean): the failures sit on a knife edge, so they flip.
+     - The totals show it: with perfect perception and imagination, success is no higher
+       (90.4 vs 91.9), and wall goals fail just as often (26.1% vs 27.7%).
+     - **Method lesson:** a rule on a set of failures picked from one system needs a
+       control, or a comparison of totals. I set it without one.
+   - **The wall-goal failures are not caused by perception or imagination:** they stay with
+     the true state and true physics. They come from the critic recipe, the planner, or the
+     test's definition of success:
+     - against a wall the dot is still for free, so "pressed against the wall next to the
+       goal" is cheap for the "there and still" cost (now confirmed without any pixels);
+     - 31 goals sit 0.045-0.07 from a wall, so the wall spot lands at 0.050-0.056, a hair
+       outside the radius. Whether that counts as failure is a choice of the test, not a
+       property of the agent.
+   - **The remaining failures are mostly borderline:** different systems fail on different
+     tests (only 20 in common), and a reseed flips about half. With pixels, a learned model
+     and 48k steps, the agent is as good as the same critic and planner with perfect
+     perception and physics (91.9 vs 90.4).
+   - **So the agent is no longer limited by its world model on these tasks.** What is left is
+     the cost (recipe) and how success is scored near walls.
+   - **Not settled yet:** how far outside the radius the failures end. Neither E43 nor E44
+     stored final distances, only outcome classes. The 7 replayed cases ended 0.000-0.027
+     outside.
+8. **Method lessons.**
+   - Rules on failures selected from one system need a control (regression to the mean).
+   - Before trusting a failure kind near a threshold, store the raw measurement (final
+     distance and speed), not only the class.
+
 
