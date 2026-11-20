@@ -137,6 +137,34 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
             under-trained base. Recheck both.
           - Next: where longer training stops paying; matched-steps transfer; play loop on the
             better base.
+        - **Method, decided 2026-11-20:**
+          - Verify a diagnosis by intervention (swap with the truth) before building a fix.
+          - Every training gets standard diagnostics: `jepa/diagnostics.py` (held-out learning
+            curve with one-step and 10-push error and a fitted trend line, train vs held-out
+            gap, z spread; order-based tests for costs).
+          - Knob order: training length and learning rate first, then width, then architecture.
+          - Reading: Google's Deep Learning Tuning Playbook; Karpathy's "A Recipe for Training
+            Neural Networks".
+          - The module flags the 3k run as STILL IMPROVING (−16% in the last quarter).
+        - **E42 (done):** reached 12k 90.6 / 24k 91.7 / **48k 93.7**; lr 3e-4 88.1, 3e-3 87.1.
+          - Rules: 24k pays NO; 48k pays YES, exactly at the threshold (+2.0 over 24k); LR
+            matters YES, and 1e-3 (the default) is the best of the three.
+          - The gain is mostly reliability: the spread of reached across seeds goes 5.5 -> 1.5
+            points (seed 3: 80 -> 94). Against 12k, 48k is higher in only 2 of 5 seeds.
+          - Held-out one-step error plateaus at about 12k; after that the train/held-out gap
+            grows (1.2 -> 1.4). No reason to go past 48k.
+          - **The one-step curve is not a good stand-in for task runs:** LR3e-4 matches its
+            error but does worse on the task. The 10-push error tracks the task better. The
+            plateau verdict flips on checkpoint noise (±15%).
+          - **Decided:** 48k is the default (`WM_STEPS` in `jepa/agent.py`); change later if needed.
+          - **Diagnostics changed:** `WorldModelReport` now also shows the held-out 10-push
+            error. No verdict any more (no single threshold fits every curve): a fitted trend
+            line (LOWESS) is drawn over the noisy checkpoints, and the person judges.
+          - First look with it (seed 0, 48k, `out/learning_curve_check.png`): the 10-push
+            held-out error's trend is lowest at about 16-22k (0.104) and drifts up to 0.118 by
+            48k, while train error keeps falling (gap 1.34). It looks like mild over-fitting of
+            multi-step imagination. Weak evidence: one seed, the drift is inside the dots'
+            scatter, and the task (E42) did not get worse at 48k. Watch it; no change.
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.

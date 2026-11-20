@@ -2242,3 +2242,80 @@ the number of 1s still to pay = pushes until arrival.
    - The cheapest knob (training length) was never swept, for 40 experiments. Any learned part
      should get a training-length check before experiments build on it (now in the toolkit
      habits).
+
+## E42. Where does longer world-model training stop paying, and does the learning rate matter? 5 seeds (2026-11-20) `experiments/training_length.py`
+
+1. **Problem seen** (E41): 4x JEPA steps (3k -> 12k) took the newborn 77.0 -> 90.6% reached.
+   Every earlier experiment used 3k. The learning curve (now `jepa/diagnostics.py`) says 3k
+   was STILL IMPROVING (last quarter −16%).
+2. **Question:** where does it plateau? And the other cheap, usually-large knob, the learning
+   rate (fixed at 1e-3 since E1), was never swept.
+3. **Design** (one change each from BASE = E41 STEPS4: 12k steps, lr 1e-3; reused, it is
+   deterministic):
+   - S24 (24k steps);
+   - S48 (48k steps);
+   - LR3e-4 (12k steps, lr 3e-4);
+   - LR3e-3 (12k steps, lr 3e-3).
+   - Each world model gets a learning curve on held-out records (24 checkpoints, plateau
+     verdict), its own TD rest-recipe critic, and the 200 Two-Room tasks.
+   - Also the 10-push imagination error near the goal (E41 measure).
+4. **Rules set before running** (mean over 5 seeds):
+   - **24k PAYS:** S24 reached >= BASE + 2 AND higher in at least 4 of 5 seeds.
+   - **48k PAYS:** S48 reached >= S24 + 2 AND higher in at least 4 of 5 seeds.
+   - **LR MATTERS:** either LR variant differs from BASE by 3 or more points reached, either way.
+   - Look: does the curve's verdict agree with whether the TASK still gains? That tests the
+     learning curve as a cheap stand-in for task runs.
+5. **What was done.** 5 processes, 4 world models + 4 critics per seed. About 70-90 min.
+
+6. **Result.** (`out/e42_summary.txt`, curves for seed 0 in `out/e42_curve_seed0_*.png`)
+
+   | variant | reached | success | near-goal fail | inner pin | 10-push error near goal | reached per seed |
+   |---|---|---|---|---|---|---|
+   | BASE 12k (E41) | 90.6 | 88.4 | 3.7 | 4.7 | 0.099 | 93.5 / 95.0 / 90.0 / **80.0** / 94.5 |
+   | S24 | 91.7 | 91.0 | 2.0 | 3.8 | 0.092 | 92.0 / 93.0 / 91.0 / 92.5 / 90.0 |
+   | S48 | **93.7** | **91.9** | 2.9 | 2.3 | 0.090 | 93.0 / 92.5 / 96.5 / 94.0 / 92.5 |
+   | LR3e-4 | 88.1 | 84.9 | 6.3 | 5.8 | 0.126 | 90.0 / 87.0 / 86.5 / 87.5 / 89.5 |
+   | LR3e-3 | 87.1 | 83.5 | 6.5 | 5.9 | blows up in 3 of 5 seeds (> 700) | 85.0 / 90.0 / 89.0 / 83.5 / 88.0 |
+
+   Rules:
+   - 24k PAYS: **NO** (+1.1, higher in 2 of 5 seeds).
+   - 48k PAYS: **YES, exactly at the threshold** (+2.0 over S24, higher in 4 of 5).
+   - LR MATTERS: **YES** (3e-4: -2.5; 3e-3: -3.5). 1e-3 is the best of the three.
+
+   Learning curves (held-out one-step error / var z):
+   - It stops falling at about **8k-12k steps** in every run (about 0.0035 at the middle and
+     the end of both S24 and S48). After that, train error keeps falling and held-out error
+     does not: the train/held-out gap grows from 1.17-1.30 (24k) to 1.34-1.42 (48k).
+   - Checkpoint-to-checkpoint noise on the plateau is about ±15%. So the per-seed verdict
+     flips between STILL IMPROVING and PLATEAU at random (last-quarter drops from -13% to
+     +18% for the same variant).
+   - LR3e-4 ends with a held-out one-step error as low as the others (0.0031-0.0035), yet
+     reaches 2.5 points less and has a worse 10-push error (0.126).
+   - LR3e-3: a noisier curve, gap about 1.0. In 3 seeds the 10-push imagined z leaves the
+     region the linear readout knows (errors of hundreds of world units): its rollouts diverge.
+7. **Conclusion.**
+   - **Longer training: the pre-set rule says 48k pays, but only just.** Against 12k, S48 is
+     +3.1 on average but higher in only 2 of 5 seeds. Most of the 12k -> 48k gain is one bad
+     seed fixed (seed 3: 80.0 -> 92.5 -> 94.0). The seed-to-seed spread of reached shrinks
+     from 5.5 points (12k) to about 1.5 (24k, 48k). Longer training buys **reliability**
+     more than average skill.
+   - **Learning rate 1e-3 (the default since E1) is the best of the three.** Lower is slower
+     and ends worse on the task. Higher makes multi-step imagination unstable.
+   - **The one-step held-out curve is NOT a good enough stand-in for task runs** (the planned
+     look). Two reasons:
+     1. It plateaus at about 12k while the task gains a little up to 48k, and LR3e-4 has the
+        same one-step error as the best runs but worse task results. One-step error misses
+        what matters: the error after 10 imagined pushes, which the planner uses.
+     2. The verdict rule (5% over the last quarter, mean of 3 checkpoints) is too sensitive to
+        checkpoint noise on a plateau.
+   - **Diagnostics module changed (2026-11-20, after the learner's review):**
+     - The held-out **10-push** error (the predictor chained on its own outputs) is now in
+       `WorldModelReport`, next to the one-step error.
+     - **The verdict is removed.** No single threshold separates "still improving" from
+       "plateau" for every curve. Instead, each curve gets a smooth fitted trend (LOWESS: a
+       local straight line at each checkpoint) drawn over the raw points, and the trend's
+       change over the last quarter is printed as information. The person reading it decides.
+   - **Decision:** 48k steps is the new default world-model training (`WM_STEPS` in
+     `jepa/agent.py`), open to change later. Older scripts keep their own numbers.
+   - **No reason to go past 48k:** held-out one-step error stopped at about 12k and the gap is
+     growing (the start of over-fitting on the 30k records).

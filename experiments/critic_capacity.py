@@ -44,24 +44,7 @@ def far_pairs(n=400, seed=4242):
     return a, b, L
 
 
-def avg_rank(x):
-    """Ranks with TIES AVERAGED (the truth is whole pushes, full of ties; breaking ties by order
-    made E38's first near-rank numbers too low: TD 0.52 -> 0.67)."""
-    x = np.asarray(x, float); r = np.empty(len(x)); r[np.argsort(x, kind="mergesort")] = np.arange(len(x))
-    for v in np.unique(x):
-        m = x == v; r[m] = r[m].mean()
-    return r
-
-
-def spearman(x, y):
-    return float(np.corrcoef(avg_rank(x), avg_rank(y))[0, 1])
-
-
-def affine_r2(v, t):
-    A = np.stack([v, np.ones_like(v)], 1)
-    coef = np.linalg.lstsq(A, t, rcond=None)[0]
-    res = t - A @ coef
-    return float(1 - (res ** 2).sum() / ((t - t.mean()) ** 2).sum())
+from jepa.diagnostics import avg_rank, spearman, affine_r2      # moved there (2026-11-20)
 
 
 def far_values(agent, critic, a, b):

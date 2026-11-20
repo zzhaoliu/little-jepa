@@ -8,6 +8,11 @@ import torch
 from jepa.brain import sigreg
 
 
+WM_STEPS = 48000   # default world-model (JEPA) training steps, decided 2026-11-20 after E42
+                   # (3k until E41 was under-trained; 48k: 93.7% reached, seed spread 1.5 points).
+                   # Older experiment scripts keep their own numbers so they still reproduce.
+
+
 def to_brain(x, device):
     """numpy -> torch float32 on device. The ONLY way in."""
     return torch.from_numpy(np.asarray(x, dtype=np.float32)).to(device)
@@ -75,7 +80,7 @@ class Agent:
         self.last_push = push
         return to_world(push)
 
-    def train(self, batches, steps, verbose=True, print_every=200, on_step=None):
+    def train(self, batches, steps, verbose=True, print_every=200, on_step=None, log=None):
         """batches: an iterator of (frames (B, P+1, res, res), pushes (B, P, 2)) numpy records.
         Observation t = frames [t-1, t] + the push between them, t = 1..P; z_t = encoder(obs t)
         (gradient through ALL, convention 9). Chain of K = P - 1 steps: the predictor starts
@@ -85,11 +90,15 @@ class Agent:
         -> log: dict of lists, keys "loss", "mse", "sigreg", "z_spread" (one value per step).
         verbose: print a line every print_every steps, so I can stop a run that looks wrong.
         on_step(step): optional, called after every step (e.g. to take snapshots of the map).
+        log: optional dict to fill instead of a new one (so on_step can read the curve so far).
         """
         # optimizer built here, from whatever parts the agent has NOW (swaps stay correct);
         # a frozen part (requires_grad=False) never gets a gradient, so Adam skips it
         opt = torch.optim.Adam(list(self.encoder.parameters()) + list(self.predictor.parameters()), lr=self.lr)
-        log = {"loss": [], "mse": [], "sigreg": [], "z_spread": []}
+        if log is None:
+            log = {}
+        for k in ("loss", "mse", "sigreg", "z_spread"):
+            log.setdefault(k, [])
         for _ in range(steps):
             frames, pushes = next(batches)
             frames, pushes = to_brain(frames, self.device), to_brain(pushes, self.device)
