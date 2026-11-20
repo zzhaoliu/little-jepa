@@ -128,9 +128,15 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
         - **E40 swap test: the near-goal failures come from the PREDICTOR.** True physics
           imagining fixes 91% of them (chance 39%; more search 43%). The critic is good enough
           once the imagination is right; my critic suspicion was wrong.
-        - Next: the predictor near the goal. Measure its error on near-still states first, then
-          (a) training length (only 3000 steps), (b) predictor and encoder width, (c) data
-          (play adds settling states).
+        - **E41: the world model was UNDER-TRAINED all along.**
+          - 4x longer JEPA training (3k -> 12k steps) takes the newborn from 77.0 to 90.6%
+            reached (success 72.3 -> 88.4); near-goal fails 15.2 -> 3.7 (5 of 5 seeds).
+          - A wider predictor helps reached (+11) but less; a wider encoder does nothing.
+          - **Confound warning:** every experiment used 3k steps. E30 "transfer helps" may be
+            just "more steps" (the fine-tuned agent had 6k). E32's play gain was measured on an
+            under-trained base. Recheck both.
+          - Next: where longer training stops paying; matched-steps transfer; play loop on the
+            better base.
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.

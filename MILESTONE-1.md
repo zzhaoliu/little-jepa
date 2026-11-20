@@ -216,6 +216,13 @@ The dot is still at (0.30, 0.50). The goal: still at (0.50, 0.50), 0.20 to the r
 4. One change at a time. A CONTROL branch gets the same amount of the "something else" (E26:
    same number of records, but random, to separate "my own states" from "more data").
 5. Stopping rule: stop a rabbit hole once I can name the mechanism and a fix direction.
+6. (Added after E38-E41.) Before building on a learned part, check its training length and
+   width. 4x JEPA steps took 77 -> 90.6% (E41). This was never swept for 40 experiments.
+7. (Added after E40.) Before fixing a part, run a SWAP test that replaces it with the truth.
+   E40 showed the near misses came from the predictor, after three experiments chased the
+   critic.
+8. (Added after E38.) Judge a cost by order, not raw values: rank correlation with ties
+   averaged, or the fit after rescaling. The planner only uses order and relative margins.
 
 ### 3.2 Questions and the test that answers each
 

@@ -2146,3 +2146,99 @@ the number of 1s still to pay = pushes until arrival.
 8. **Method lesson.**
    - The swap test overturned the suspicion that three experiments (E36-E39) had built on.
      Swap tests should come BEFORE building fixes for a part.
+
+## E41. The predictor near the goal: where is its imagination wrong, and do training length or width fix it? 5 seeds (2026-11-20) `experiments/predictor_near_goal.py`
+
+1. **Problem seen** (E40): with true physics imagining, 91% of the newborn's near-goal failures
+   become successes. So the PREDICTOR is the cause, not the critic or the search.
+2. **Candidate causes**, never checked:
+   - (a) training length: JEPA trains only 3000 steps;
+   - (b) predictor width: one hidden layer of 128;
+   - (c) encoder width: one hidden layer of 256.
+   - A data cause (play adds settling states, E32) is not tested here.
+3. **Test.**
+   - **Measurement** (every model, on its own 200-task episodes, i.e. under the planner's own
+     pushes, method rule 3):
+     - at every push, the planner's chosen 10-push plan is imagined by the predictor AND run by
+       the true physics;
+     - position error = the distance between a linear readout of the imagined z and the true
+       position, after 1 and after 10 pushes, in world units;
+     - binned by the current state: near the goal (< 0.15) vs far, slow vs moving;
+     - the readout's own error on true encodings is reported as the floor.
+   - **Sweep** (one change each from BASE = E30 N100):
+     - STEPS4: JEPA 12000 steps;
+     - PRED4: predictor hidden 512;
+     - ENC4: encoder hidden 1024.
+     - Each gets its own TD rest-recipe critic (same walks, 20k steps).
+   - No prediction (learner's choice).
+4. **Rules set before running** (mean over 5 seeds):
+   - **FIXES NEAR MISSES:** the variant's near-goal failures (near miss + not settled, % of
+     tests) <= half of BASE's (15.2% in E30), AND lower than BASE in at least 4 of 5 seeds.
+   - **NO HARM:** the variant's reached >= BASE reached − 2.
+   - The measurement is a look. It should show whether the error is larger near the goal, and
+     whether a variant that fixes failures also shrinks it.
+5. **What was done.** 5 processes; per seed, 4 world models and 3 new critics. About 50-70 min.
+
+6. **Result.** BASE reproduces E30 N100 per seed. Full output: `out/e41_summary.txt`.
+
+   | variant | success | not settled | inner pin | outer pin | near miss | reached | near-goal fails |
+   |---|---|---|---|---|---|---|---|
+   | BASE (3k steps, enc 256, pred 128) | 72.3 | 4.7 | 9.2 | 3.3 | 10.5 | 77.0 | 15.2 |
+   | **STEPS4 (12k steps)** | **88.4** | 2.2 | **4.7** | 3.2 | **1.5** | **90.6** | **3.7** |
+   | PRED4 (pred 512) | 83.2 | 4.8 | 3.0 | 3.7 | 5.3 | 88.0 | 10.1 |
+   | ENC4 (enc 1024) | 72.9 | 4.4 | 11.7 | 4.6 | 6.4 | 77.3 | 10.8 |
+
+   Near-goal fails per seed:
+
+   | variant | per seed |
+   |---|---|
+   | BASE | 8.5 / 20.5 / 11.5 / 10.0 / 25.5 |
+   | STEPS4 | 2.0 / 4.0 / 4.5 / 3.0 / 5.0 |
+
+   Imagined position error along the planner's chosen plan (world units; readout floor about
+   0.04-0.05):
+
+   | variant | near goal, 1 push | near goal, 10 pushes | far, 10 pushes |
+   |---|---|---|---|
+   | BASE | 0.050 | 0.159 | 0.219 |
+   | STEPS4 | 0.046 | **0.099** | 0.126 |
+   | PRED4 | 0.045 | 0.128 | 0.140 |
+   | ENC4 | 0.041 | 0.118 | 0.256 |
+
+   Rules:
+   - STEPS4: FIXES NEAR MISSES **YES** (3.7 <= 7.6, 5 of 5 seeds); NO HARM YES.
+   - PRED4: FIXES **NO** (10.1, 3 of 5), but reached +11.0.
+   - ENC4: FIXES **NO** (10.8, 2 of 5); reached unchanged.
+7. **Conclusion.**
+   - **The world model was under-trained all along.** Training it 4x longer (3k -> 12k steps,
+     nothing else changed) takes the newborn from 77.0 to **90.6% reached** and 72.3 to 88.4%
+     success.
+     - Near-goal failures drop 15.2 -> 3.7%; inner-wall pins halve (9.2 -> 4.7).
+     - That is round 0, random data only: almost the 92.8% that 3 rounds of play reached in
+       E32.
+     - The 10-push imagination error near the goal drops 0.159 -> 0.099, in line with the
+       failures.
+   - **A wider predictor helps reached (+11) but not the near-goal failures enough. A wider
+     encoder does nothing.** Capacity was not the main limit; training length was.
+   - **The 1-push measurement can't resolve the problem:** its error sits at the readout's own
+     floor (about 0.05). The 10-push error is the informative one. Near the goal the error is
+     NOT larger than far away. The failures happen near the goal because that is where a
+     1-radius error decides success.
+   - **What this puts in question** (to recheck with the longer training before relying on it):
+     - **E30 "transfer helps":** the fine-tuned agent had 3k steps on the point mass + 3k on
+       Two-Room, against the newborn's 3k. Part or all of the transfer gain may be "more
+       steps". Confounded.
+     - **E32 play loop:** self vs control is fair (both 3k steps per round). But the absolute
+       gain from play (77 -> 92.8) is measured on an under-trained base. With 12k steps the base
+       is already 90.6.
+     - **Every experiment since E1 used 3k steps.** Conclusions about the critic (E33-E39) were
+       drawn on top of an under-trained world model. E40 showed the predictor was the
+       bottleneck.
+   - **Next:**
+     - (a) find where longer training stops paying (24k, 48k);
+     - (b) recheck E30's transfer with matched total steps;
+     - (c) rerun the play loop on the better base.
+8. **Method lesson.**
+   - The cheapest knob (training length) was never swept, for 40 experiments. Any learned part
+     should get a training-length check before experiments build on it (now in the toolkit
+     habits).
