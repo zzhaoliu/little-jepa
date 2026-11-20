@@ -1,12 +1,12 @@
-# Milestone 2: the Two-Room world, closed (2026-11-20)
+# Milestone 2: the Two-Room world, closed (2026-11-21)
 
 What this page is: what I should take away from the second world before leaving it. Part 1 is
 the agent as it stands. Part 2 is the path from 77% to 92%, told as a story of causes. Part 3
 is what is left, and why we stop here. Part 4 is the reflection: method lessons and my mistakes.
 Part 5 is what carries into the next world.
 
-Where the numbers come from: docs/EXPERIMENTS.md (E30-E44), BOARD.md, docs/KNOBS.md.
-Draft by Claude; the learner decides what stays.
+Where the numbers come from: docs/EXPERIMENTS.md (E30-E45), BOARD.md, docs/KNOBS.md.
+Written by Claude with the learner. Two-Room closed by the learner's decision, 2026-11-21.
 
 ---
 
@@ -30,7 +30,7 @@ Draft by Claude; the learner decides what stays.
 | world-model training | **48k steps** (was 3k), lr 1e-3, 30k random records | E41, E42 |
 | critic | TD step rule, rest goals, 20k steps, hidden 128 | beat any-moment goals (E34) and QRL (E36-E38) |
 | planner | CEM, 300 samples, horizon 10, 5 rounds | 4x samples does nothing (E40, E43) |
-| play loop | **not used** in the final agent (round 0 only) | open question, Part 5 |
+| play loop | **not used** in the final agent (round 0 only) | on the 48k base it improves wall imagination, not success (E45) |
 | diagnostics | **learning curves (1-step and 10-push held-out error, fitted trend), rank tests for costs** | `jepa/diagnostics.py` |
 
 ### 1.3 How good is it, really
@@ -76,6 +76,9 @@ Draft by Claude; the learner decides what stays.
 9. **E44 + replay: what is left is the cost meeting the scoring, at walls.** A critic on the
    true state does no better (90.4%). Wall goals (0.045-0.07 from a wall) fail about 27% for
    both, open goals 1.5-3%.
+10. **E45: play on the 48k base.** Imagination at the inner wall improves 27% after one round,
+    but success stays at 92-93% (+1.9 over a random-data control, not reliable). The world
+    model is no longer the limit; E32's +13 came from the under-trained base.
 
 ---
 
@@ -146,6 +149,13 @@ With a success radius of 0.06, success would be 95.1%; with 0.07, 96.0%.
    failure.
 9. **List every knob and whether it was checked** (docs/KNOBS.md). Many defaults were never
    questioned.
+10. **Find the ceiling before improving a part.** Swapping a part for the truth (E44) shows
+    how much any improvement of it can pay. After E44, improving the world model (E45) could
+    not raise success, and it didn't.
+11. **One retraining is one draw.** Comparing a branch with a single baseline run mixes the
+    effect with draw-to-draw noise (E45's control fell below round 0, unexplained).
+12. **Look at the failures that don't fit the story.** 71 of 81 failures were hairline wall
+    goals; the other 10 showed a systematic weakness (Part 3.4). The learner's catch.
 
 ### 4.2 My mistakes in this world (Claude)
 1. The landing-only collision rule (the learner caught it); first contact replaced it.
@@ -158,12 +168,17 @@ With a success radius of 0.06, success would be 95.1%; with 0.07, 96.0%.
 7. A rule on selected failures with no control (E44), and a table that summed to 102% (E44).
 8. Overstating what the frames carry ("under one pixel" when the margins were a fifth of a
    pixel and practically invisible).
+9. Calling the 10 far misses "small enough to record as open" before looking at them; they
+   turned out systematic.
+10. Writing table numbers from memory instead of recomputing them (the 102% row).
 
 ### 4.3 What the learner's questions changed
 - "Time passing is not distance" (critic targets); "verify the diagnosis before the fix" (the
   swap test as a habit); "check capacity" (the knobs list); "standard ML diagnostics" (the
   module); "no single threshold fits every curve" (the trend line); "is 0.05 even visible?"
-  (the test-standard lesson).
+  (the test-standard lesson); "those 10 failures don't look like quirks" (Part 3.4); "can
+  0.001 even be seen?" (sensor limits in practice vs on paper); "is the bottleneck GPU, CPU,
+  engine or code?" (the compute profile).
 
 ---
 
@@ -183,8 +198,10 @@ With a success radius of 0.06, success would be 95.1%; with 0.07, 96.0%.
    critic settings, every architecture family (CNN encoder, residual predictor; KNOBS.md
    section 0).
 6. **The search exploits imagination errors at wall contact** (Part 3.4). Candidates: more
-   contact data (play, E32, which cut inner pins 9.2 -> 3.1 at 3k), a model that knows its own
-   uncertainty, or a cost that distrusts plans through regions the model rarely saw.
+   contact data (play: E45 cut the wall imagination error 27% but not the far misses), a model
+   that knows its own uncertainty (ensembles), or a cost that distrusts plans through regions
+   the model rarely saw. Gradient-based planners would exploit such errors even more directly.
+   Hierarchy (H-JEPA) would help the door misses, not the contact physics.
 7. **The "free stillness" at walls** will matter more where contact is common (an arm pressing
    on a table). A cost that distinguishes "held still" from "came to rest" may be needed.
 
@@ -202,4 +219,6 @@ With a success radius of 0.06, success would be 95.1%; with 0.07, 96.0%.
 3. The M1 GPU gives no gain at this model size; the networks are too small for a GPU to pay.
 4. Now: more fast cores (cloud CPU) help most. Later, with higher resolution and CNN or ViT
    encoders, the work becomes arithmetic and a GPU pays.
+5. Rule of thumb: one 5-seed experiment stays on the M1. Rent cores for sweeps (several
+   variants x 5 seeds), where the M1 needs a day and a many-core machine about one run's time.
 

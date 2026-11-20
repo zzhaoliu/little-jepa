@@ -1,6 +1,7 @@
 # Board: what I know, in one page
 
-Read this first after time away. MILESTONE-1.md explains the current agent and the test
+Read this first after time away. MILESTONE-2.md closes the Two-Room world (summary, reflection,
+lessons, open questions). MILESTONE-1.md explains the point-mass agent and the test
 toolkit slowly (TD critic with real numbers). docs/EXPERIMENTS.md is the full log (evidence); docs/IDEAS.md is the
 parking lot (not yet decided). This board holds only what is DECIDED or CONCLUDED, one line
 each, with the experiments behind it. Updated after every experiment or decision.
@@ -10,7 +11,17 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
 
 ---
 
-## 1. Where I am (2026-11-18)
+## 1. Where I am (2026-11-21)
+
+- **Two-Room is closed** (MILESTONE-2.md). Agent: pixels -> JEPA world model (48k steps, random
+  data) -> CEM planner scoring with the TD critic. **91.9% success, 93.7% reached** (5 seeds x
+  200 tasks); open goals 98.5%. The world model is no longer the limit (a critic on the true
+  state with true physics: 90.4%).
+- What is left: hairline misses at wall goals (the cost's "free stillness" meets a sharp
+  success line), and 1% systematic misses where the planner trusts plans imagined through the
+  inner wall.
+- **Next:** choose the next world. Open questions carried over: MILESTONE-2 Part 5.
+- The history below is kept as it was written.
 
 - **Agent today:** pixels -> JEPA world model (retrained on its OWN episodes, 3 rounds) -> CEM
   planner scoring with a **TD critic** (step rule, model-based best next push; critic data =
@@ -218,6 +229,8 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
             4 CPU threads give 1.4x.
           - So today's limit is the number of fast cores, not arithmetic. More cores (cloud CPU)
             would help now; a GPU only once the models grow (higher resolution, CNN encoders).
+        - **Two-Room CLOSED (learner, 2026-11-21).** Summary, reflection and lessons in
+          `MILESTONE-2.md`. Next world: to be chosen.
           - **Decided (learner, 2026-11-20):** no score-chasing on the wall-goal quirk. Close
             Two-Room with a milestone doc (summary, reflection, lessons), then the next world.
             Play-and-retrain at 48k stays an open question for the next world.
