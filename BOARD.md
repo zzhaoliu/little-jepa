@@ -168,7 +168,12 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
         - **E43 (drafted, rules to agree):** swap test on all 81 failures of the 48k agent
           (outer-wall pin 29, inner-wall pin 23, not settled 18, near miss 11). Which part
           causes them: predictor, search, or critic? Only then data vs capacity (a 2x2 at 48k)
-          if the predictor is still to blame. The E30 transfer recheck waits.
+          if the predictor is still to blame. The E30 transfer recheck waits. Running
+          (started 2026-11-20). The critic verdict reads "critic OR encoder": the encoder is
+          never swapped.
+        - **Knobs inventory:** `docs/KNOBS.md`, every setting with its value and whether it was
+          ever checked. Never checked: planner horizon, elites, warm start; latent size; batch
+          size; most critic settings. Several were checked only on the old 3k model.
     - The wall-contact probe is still worth running. It can show THAT the encoder improved, not
       how much of the gain is the encoder's. Random walks give 3x fewer cross-room
   critic examples (17.9 -> 5.3%), so cross-room tasks are where to look first.

@@ -2351,6 +2351,12 @@ the number of 1s still to pay = pushes until arrival.
        TRUE fix blames the predictor (or what it learned from the data), not the encoder.
      - The critic is blamed only by elimination: what exact imagination plus stronger search
        leave. There is no critic swap (no exact "there and still" cost exists cheaply).
+     - **Added after the start (the learner's catch, thresholds unchanged):** the encoder is
+       never swapped. The critic sees only the encoder's z, so "CRITIC IS THE MAIN CAUSE"
+       really reads **"critic OR encoder"**. If TRUE fixes most failures, the encoder is good
+       enough (TRUE re-encodes true frames with it). If not, a follow-up must separate them:
+       a probe of z at the failure states, and a critic trained on the TRUE state with true
+       physics imagining (no encoder at all).
      - It cannot say WHY a part fails (data coverage, capacity, training). That is the
        follow-up, once we know which part.
    - No prediction (learner's choice).
