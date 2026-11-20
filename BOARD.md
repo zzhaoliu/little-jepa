@@ -190,8 +190,17 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
             The failures are borderline: the wall spot ends a hair outside the 0.05 radius.
           - **The world model is no longer the limit on these tasks.** What's left: the cost
             (stillness against a wall is free) and how success near walls is scored.
-          - Not stored: final distances. Needed before deciding whether to change the test or
-            the cost.
+          - **Final distances (replay):** 71 of 81 failures end within 0.1 of the goal, nearly
+            all wall goals (radius 0.06 -> 95.1%, 0.07 -> 96.0%; open goals 98.5% at any
+            radius). 10 real misses (1% of tests): 5 cross-room tasks stuck on the inner wall
+            (no door found), 2 still moving through the door area, 3 corner pins.
+          - **The 10 far misses are NOT a quirk** (learner's hypothesis, confirmed by a look):
+            the planner picks plans its predictor imagines passing THROUGH the inner wall;
+            really the dot slides along it. Imagined vs real plan end 0.27-0.43 (elsewhere
+            ~0.1). The search exploits the model's error at wall contact (as E21-E22).
+          - **Decided (learner, 2026-11-20):** no score-chasing on the wall-goal quirk. Close
+            Two-Room with a milestone doc (summary, reflection, lessons), then the next world.
+            Play-and-retrain at 48k stays an open question for the next world.
         - **Knobs inventory:** `docs/KNOBS.md`, every setting with its value and whether it was
           ever checked. Never checked: planner horizon, elites, warm start; latent size; batch
           size; most critic settings. Several were checked only on the old 3k model.

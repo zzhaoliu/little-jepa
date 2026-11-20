@@ -2503,7 +2503,7 @@ the number of 1s still to pay = pushes until arrival.
    |---|---|---|---|---|---|
    | STATE (true state + true physics, CEM seed 0) | 90.6 | 2.1 | 7.2 | 0.0 | 0.1 |
    | STATE-RESEED (CEM seed 1) | 90.1 | 1.6 | 8.3 | 0.0 | 0.0 |
-   | 48k agent (E42 S48, pixels + learned model) | 91.9 | 2.0 | 2.3 | 4.3 | 1.5 |
+   | 48k agent (E42 S48, pixels + learned model) | 91.9 | 1.8 | 2.3 | 2.9 | 1.1 |
 
    Failure rate by the goal's distance from the nearest wall:
 
@@ -2521,6 +2521,8 @@ the number of 1s still to pay = pushes until arrival.
    Checks after the rules:
    - **Which tasks fail:** of the 48k agent's 81 failures and STATE's 94 (CEM seed 0), only 20
      are the same tests. 61 fail only for the 48k agent, 74 only for STATE.
+   - Correction (the learner's catch): the 48k row first had wrong not-settled / outer-pin /
+     near-miss numbers (2.0 / 4.3 / 1.5, summing to 102%); recomputed from `out/e42_seed*.json`.
    - STATE's own two CEM seeds disagree on 47 tests (about half its failures).
    - The learner noted (from the E43 look): the leftover "pins" ended 0.050-0.056 from the goal
      in 6 of 7 cases, i.e. only 0.000-0.006 outside the 0.05 success radius.
@@ -2554,5 +2556,49 @@ the number of 1s still to pay = pushes until arrival.
    - Rules on failures selected from one system need a control (regression to the mean).
    - Before trusting a failure kind near a threshold, store the raw measurement (final
      distance and speed), not only the class.
+9. **Look after (no rule): final distances** (`experiments/final_distance.py`, the 48k agent
+   replayed on all 200 tasks x 5 seeds; reproduces E42 S48 exactly: 91.9%, the same 81
+   failures).
+
+   | where the failure ends | failures | of them, goal < 0.1 from a wall |
+   |---|---|---|
+   | within 0.05, still moving (speed 0.050-0.095; 8 of 18 under 0.06) | 18 | 15 |
+   | 0.050-0.055 from the goal | 15 | 15 |
+   | 0.055-0.07 | 28 | 28 |
+   | 0.07-0.1 | 10 | 10 |
+   | 0.1-0.3 | 5 | 3 |
+   | more than 0.3 | 5 | 4 |
+
+   - **71 of 81 failures end within 0.1 of the goal, and almost all of those are wall goals.**
+     With a radius of 0.06, success would be 95.1%; with 0.07, 96.0%. Wall goals 72 -> 89%.
+     Open goals (> 0.1 from a wall) stay at 98.5% at every radius.
+   - **10 failures are real misses** (1% of tests):
+     - 5 are stuck against the inner wall 0.32-0.44 from the goal: cross-room tasks that did
+       not find the door (seeds 0, 1, 2, 2, 4; task 89 twice).
+     - 2 are still moving through the door area 0.15-0.18 from the goal at the end.
+     - 3 are corner or edge pins 0.08-0.10 from goals near a corner.
+   - **0.001 check (the learner's doubt):** moving the dot 0.001 changes one pixel by 1.6% of
+     full brightness (0.01: 16%). On paper the frames carry it; in practice it is at the level
+     of camera noise and far below the encoder's position readout error (about 0.05, E41).
+     The 0.000-0.006 margins of the borderline failures are not practically visible.
+10. **Look after (no rule): the 10 far misses** (`experiments/real_misses_look.py`,
+    `out/real_misses_look.png`; the replay matches the stored final states exactly). The
+    learner's hypothesis: sliding along the inner wall, pushing toward the goal, not seeing the
+    wall in front.
+    - **Confirmed for the door misses.** In 4 of 5, the planner's chosen plan is IMAGINED going
+      straight THROUGH the inner wall to the goal, while really it slides along the wall face.
+      The end of the imagined 10-push plan is 0.27-0.43 from where it really ends, for the whole
+      episode (typical error elsewhere: about 0.1). The 5th (seed 4 task 42) is the same, on the
+      far side of the wall.
+    - **The 2 "moving" misses** slide along or dither at the inner wall near the door's corner;
+      imagined plans go toward the goal, real ones are deflected (errors 0.05-0.15).
+    - **The 3 corner pins:** imagined plans stay near the corner goal; really the dot drifts
+      into the corner (error 0.13-0.23).
+    - E43 swaps fit: true physics fixes 3 of 5 door misses (two of them resist every search
+      change), both moving ones, and all 3 corner pins.
+    - **Mechanism: the search exploits the predictor's error at wall contact** (same as E21-E22
+      on the open table, rule 3): among 300 plans, those imagined to pass through the wall look
+      cheapest, so CEM picks them. A systematic weakness, not a quirk: rare here (1% of tests),
+      but it will grow wherever contact is common.
 
 
