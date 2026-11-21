@@ -20,7 +20,10 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
 - What is left: hairline misses at wall goals (the cost's "free stillness" meets a sharp
   success line), and 1% systematic misses where the planner trusts plans imagined through the
   inner wall.
-- **Next:** choose the next world. Open questions carried over: MILESTONE-2 Part 5.
+- **Next world (learner, 2026-11-21): Push-T** (pushing a T-shaped block to a goal pose; a
+  benchmark with published results). Draft spec with the benchmark's physics from its source
+  code: `docs/WORLD-PUSH-T.md`. Decisions pending (its section 9). Open questions carried
+  over: MILESTONE-2 Part 5.
 - The history below is kept as it was written.
 
 - **Agent today:** pixels -> JEPA world model (retrained on its OWN episodes, 3 rounds) -> CEM
