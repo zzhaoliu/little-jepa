@@ -31,12 +31,15 @@ Read from `gym_pusht/envs/pusht.py` (Hugging Face gym-pusht) and
 | reset | agent at a random integer position in [50, 450); T at [100, 400), angle uniform in (-pi, pi) (gym-pusht) |
 | observation | state (agent x, y, T x, y, angle), or 96 x 96 RGB pixels, or 8 T keypoints |
 
-**Note A: the T stops the instant it is no longer pushed (to verify by running).** pymunk's
+**Note A: the T stops the instant it is no longer pushed. VERIFIED 2026-11-21** (gym-pusht
+0.1.8, pymunk 6.11.1: after a push, the block's velocity is 0.00 and its pose unchanged over 5
+idle steps). pymunk's
 damping is the fraction of velocity a body KEEPS per second; 0 keeps none. Each physics step
 multiplies velocity by 0^0.01 = 0. So the T never coasts: it moves only while the agent
 pushes it (quasi-static pushing). This is my reading of pymunk's documented semantics.
 
-**Note B: agent-T contact is probably frictionless (to verify).** In pymunk, friction belongs
+**Note B: agent-T contact is frictionless. VERIFIED 2026-11-21** (every shape's friction is
+0.0). In pymunk, friction belongs
 to shapes, not bodies; shape friction defaults to 0. Setting `body.friction` likely does
 nothing. If so, the agent can only push along the contact normal; it cannot drag the T
 sideways by friction.
@@ -78,6 +81,14 @@ are not used), so its rotational inertia is slightly off. It is part of the benc
 4. **"Still" comes free for the T** (note A). The free-stillness problem from Two-Room
    (MILESTONE-2, 3.2) does not exist for the block. For the pusher it is not an issue either:
    it is position-controlled.
+
+## 4b. Why the benchmark is position-controlled and quasi-static (the learner's question)
+- Real arms are position-controlled at the level where learning happens (the SO-101's servos
+  take target angles; their own controller handles current and force). So "action = target
+  position" is the realistic interface for an arm.
+- Slow tabletop pushing of a block with high floor friction is nearly quasi-static in reality.
+- What it does NOT test: dynamics (coasting, throwing, overshoot). Our point-mass worlds did.
+  A later one-parameter variant can bring it back (finite floor friction instead of damping 0).
 
 ## 5. The data problem (new in this world)
 1. In Two-Room, random pushes covered the table. Here, **random target positions rarely touch
@@ -124,15 +135,29 @@ are not used), so its rotational inertia is slightly off. It is part of the benc
    own world class (fits our world interface; same physics). Either needs installing pymunk
    (and gym-pusht) from PyPI: your OK first.
 2. **Resolution:** 96 x 96 (the benchmark's), or 64 x 64 (a compromise), with a CNN encoder?
-3. **Data:** (a) biased random contact, (b) random + play, or (c) the public demonstrations.
+   Claude's recommendation: 64 x 64 with a CNN (T bar about 4 px thick, pusher about 4 px across;
+   DINO-WM used 224, so resolution doesn't decide comparability). Then benchmark the M1 GPU on the
+   CNN; if it doesn't pay, rent a cloud GPU.
+3. **Data:** the learner's principles (2026-11-21): efficient, scalable to the real world,
+   realistic, and no distribution that causes later learning problems. Public datasets: only if
+   cheaper than collecting (they are not: simulation data is nearly free, the connection is slow,
+   and human demonstrations don't scale). Claude's recommendation: (a) object-directed
+   exploration for round 0 (random contact point and push direction, mixed about half and half
+   with free random moves; coverage checked before training), then (b) play. Curiosity-driven
+   exploration as a later, more general upgrade.
 4. **Goal and success:** DINO-WM style (goal images reachable within 25 steps; success = both
    pusher and T match, threshold from their code), the Diffusion Policy style (fixed goal T pose,
    coverage > 0.95), or both.
-5. **Touch:** later, as a one-change experiment once the vision-only agent works (my
-   suggestion), or from the start.
+5. **Touch: DECIDED (learner, 2026-11-21):** later, as a one-change experiment once the
+   vision-only agent works.
 
 ## 10. Not yet verified
-- Note A (the T stops instantly) and note B (frictionless contact): run the code.
+- (Verified 2026-11-21: notes A and B; `reset_to_state` landed exactly on a simple request,
+  agent (100, 300), block (256, 300, 0).)
+- Speed measured: 5,800 environment steps per second with state only (one environment, one
+  core); 760 per second with gym-pusht's 96 x 96 rendering (pygame). Our own numpy rendering
+  would be faster.
+- Warning seen on import: OpenCV and pygame each ship their own SDL library; harmless so far.
 - Diffusion Policy's evaluation details (steps per episode, number of seeds) and its numbers.
 - DINO-WM's success threshold, action format and CEM settings for Push-T: in their code, not
   the paper.
