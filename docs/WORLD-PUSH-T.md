@@ -104,6 +104,25 @@ are not used), so its rotational inertia is slightly off. It is part of the benc
    - (c) also train on the benchmark's public demonstrations: comparable with DINO-WM's data,
      but a departure from "learn from own experience".
 
+## 5b. Curiosity-driven exploration (later; the learner's interest)
+- Where it sits: random (no structure) -> object-directed (a human prior: "objects matter")
+  -> curiosity (the agent seeks what its world model predicts worst) -> play (the agent
+  practises tasks). Curiosity needs no object detector and no task.
+- How, with parts we have: an ensemble of predictors (E24). CEM imagines plans as now, but scores
+  them by the ensemble's DISAGREEMENT along the plan, and executes the most uncertain one
+  (Plan2Explore, Sekar et al. 2020; disagreement, Pathak et al. 2019). New data -> retrain ->
+  the disagreement moves elsewhere.
+- Known trap: pure noise is always unpredictable and attracts forever ("noisy TV"). Disagreement
+  between models trained on the same data fades where more data doesn't help; "learning
+  progress" (Oudeyer) is the fuller fix.
+- Candidate one-change experiment: can curiosity replace the hand-made bias of (a)?
+
+## 5c. Viewing episodes (the learner's request)
+- Static path plots are unreadable for contact. Build a reusable viewer: an HTML page that plays
+  an episode push by push (play / pause / step forward and back / slider), drawing the pusher and
+  the T from the stored states, with the planner's imagined plan vs the real one, and the
+  critic's value, synced to the frame.
+
 ## 6. What changes in the agent
 - Encoder input grows (resolution, 2 shades or 2 colour channels for pusher and T). Likely the
   point where a CNN encoder and a GPU start to pay (MILESTONE-2, 5.3).
@@ -112,6 +131,19 @@ are not used), so its rotational inertia is slightly off. It is part of the benc
 - Success is about the T's pose, not the pusher's. With goal images, the pusher's position is in
   the goal picture too: DINO-WM requires "both agent and T" to match; the Diffusion Policy
   protocol ignores the agent. Decision in section 9.
+
+## 6b. Control interface (the learner's question)
+- Keep the benchmark's interface for now: a target position, tracked by a PD controller inside
+  the world. For the agent the controller is part of the world: its imperfections are learned
+  like any other physics, not hand-tuned (as long as it is stable and consistent).
+- Real servos (the SO-101's STS3215) track a position target continuously with their own
+  controller, with acceleration limits; they don't sprint and then wait. They also REPORT present
+  position, speed, load and current, so the interface is two-way: those readings can be fed to
+  the agent as proprioception (load as a coarse force sense), next to the touch experiment.
+- Muscles behave more like an adjustable spring (an equilibrium point plus a stiffness set by
+  co-contraction) than like pure force sources. So "target + stiffness" (variable impedance) is
+  the biology-like upgrade of position control, and a later one-change variant: let the agent
+  choose the PD stiffness as part of its action.
 
 ## 7. A touch sense (the learner's question; a later one-change experiment)
 - A virtual touch channel is easy here: pymunk reports contact points and impulses each
@@ -135,14 +167,16 @@ are not used), so its rotational inertia is slightly off. It is part of the benc
    own world class (fits our world interface; same physics). Either needs installing pymunk
    (and gym-pusht) from PyPI: your OK first.
 2. **Resolution:** 96 x 96 (the benchmark's), or 64 x 64 (a compromise), with a CNN encoder?
-   Claude's recommendation: 64 x 64 with a CNN (T bar about 4 px thick, pusher about 4 px across;
+   **DECIDED (learner, 2026-11-21): 64 x 64 with a CNN encoder.**
+   Reasoning: 64 x 64 with a CNN (T bar about 4 px thick, pusher about 4 px across;
    DINO-WM used 224, so resolution doesn't decide comparability). Then benchmark the M1 GPU on the
    CNN; if it doesn't pay, rent a cloud GPU.
 3. **Data:** the learner's principles (2026-11-21): efficient, scalable to the real world,
    realistic, and no distribution that causes later learning problems. Public datasets: only if
    cheaper than collecting (they are not: simulation data is nearly free, the connection is slow,
    and human demonstrations don't scale). Claude's recommendation: (a) object-directed
-   exploration for round 0 (random contact point and push direction, mixed about half and half
+   exploration for round 0 (**DECIDED, learner 2026-11-21: biased exploration, then play**)
+   (random contact point and push direction, mixed about half and half
    with free random moves; coverage checked before training), then (b) play. Curiosity-driven
    exploration as a later, more general upgrade.
 4. **Goal and success:** DINO-WM style (goal images reachable within 25 steps; success = both
