@@ -238,3 +238,26 @@ Questions and ideas that are NOT the current task. Write them here, then let go.
   like LeWM's history.
 - Open: if we switch, "still" must come from a WINDOW of z's in the goal and the critic.
   Try only when a world needs more than one push of history.
+
+## Active perception: looking to know, not to change the world (2026-11-22, learner + Claude)
+- The learner's observation: when information needed for success is missing, we act to get it
+  (eye and neck movements, touch, attending to a sense, moving closer). These actions change
+  what we KNOW, not (normally) the world. "A function any task can call" is a useful metaphor
+  for explaining this, NOT the mechanism: there is no separate looking module. The mechanism is
+  ordinary planning, over a state that includes the agent's knowledge.
+- What the mechanism needs, in our architecture:
+  1. Memory (a belief state): a latent that combines views over time (recurrent, state-space,
+     or attention over past frames). Without it a glance is forgotten at once.
+  2. The sensor's pose in the state and its moves in the action (pan, tilt): the predictor
+     learns "if I look there, I will see this", so a look's outcome can be imagined.
+  3. A planning objective under which knowing pays off. Either implicitly (a critic on belief
+     states learns that looking first reaches goals in fewer moves) or explicitly (the
+     planner's score rewards reduced uncertainty, e.g. ensemble disagreement, as in curiosity).
+     Looking emerges from the same planning loop when uncertainty blocks success.
+  - It needs the agent to estimate its own uncertainty honestly.
+  - Costs decide the means: a glance is almost free, walking over to look is not.
+- Division of labour: the encoder turns one view into a representation (unchanged); memory
+  accumulates knowledge; the planner chooses where to look because looking is an action with
+  a cost and an expected value.
+- First test bed: Push-T through a movable window (table larger than the view: find the T, keep
+  it in view, check the goal area). Real counterpart: a wrist camera on the SO-101.
