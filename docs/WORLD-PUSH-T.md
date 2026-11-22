@@ -54,10 +54,19 @@ are not used), so its rotational inertia is slightly off. It is part of the benc
 | goal | the fixed goal pose (256, 256, pi/4) | a goal state reachable within 25 steps from a random start |
 | goal given as | nothing (the policy is trained for that one goal) | a goal IMAGE |
 | learning | imitation of ~200 human demonstrations | world model from 18,500 noisy replays of expert demos; planning with MPC + CEM |
-| success | coverage > 0.95 | not stated in the paper (needs their code) |
+| success | coverage > 0.95 | from their code: distance of (pusher x, y, T x, y) to the goal's < 20 px AND T angle within 20 degrees |
 | episodes | fixed set of seeds (not checked) | 50 start/goal pairs |
 | results | DP is near the top of imitation methods (exact numbers not collected yet) | DINO-WM 0.90; IRIS 0.32; DreamerV3 0.30; TD-MPC2 0.00; gradient-descent planning 0.28, open-loop CEM 0.86 |
 
+- **DINO-WM's evaluation details, from their code** (`env/pusht/pusht_wrapper.py`,
+  `conf/plan_pusht.yaml`, `planning/`; read 2026-11-21):
+  - goals: a random validation trajectory and offset; the goal is the state 25 actions later
+    (5 planning steps x frameskip 5), replayed in the simulator; 50 evaluations (seed 99);
+  - actions relative (x 100 px), 5 actions per planning step; CEM 300 samples, top 30, 30
+    refinement steps, horizon 5; MPC executes 5 planning steps, then replans;
+  - **two privileges our agent will not have:** the CEM loop checks success in the REAL
+    environment at every refinement step and stops when it succeeds, and the MPC loop has no
+    cap: it replans until every episode succeeds. Their 0.90 is under these conditions.
 - **Our agent fits the DINO-WM protocol:** a world model plus a planner, reaching a goal
   image. That is the fair comparison.
 - DINO-WM's data size matters a lot: 200 trajectories 0.08, 1,000 0.48, 5,000 0.72, 18,500
@@ -196,3 +205,21 @@ are not used), so its rotational inertia is slightly off. It is part of the benc
 - DINO-WM's success threshold, action format and CEM settings for Push-T: in their code, not
   the paper.
 - Whether pymunk is fast enough for our data sizes and for true-physics swaps.
+
+## 11. Build log
+- 2026-11-21: `jepa/push_t.py` (the world: gym-pusht's physics through pymunk; our renderer, 64 x
+  64, 2 channels, 4x supersampled; relative actions up to 100 px; DINO-WM's success test; the
+  coverage test). `tests/test_push_t.py`: matches gym-pusht step by step over 240 actions with
+  contact (to 1e-6), T stops when untouched, render areas within 3%, coverage equal to gym's.
+  - Found and fixed: pymunk rotates a body about its centre of mass, so gym-pusht's state-setting
+    order (position, then angle) shifts the T when the angle isn't 0. Episodes keep gym's order
+    for parity; act() sets the angle first, so it lands exactly.
+  - act() from a fresh space vs a persistent episode: identical without contact, about 0.3 px
+    apart with contact (pymunk's solver caches).
+  - Speeds: render 840 frames/s; act 8,500 moves/s; episodes with rendering 850 moves/s.
+- `jepa/push_t_data.py`: object-directed explorer + coverage report. 100 episodes x 50 moves:
+  the T moves in 49% of moves (random moves: 6%); all 8 outline edges get pushed; the T visits
+  98% of the table (random: 59%); median T displacement per episode 171 px (random: 1 px).
+- `jepa/viewer.py`: the episode viewer (HTML; play, step, slider, the agent's own view,
+  optional plans and values). First page: `out/pusht_explore_viewer.html`.
+

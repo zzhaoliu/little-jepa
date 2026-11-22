@@ -1,6 +1,7 @@
 # Board: what I know, in one page
 
-Read this first after time away. MILESTONE-2.md closes the Two-Room world (summary, reflection,
+Read this first after time away. GOALS.md says what the project is for (the end product is
+the framework, the aim is personal capability). MILESTONE-2.md closes the Two-Room world (summary, reflection,
 lessons, open questions). MILESTONE-1.md explains the point-mass agent and the test
 toolkit slowly (TD critic with real numbers). docs/EXPERIMENTS.md is the full log (evidence); docs/IDEAS.md is the
 parking lot (not yet decided). This board holds only what is DECIDED or CONCLUDED, one line
@@ -22,8 +23,11 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   inner wall.
 - **Next world (learner, 2026-11-21): Push-T** (pushing a T-shaped block to a goal pose; a
   benchmark with published results). Draft spec with the benchmark's physics from its source
-  code: `docs/WORLD-PUSH-T.md`. Decisions pending (its section 9). Open questions carried
-  over: MILESTONE-2 Part 5.
+  code: `docs/WORLD-PUSH-T.md`. Decided: our own world class with gym-pusht's exact physics,
+  64x64 frames + CNN encoder, biased exploration then play, DINO-WM-style goal images as the
+  main test, touch later. Built (2026-11-21): the world (matches gym-pusht step by step), the
+  explorer (T moves in 49% of moves vs 6% random), the episode viewer. Next: the CNN encoder
+  and a GPU benchmark. Open questions carried over: MILESTONE-2 Part 5.
 - The history below is kept as it was written.
 
 - **Agent today:** pixels -> JEPA world model (retrained on its OWN episodes, 3 rounds) -> CEM
