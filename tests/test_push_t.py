@@ -95,4 +95,6 @@ def test_relative_actions():
     s = a.sample_states(5)
     move = np.array([[30.0, -20.0]] * 5)
     assert np.allclose(r.act(s, move), a.act(s, s[:, :2] + move))
-    assert np.allclose(r.act(s, move * 10), a.act(s, s[:, :2] + np.clip(move * 10, -100, 100)))   # clipped to the box
+    assert np.allclose(r.act(s, move * 10), a.act(s, np.clip(s[:, :2] + np.clip(move * 10, -100, 100), 0, 512)))   # clipped
+    edge = s.copy(); edge[:, 0] = 500
+    assert (r.act(edge, np.array([[100.0, 0]] * 5), ticks=200)[:, 0] <= 512 + 1e-6).all()   # stays on the table

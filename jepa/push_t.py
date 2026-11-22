@@ -6,11 +6,11 @@ is not pushed), frictionless contact, a kinematic circular pusher (radius 15) dr
 controller toward a target position, 10 physics ticks of 0.01 s per action (10 Hz).
 Checked against gym-pusht step by step in tests/test_push_t.py.
 
-State (N, 7), pixels and radians: [pusher x, y, pusher vx, vy, T x, T y, T angle].
+State (N, 7), world units (u; the table is 512 u; one pixel of the 64x64 view = 8 u) and radians: [pusher x, y, pusher vx, vy, T x, T y, T angle].
   (T x, y) is the T body's position as in gym-pusht (not its centre of mass).
-Action (N, 2): relative=True (default, as DINO-WM): a MOVE in pixels, each part in
-  [-REL, REL]; the pusher's target = its current position + the move. The agent sees only
-  pixels, so it can't name absolute coordinates. relative=False: the benchmark's absolute
+Action (N, 2): relative=True (default, as DINO-WM): a MOVE in world units, each part in
+  [-REL, REL]; the pusher's target = its current position + the move, clipped to the table.
+  The agent sees only pixels, so it can't name absolute coordinates. relative=False: the benchmark's absolute
   target position in [0, 512].
 Frames (N, 2, res, res), float32 in [0, 1]: channel 0 the pusher, channel 1 the T; each pixel
   is the covered fraction (supersampled), so sub-pixel motion shows. Row 0 = y near 0.
@@ -126,7 +126,11 @@ class PushTWorld:
         a = np.asarray(action, np.float64)
         if not self.relative:
             return a
-        return np.asarray(pusher_xy, np.float64) + np.clip(a, self.action_low, self.action_high)
+        # the pusher is kinematic: walls don't stop it. Keep its target on the table, as the
+        # benchmark's absolute targets in [0, 512] do (found 2026-11-22: without this the pusher
+        # left the table in 3.6% of exploration states).
+        tg = np.asarray(pusher_xy, np.float64) + np.clip(a, self.action_low, self.action_high)
+        return np.clip(tg, 0.0, SIZE)
 
     def act(self, state, action, ticks=TICKS):
         """From arbitrary states: hold each target for `ticks` ticks. A fresh space per row."""

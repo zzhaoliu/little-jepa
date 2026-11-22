@@ -47,6 +47,29 @@ sideways by friction.
 Also: both files compute the T's moment of inertia from the bar's vertices twice (the stem's
 are not used), so its rotational inertia is slightly off. It is part of the benchmark as is.
 
+## 2b. The dynamics, in our terms (from the code; 2026-11-22)
+Units: **world units** (u): the table is 512 u wide. One pixel of our 64 x 64 view = 8 u.
+Actions and states are in world units, not in the agent's pixels.
+
+1. **The pusher** is a disc (radius 15 u) with a position x and a velocity v. Each tick
+   (dt = 0.01 s), toward the target x*:
+   - a = 100 (x* - x) - 20 v;  v <- v + a dt;  x <- x + v dt.
+   - It is a spring (100) with a damper (20): damping ratio 20 / (2 sqrt(100)) = 1, "critically
+     damped", the fastest approach without overshoot. Natural rate sqrt(100) = 10 per second.
+   - From rest, one action (0.1 s = 10 ticks) covers only about 26-30% of the way to the
+     target: 1 - (1 + 1) e^-1 = 0.26 (measured: 68 of 230 u). The velocity carries over to the
+     next action. So the pusher HAS momentum: two frames (and the last move) are still needed to
+     see its state.
+   - It is kinematic: nothing pushes it back, and walls don't stop it. Our relative targets are
+     clipped to the table [0, 512] (bug found 2026-11-22: without it, the pusher left the table
+     in 3.6% of exploration states).
+2. **The T** is a rigid body moved only by contact. With damping 0 its velocity is wiped every
+   tick, so it has no momentum: each tick it moves just enough to stay out of the pusher's way
+   (quasi-static). Contact is frictionless: only the part of the pusher's motion along the
+   contact normal moves it. Walls (static) block it.
+3. **Action:** a move (dx, dy), each in [-100, 100] u; target = pusher position + move, clipped
+   to the table. Held for 10 ticks.
+
 ## 3. How others evaluate on it
 
 | | Diffusion Policy protocol | DINO-WM protocol |
@@ -110,8 +133,10 @@ are not used), so its rotational inertia is slightly off. It is part of the benc
      outline, plus noise): about half the records involve contact, no demonstrations;
    - (b) random data, then play (the E32 loop): the agent's own attempts make the contact data.
      Probably too little contact in round 0 to start from;
-   - (c) also train on the benchmark's public demonstrations: comparable with DINO-WM's data,
-     but a departure from "learn from own experience".
+   - (c) also train on the benchmark's public demonstrations. Learning from others' experience
+     is valuable (it saves collecting it); the deciding factor is cost. Here downloading over a
+     slow connection costs more than collecting in simulation, so not now. Where downloading
+     is cheaper than collecting, download (the learner's principle, 2026-11-22).
 
 ## 5b. Curiosity-driven exploration (later; the learner's interest)
 - Where it sits: random (no structure) -> object-directed (a human prior: "objects matter")
@@ -222,4 +247,26 @@ are not used), so its rotational inertia is slightly off. It is part of the benc
   98% of the table (random: 59%); median T displacement per episode 171 px (random: 1 px).
 - `jepa/viewer.py`: the episode viewer (HTML; play, step, slider, the agent's own view,
   optional plans and values). First page: `out/pusht_explore_viewer.html`.
+
+## 12. Open points raised by the learner (2026-11-22)
+1. **Goal = the T only** (proposed as the main test): a goal is a SET of world states (any
+   pusher position, the T at its pose), as real goals are ("an apple", any apple). The 0.95 /
+   20-degree threshold is a tolerance around one exact pose, not the goal itself. A route with
+   our recipe: the critic is trained with goals that describe only the T (goal moments' T pose,
+   pusher left out), so TD learns the minimum over the set by itself. DINO-WM's "pusher and T"
+   test kept as a secondary comparison. Abstract goals in general point to hierarchy.
+2. **Step budget:** to be set from data (e.g. how many moves a true-physics planner needs),
+   not guessed.
+3. **Channels:** our two channels (pusher, T) are a perfect segmentation, a privilege a camera
+   doesn't give. The alternative: render the benchmark's colours as RGB (3 channels). Only the
+   first convolution's cost grows with channels.
+4. **Network size:** start from a standard small CNN and search width and depth with learning
+   curves (enough capacity, no waste).
+5. **Latency:** in simulation the world waits for the agent; in reality it doesn't. A 10 Hz
+   loop needs planning under 100 ms, and the action acts on a world 100 ms older than the frame
+   it was planned from. To measure: single-agent planning time (M1, Jetson). A later variant:
+   one action of delay.
+6. **A larger world seen through a local window** (later rung): physics on states, rendering
+   only what the agent looks at, at finer resolution; partial observability brings memory and
+   choosing where to look. A wrist camera on the SO-101 is exactly this.
 
