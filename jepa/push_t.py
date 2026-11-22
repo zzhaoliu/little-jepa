@@ -12,8 +12,12 @@ Action (N, 2): relative=True (default, as DINO-WM): a MOVE in world units, each 
   [-REL, REL]; the pusher's target = its current position + the move, clipped to the table.
   The agent sees only pixels, so it can't name absolute coordinates. relative=False: the benchmark's absolute
   target position in [0, 512].
-Frames (N, 2, res, res), float32 in [0, 1]: channel 0 the pusher, channel 1 the T; each pixel
-  is the covered fraction (supersampled), so sub-pixel motion shows. Row 0 = y near 0.
+Frames: colour="rgb" (default, decided 2026-11-22): (N, 3, res, res), the benchmark's colours
+  (white table, RoyalBlue pusher, LightSlateGray T), float32 in [0, 1]. A camera-like image: the
+  agent must tell the objects apart itself. colour="masks": (N, 2, res, res), channel 0 the
+  pusher, channel 1 the T (a perfect segmentation: a privilege, kept for diagnosis).
+  Each pixel mixes colours by the covered fraction (4x4 sub-points per pixel), so sub-pixel
+  motion shows. Row 0 = y near 0.
 
 Two ways to run physics:
   - episodes (reset / respond / true_state): one persistent pymunk space per dot, exactly as
@@ -29,6 +33,7 @@ from pymunk import Vec2d
 SIZE, DT, TICKS, KP, KV = 512.0, 0.01, 10, 100.0, 20.0
 REL = 100.0                                                 # largest relative move per action (DINO-WM's action scale)
 RADIUS, SCALE, LENGTH = 15.0, 30.0, 4
+WHITE, BLUE, GREY = np.array([255, 255, 255]) / 255, np.array([65, 105, 225]) / 255, np.array([119, 136, 153]) / 255
 GOAL_POSE = np.array([256.0, 256.0, np.pi / 4])            # the benchmark's fixed goal (coverage protocol)
 BAR = [(-LENGTH * SCALE / 2, SCALE), (LENGTH * SCALE / 2, SCALE), (LENGTH * SCALE / 2, 0), (-LENGTH * SCALE / 2, 0)]
 STEM = [(-SCALE / 2, SCALE), (-SCALE / 2, LENGTH * SCALE), (SCALE / 2, LENGTH * SCALE), (SCALE / 2, SCALE)]
@@ -96,9 +101,10 @@ class PushTWorld:
     """Push-T with the agent-facing interface of the earlier worlds (reset / respond / render)."""
     ticks_per_act = TICKS
 
-    def __init__(self, seed=0, res=64, supersample=4, relative=True):
+    def __init__(self, seed=0, res=64, supersample=4, relative=True, colour="rgb"):
         self.rng = np.random.default_rng(seed)
-        self.res, self.ss, self.relative = res, supersample, relative
+        self.res, self.ss, self.relative, self.colour = res, supersample, relative, colour
+        self.channels = 3 if colour == "rgb" else 2
         lim = (-REL, REL) if relative else (0.0, SIZE)
         self.action_low = np.full(2, lim[0], np.float32)
         self.action_high = np.full(2, lim[1], np.float32)
@@ -147,7 +153,7 @@ class PushTWorld:
     # ---------- the body face (episodes; persistent spaces, as gym-pusht) ----------
     def reset(self, n=1, start=None):
         """Start n episodes. start: optional (n, 5) or (n, 7) states. As gym-pusht's reset: set
-        the state, then one physics tick of 0.01 s. -> frames (n, 2 [before, now], 2, res, res)."""
+        the state, then one physics tick of 0.01 s. -> frames (n, 2 [before, now], C, res, res)."""
         start = self.sample_states(n) if start is None else np.asarray(start, np.float64)
         if start.shape[1] == 5:
             start = np.hstack([start[:, :2], np.zeros((len(start), 2)), start[:, 2:]])
@@ -162,7 +168,7 @@ class PushTWorld:
         return np.stack([f, f], 1)
 
     def respond(self, action):
-        """One action per episode (target positions (n, 2)). -> frames (n, 2 [previous, now], 2, res, res)."""
+        """One action per episode (target positions (n, 2)). -> frames (n, 2 [previous, now], C, res, res)."""
         tg = self.target(self.true_state()[:, :2], action)
         for (space, pusher, tee), a in zip(self._bodies, tg):
             _ticks(space, pusher, a, TICKS)
@@ -176,9 +182,9 @@ class PushTWorld:
 
     # ---------- rendering ----------
     def render(self, state, batch=64):
-        """state (N, 7) -> frames (N, 2, res, res) float32: covered fraction per pixel."""
+        """state (N, 7) -> frames (N, C, res, res) float32 (C = 3 rgb, 2 masks)."""
         state = np.asarray(state, np.float64)
-        out = np.empty((len(state), 2, self.res, self.res), np.float32)
+        out = np.empty((len(state), self.channels, self.res, self.res), np.float32)
         r, ss = self.res, self.ss
         for b in range(0, len(state), batch):
             s = state[b:b + batch]
@@ -190,8 +196,13 @@ class PushTWorld:
             lx, ly = c * dx + si * dy, -si * dx + c * dy
             bar = (np.abs(lx) <= LENGTH * SCALE / 2) & (ly >= 0) & (ly <= SCALE)
             stem = (np.abs(lx) <= SCALE / 2) & (ly >= SCALE) & (ly <= LENGTH * SCALE)
-            for ch, m in enumerate([pusher, bar | stem]):
-                out[b:b + batch, ch] = m.reshape(len(s), r, ss, r, ss).mean((2, 4))
+            fp = pusher.reshape(len(s), r, ss, r, ss).mean((2, 4))
+            ft = (bar | stem).reshape(len(s), r, ss, r, ss).mean((2, 4))
+            if self.colour == "rgb":                           # the two never overlap (contact only)
+                for ch in range(3):
+                    out[b:b + batch, ch] = WHITE[ch] * (1 - fp - ft) + BLUE[ch] * fp + GREY[ch] * ft
+            else:
+                out[b:b + batch, 0], out[b:b + batch, 1] = fp, ft
         return out
 
 

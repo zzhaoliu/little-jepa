@@ -25,6 +25,32 @@ class Encoder(torch.nn.Module):
         return self.net(torch.cat([frames.flatten(1), prev_push], dim=1))  # (N, 2*res*res + 2) -> (N, D)
 
 
+class CNNEncoder(torch.nn.Module):
+    """observation -> z, for image worlds (Push-T, 2026-11-22).
+    frames (N, 2, C, H, W) [before, now] + prev_push (N, 2) -> z (N, D).
+
+    The two frames are stacked along the channels (2C in). Four convolutions, each halving the
+    image (kernel 4, stride 2): 64 -> 32 -> 16 -> 8 -> 4, with `width` x (1, 2, 4, 8) channels
+    (the shape DreamerV3 uses for 64x64; width is a knob, to be searched with learning curves).
+    Then flatten, append the push, and an MLP to z. A convolution uses the same small filter
+    everywhere: a shape looks the same wherever it is, which an MLP must learn per position."""
+
+    def __init__(self, C=3, D=16, width=32, hidden=256, action_dim=2, res=64):
+        super().__init__()
+        layers, c_in = [], 2 * C
+        for k in (1, 2, 4, 8):
+            layers += [torch.nn.Conv2d(c_in, width * k, 4, stride=2, padding=1), torch.nn.ReLU()]
+            c_in = width * k
+        self.conv = torch.nn.Sequential(*layers)
+        flat = c_in * (res // 16) ** 2
+        self.head = torch.nn.Sequential(torch.nn.Linear(flat + action_dim, hidden), torch.nn.ReLU(),
+                                        torch.nn.Linear(hidden, D))
+
+    def forward(self, frames, prev_push):
+        x = frames.flatten(1, 2)                                            # (N, 2C, H, W)
+        return self.head(torch.cat([self.conv(x).flatten(1), prev_push], dim=1))
+
+
 class Predictor(torch.nn.Module):
     """(z, push) -> z_next.   z (N, D), push (N, 2) -> z_next (N, D). Never sees frames."""
 

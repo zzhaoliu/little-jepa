@@ -40,13 +40,13 @@ def outline_point(rng, tee_pose):
 
 
 def explore(world, n_episodes, length=50, p_poke=0.5, seed=0):
-    """-> dict(states (E, L+1, 7), actions (E, L, 2), frames uint8 (E, L+1, 2, res, res),
+    """-> dict(states (E, L+1, 7), actions (E, L, 2), frames uint8 (E, L+1, C, res, res),
     edge (E, L) = outline edge being poked (-1 = free), phase (E, L): 0 free, 1 approach, 2 push)."""
     rng = np.random.default_rng(seed)
     frames = world.reset(n_episodes)
     E, L = n_episodes, length
     S = np.empty((E, L + 1, 7)); A = np.empty((E, L, 2))
-    F = np.empty((E, L + 1, 2, world.res, world.res), np.uint8)
+    F = np.empty((E, L + 1, world.channels, world.res, world.res), np.uint8)
     edge = np.full((E, L), -1); phase = np.zeros((E, L), int)
     S[:, 0] = world.true_state(); F[:, 0] = np.round(frames[:, 1] * 255)
     # per-episode segment state
@@ -75,6 +75,7 @@ def explore(world, n_episodes, length=50, p_poke=0.5, seed=0):
                 a[e] = push_dir[e] * rng.uniform(20, REL)
             edge[e, t], phase[e, t] = (k_edge[e] if mode[e] else -1), mode[e]
             left[e] -= 1
+        a = np.clip(a, world.action_low, world.action_high)    # store the move the world applies
         frames = world.respond(a)
         A[:, t] = a; S[:, t + 1] = world.true_state(); F[:, t + 1] = np.round(frames[:, 1] * 255)
     return dict(states=S, actions=A, frames=F, edge=edge, phase=phase)
@@ -106,3 +107,23 @@ def coverage_report(d):
                  f"T angle spread: {np.histogram(np.mod(S[..., 6], 2 * np.pi), 8, (0, 2 * np.pi))[0].min() / S[..., 6].size * 8:.2f} "
                  f"(min bin / uniform)")
     return "\n".join(lines), dict(moved=float(moved.mean()))
+
+
+MOVE_SCALE = 100.0                                           # the agent sees moves / 100: each part in [-1, 1]
+
+
+def windows(data, batch_size, P=2, rng=None):
+    """Endless batches of records cut from trajectories: P+1 consecutive frames and the P moves
+    between them. -> (frames float32 (B, P+1, C, H, W) in [0, 1], moves (B, P, 2) / MOVE_SCALE).
+    data: dict with frames uint8 (E, L+1, C, H, W) and actions (E, L, 2) (one dict or a list)."""
+    rng = rng if rng is not None else np.random.default_rng(0)
+    parts = data if isinstance(data, list) else [data]
+    sizes = np.array([d["actions"].shape[0] * (d["actions"].shape[1] - P + 1) for d in parts], float)
+    while True:
+        frames, moves = [], []
+        for k in rng.choice(len(parts), batch_size, p=sizes / sizes.sum()):
+            d = parts[k]
+            e = rng.integers(d["actions"].shape[0]); t = rng.integers(d["actions"].shape[1] - P + 1)
+            frames.append(d["frames"][e, t:t + P + 1]); moves.append(d["actions"][e, t:t + P])
+        yield (np.stack(frames).astype(np.float32) / 255.0, np.stack(moves).astype(np.float32) / MOVE_SCALE)
+

@@ -26,8 +26,9 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   code: `docs/WORLD-PUSH-T.md`. Decided: our own world class with gym-pusht's exact physics,
   64x64 frames + CNN encoder, biased exploration then play, DINO-WM-style goal images as the
   main test, touch later. Built (2026-11-21): the world (matches gym-pusht step by step), the
-  explorer (T moves in 49% of moves vs 6% random), the episode viewer. Next: the CNN encoder
-  and a GPU benchmark. Open questions carried over: MILESTONE-2 Part 5.
+  explorer (T moves in 49% of moves vs 6% random), the episode viewer, RGB frames, the CNN
+  encoder. GPU benchmark: the M1 CPU is no use for the CNN (0.6-1.4 s per step); the M1 GPU in
+  half precision about 1 h per world model (width 16). Compute decision pending (cloud GPU?). Open questions carried over: MILESTONE-2 Part 5.
 - The history below is kept as it was written.
 
 - **Agent today:** pixels -> JEPA world model (retrained on its OWN episodes, 3 rounds) -> CEM

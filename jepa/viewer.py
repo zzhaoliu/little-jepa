@@ -8,7 +8,7 @@ write_episodes(path, episodes, title)
   episodes: list of dicts with
     states  (T+1, 7)   [pusher x, y, vx, vy, T x, T y, T angle]   (required)
     actions (T, 2)     relative moves (drawn as the pusher's target)  (optional)
-    frames  (T+1, 2, r, r) uint8 or float in [0, 1]   the agent's view   (optional)
+    frames  (T+1, C, r, r) uint8 or float in [0, 1]; C = 3 (rgb) or 2 (masks)   the agent's view   (optional)
     goal    (7,)       goal state: drawn as a green outline (and a pale pusher)   (optional)
     plans   (T, H, 2)  imagined pusher positions of the chosen plan, per step   (optional)
     values  (T,)       e.g. the critic's value at each step   (optional)
@@ -32,7 +32,7 @@ def _enc(ep):
         f = np.asarray(ep["frames"])
         if f.dtype != np.uint8:
             f = np.round(np.clip(f, 0, 1) * 255).astype(np.uint8)
-        out["res"] = int(f.shape[-1])
+        out["res"] = int(f.shape[-1]); out["ch"] = int(f.shape[-3])
         out["frames"] = base64.b64encode(f.tobytes()).decode()
     return out
 
@@ -74,7 +74,7 @@ input[type=range] { width:320px; max-width:100%; }
   <canvas id="world" width="512" height="512"></canvas>
   <div>
     <canvas id="view" width="256" height="256"></canvas>
-    <div class="muted">what the agent sees (blue: pusher channel, grey: T channel)</div>
+    <div class="muted">what the agent sees (64 x 64)</div>
     <p class="info" id="info"></p>
     <canvas id="vals" width="256" height="90"></canvas>
     <div class="muted" id="valnote"></div>
@@ -119,9 +119,12 @@ function draw() {
     W.setLineDash([4, 4]); W.beginPath(); W.moveTo(s[0], Y(s[1])); W.lineTo(x, y); W.stroke(); W.setLineDash([]); }
   // the agent's view
   V.clearRect(0, 0, 256, 256);
-  if (frames) { const r = e.res, n = r * r, off = t * 2 * n, img = V.createImageData(r, r);
-    for (let i = 0; i < n; i++) { const p = frames[off + i], q = frames[off + n + i], row = r - 1 - Math.floor(i / r), col = i % r, j = (row * r + col) * 4;
-      img.data[j] = 255 - 0.82 * p - 0.55 * q; img.data[j + 1] = 255 - 0.56 * p - 0.5 * q; img.data[j + 2] = 255 - 0.16 * p - 0.42 * q; img.data[j + 3] = 255; }
+  if (frames) { const r = e.res, n = r * r, C = e.ch || 2, off = t * C * n, img = V.createImageData(r, r);
+    for (let i = 0; i < n; i++) { const row = r - 1 - Math.floor(i / r), col = i % r, j = (row * r + col) * 4;
+      if (C === 3) { img.data[j] = frames[off + i]; img.data[j + 1] = frames[off + n + i]; img.data[j + 2] = frames[off + 2 * n + i]; }
+      else { const p = frames[off + i], q = frames[off + n + i];
+        img.data[j] = 255 - 0.82 * p - 0.55 * q; img.data[j + 1] = 255 - 0.56 * p - 0.5 * q; img.data[j + 2] = 255 - 0.16 * p - 0.42 * q; }
+      img.data[j + 3] = 255; }
     const tmp = document.createElement('canvas'); tmp.width = r; tmp.height = r; tmp.getContext('2d').putImageData(img, 0, 0);
     V.imageSmoothingEnabled = false; V.drawImage(tmp, 0, 0, 256, 256); }
   const moved = t > 0 ? Math.hypot(s[4] - S[t - 1][4], s[5] - S[t - 1][5]) : 0;

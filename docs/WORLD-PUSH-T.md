@@ -269,4 +269,19 @@ Actions and states are in world units, not in the agent's pixels.
 6. **A larger world seen through a local window** (later rung): physics on states, rendering
    only what the agent looks at, at finer resolution; partial observability brings memory and
    choosing where to look. A wrist camera on the SO-101 is exactly this.
+- 2026-11-22: pusher target clipped to the table (bug: it left the table in 3.6% of states;
+  the pusher is kinematic, walls don't stop it). Explorer stores the move the world applied.
+- RGB frames (decided): the benchmark's colours, 3 channels; masks kept as an option.
+- `CNNEncoder` (jepa/brain.py): 2 frames stacked (6 channels), 4 convolutions halving the image
+  (64 -> 4) with width x (1, 2, 4, 8) channels, then the push and an MLP to z.
+  `push_t_data.windows`: training batches cut from trajectories (moves / 100).
+- **Compute benchmark** (`experiments/profile_cnn.py`, `out/profile_cnn.txt`; batch 256):
+
+  | encoder | M1 CPU (1 / 4 threads) | M1 GPU | M1 GPU, half precision |
+  |---|---|---|---|
+  | width 16 (0.7M params) | 640 / 590 ms per step | 150 ms | 68 ms (48k steps: about 55 min) |
+  | width 32 (1.75M params) | 1,440 / 1,380 ms | 250 ms | 152 ms (about 2 h) |
+
+  The M1 CPU is no use for this network. The M1 GPU with half precision makes one world model
+  in about an hour (width 16), one at a time. A 5-seed experiment: about 5 h before planning.
 
