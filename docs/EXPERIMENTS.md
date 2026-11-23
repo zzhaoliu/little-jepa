@@ -2731,7 +2731,23 @@ the number of 1s still to pay = pushes until arrival.
    curve cannot see this. Added to `jepa/diagnostics.py`: `input_sensitivity` (z with the move
    zeroed, z with the frames shuffled; needs no true state) and `state_probe` (linear and MLP
    readout of the true state; simulation only). Both run on every world model from now on.
-6. **Proposed fix (one change; for the learner to decide):** remove the previous move from the
-   encoder's input (frames only). The shortcut is then impossible: the next z can only come from
-   frames. Known risk: a velocity-only latent (E1 at small SIGReg weight), since the pusher's
-   velocity is predictable from (velocity, move); the probe will show it.
+6. **Why the frames were ignored (checked 2026-11-23, after the learner's questions):**
+   - **The CNN path was dead.** Share of conv units that never fire on 400 held-out inputs, layer
+     by layer: 68% / 97% / **100%** / 95%. The final conv features are constant (std across inputs
+     0.0000), so no image information can reach z. With ReLU, no normalisation, lr 1e-3 and half
+     precision without loss scaling, units died, and the move was the only input left.
+   - **The architecture CAN carry position:** the same CNN trained supervised (frames + move ->
+     true state, lr 3e-4, full precision, 3k steps) reaches held-out R^2 0.96 for the T position
+     (error 23 u, about 3 pixels), 0.96-0.97 for the angle (error 7 degrees), 0.99 for pusher
+     velocity, 0.70 for pusher position (still rising). Strided convolutions don't lose position.
+   - **SIGReg saw the problem, at this batch size:** its value on a true Gaussian sample is 0.008
+     (batch 128), 0.002 (512), 0.0005 (2048). E46's z scored about 0.06, 30x the noise floor at its
+     batch (512 latents); a random 2-D sheet in 16-D scores about 0.10. So the regulariser flagged
+     a low-dimensional z, but with the image path dead nothing could fix it.
+7. **Proposed next step (for the learner):** a bring-up baseline built from standard practice,
+   each choice checked, before any one-change experiment (there is no working baseline in this
+   world yet): single-frame encoder (no move input: the shortcut becomes impossible by
+   construction), predictor with a short history for velocity, normalised conv blocks with SiLU,
+   no normalisation on z, lr 3e-4, gradient clipping, full precision until half precision is shown
+   to match, and training checks (dead units, gradient norms, SIGReg vs its noise floor,
+   input_sensitivity, state_probe).
