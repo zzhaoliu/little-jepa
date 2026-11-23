@@ -288,4 +288,15 @@ Actions and states are in world units, not in the agent's pixels.
 
   The M1 CPU is no use for this network. The M1 GPU with half precision makes one world model
   in about an hour (width 16), one at a time. A 5-seed experiment: about 5 h before planning.
+- 2026-11-23: **bring-up baseline** (`jepa/wm.py`, `experiments/pusht_bringup.py`; E46 diagnosis):
+  single-frame encoder z_t = E(o_t) (GroupNorm + SiLU conv blocks, no norm on z), residual
+  predictor z^_{t+1} = z_t + MLP(z_{t-1}, z_t, a_{t-1}, a_t), Adam 3e-4, clip 1, full precision,
+  lam 1, batch 256 windows (768 latents per SIGReg). New checks: `latent_shape` (dimensions used;
+  SIGReg / noise floor), units never active per conv layer, gradient sizes, clip rate.
+  - 3k steps (7.5 min): overfit one batch OK (x556); training healthy (clip only at the start;
+    never-active units 33/8/0/0%, E46 68/97/100/95% dead); SIGReg 40x -> 9.6x its floor;
+    frames matter (shuffling moves z by 1.35 spreads); z uses 9.3 of 16 dimensions.
+  - Probe (held-out, linear / MLP R^2): T position 0.85-0.86 / 0.87-0.89; pusher position
+    0.19-0.26 / 0.66-0.74; **T angle about 0**; e_10 still 0.8-1.0.
+  - Running: 30k steps with the probe every 5k, to see whether the angle appears.
 
