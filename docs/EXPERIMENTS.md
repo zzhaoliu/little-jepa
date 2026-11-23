@@ -2799,3 +2799,30 @@ the number of 1s still to pay = pushes until arrival.
      latent) is the natural candidate here too.
    - Next (learner's choice): read DINO-WM, PLDM, I-JEPA/V-JEPA and LeJEPA before building (d)
      and/or (c); in particular how SIGReg applies to spatial latents.
+
+## E48. LeWM's latent (D 192, BatchNorm projector, 1024 directions, lam 0.1) and the first planning evaluation (looks, seed 0, 2026-11-23) `experiments/pusht_angle.py lewm_latent`, `pusht_eval.py`
+
+1. **Question** (after reading LeWM, whose latent encodes the T angle, MLP probe r 0.990): is our
+   latent too small? LeWM uses D = 192 and finds performance saturating only above ~184; ours was
+   16, inherited from the point mass and never checked.
+2. **Change (one, "LeWM's latent"):** D 192; encoder head Linear -> BatchNorm(2048) -> GELU ->
+   Linear (LeWM's projector); SIGReg with 1024 directions, lam 0.1. Everything else as the bring-up
+   (64 px CNN, history-2 residual MLP predictor, 30k exploration moves, 10k steps).
+3. **Planning evaluation built** (`jepa/plan_eval.py`, LeWM's protocol: 50 held-out tasks, goal 25
+   moves after the start, start not already a success; MPC + CEM 300 x 30 rounds, top 30, horizon
+   25, execute 5, budget 50; cost on the last imagined latent vs E(goal frame)).
+4. **Results:**
+
+   | model | angle error (probe) | T position R^2 | pusher position R^2 | e_10 | dims used | success (DINO-WM test) | T only |
+   |---|---|---|---|---|---|---|---|
+   | bring-up, D 16, 30k steps | none | 0.81-0.82 | 0.97-0.98 | 0.15 | 9.5 of 16 | 2% | 16% |
+   | LeWM's latent, D 192, 10k steps | 88 deg (none) | 0.86-0.87 | 0.99 | 0.08 | 5.5 of 192 | 2% | 12% |
+
+   - **The latent size is not the cause.** With D 192 the angle is still absent, and z uses only
+     5.5 dimensions (SIGReg about 20x its floor): a bigger space was not filled.
+   - Planning fails either way (the T ends a median 43-60 u and 26-31 degrees from the goal):
+     without the angle, goals that need turning can't be planned.
+5. **LeWM differences still untested:** data (20,000 expert episodes, about 3.9M frames, the T
+   pushed and turned on purpose, vs our 30k exploration moves where a moved T turns a median 3.5
+   degrees), frameskip 5, a transformer predictor with AdaLN, ViT at 224 px, training length.
+

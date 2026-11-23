@@ -42,7 +42,11 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   **E47:** neither the SIGReg weight (0.1 collapses, 10 loses the pusher) nor more contact data
   brings the angle in. An MLP on TRUE states learns contact dynamics only slowly and roughly
   (100k steps: 10-move T error 27 u). Candidates left: masked prediction in each frame, a spatial
-  latent (DINO-WM), a task signal into the encoder. Next: read the papers before building.
+  latent (DINO-WM), a task signal into the encoder. Read LeWM (our closest relative: from pixels,
+  SIGReg, one vector per frame; Push-T 96%; its latent HAS the angle). **E48:** LeWM's latent
+  (D 192, BatchNorm projector) still lacks the angle (z uses 5.5 of 192 dims). Planning eval built
+  (LeWM's protocol): **2% success (T only 12-16%)** for both models. LeWM differences left: data
+  (100x, expert), frameskip 5, transformer predictor, resolution, training length.
   Open questions carried over: MILESTONE-2 Part 5.
 - The history below is kept as it was written.
 

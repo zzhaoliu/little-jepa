@@ -40,7 +40,7 @@ Larger choices than the settings below: changing one changes what the module can
 | data source | random states + random pushes | `data_maker` | partly (E26, E32: own episodes added) | play helped at 3k (77 -> 92.8); not rechecked at 48k |
 | SIGReg weight λ | 1.0 | `Agent(lam=)` | old (E1, point mass, probe only) | 0 collapses, 10+ blurs position |
 | SIGReg directions | 64 per step | `Agent(n_dirs=)` | never | |
-| latent size D | 16 | experiment scripts | never | |
+| latent size D | 16 | experiment scripts | never (Push-T: D 192 with LeWM's projector being tested, 2026-11-23) | LeWM: saturates above ~184 on Push-T |
 | encoder | MLP, 1 hidden layer of 256 | jepa/brain.py | old (E41, at 3k) | 1024 changed nothing |
 | predictor | MLP, 1 hidden layer of 128 | jepa/brain.py | old (E41, at 3k) | 512 gave +11 reached at 3k; not rechecked at 48k |
 | depth (layers) | 1 hidden layer each | jepa/brain.py | never | |

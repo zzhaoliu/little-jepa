@@ -97,6 +97,24 @@ Actions and states are in world units, not in the agent's pixels.
 - DINO-WM uses frozen DINOv2 features at 224 x 224 and a 19M-parameter ViT predictor, on a GPU.
   Ours is far smaller. Matching 0.90 is not the aim at first; understanding where we stand is.
 
+## 3b. LeWM: our closest relative and main comparison (read 2026-11-23)
+LeWorldModel (Maes, Le Lidec, Scieur, LeCun, Balestriero; arXiv 2603.19312; code lucas-maes/le-wm):
+end-to-end from pixels, SIGReg, no stop-gradient, one vector per frame, CEM planning on latent
+distance. Push-T 96% (DINO-WM 92%, PLDM 78%; independent re-evaluations 89-92%). Its latent encodes
+the block angle (MLP probe r 0.990, linear 0.902).
+
+| | LeWM | ours (bring-up) |
+|---|---|---|
+| data | 20,000 expert episodes, ~196 steps (about 3.9M frames) | 30k exploration moves |
+| latent | CLS of a ViT-tiny (224 px, patch 14), then Linear 192->2048, BatchNorm, GELU, Linear -> 192; D = 192 (saturates above ~184) | CNN at 64 px, D = 16 |
+| SIGReg | 1024 directions, lam 0.09-0.1, 128 samples per time step | 64 directions, lam 1 |
+| predictor | transformer, 6 layers, ~10M weights, history 3, action by AdaLN-zero, frameskip 5 | residual MLP, history 2, one action per step |
+| training | AdamW 5e-5, clip 1, bf16, batch 128, 10 or 100 epochs | Adam 3e-4, clip 1, fp32, batch 256 |
+| planning | CEM 300 x 30 rounds, top 30, horizon 5 blocks = 25 moves, cost on the last latent; goal 25 moves ahead on the same trajectory; budget 50; 50 episodes x 3 seeds | same protocol (jepa/plan_eval.py) |
+
+Stated limitations: short horizons; needs data with coverage; SIGReg weaker in simple, low-dimensional
+worlds (Two-Room: LeWM trails PLDM and DINO-WM); needs action labels.
+
 ## 4. Our world (proposed)
 1. **Physics: use the benchmark's own code, not a re-implementation.** Either wrap
    gym-pusht, or use pymunk with exactly its constants. A re-implementation of polygon
@@ -306,4 +324,11 @@ Actions and states are in world units, not in the agent's pixels.
     angle -0.01 / -0.04 (also cos 2a, sin 2a about 0: not a 180-degree confusion); head hidden and z
     the same. The CNN never learned it. Supervised, the same CNN does (R^2 0.97). So: not capacity,
     not compression into z, not training length: **the objective gives no reason to encode it.**
+- 2026-11-23: **planning evaluation** (`jepa/plan_eval.py`, `experiments/pusht_eval.py`; LeWM's
+  protocol): 50 tasks from held-out exploration trajectories (seed 4242), goal 25 moves after the
+  start, start not already a success (between start and goal the T moves a median 103 u and turns
+  39 degrees); MPC + CEM (300 x 30 rounds, top 30, horizon 25, execute 5, budget 50), cost
+  ||z^_{t+25} - E(o_goal)||^2. 44 s per evaluation on the M1.
+  - **Bring-up model (30k steps, D 16): 2% success (DINO-WM test), 16% T only**; the T ends a
+    median 43 u and 26 degrees from its goal.
 

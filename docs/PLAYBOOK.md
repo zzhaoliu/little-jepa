@@ -75,6 +75,12 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
    it can't, the self-supervised version won't. *Why:* E46 diagnosis (the CNN reaches R^2 0.96
    for the T position supervised).
 5. **Overfit one small batch**: the loss must fall far. *How:* pusht_bringup.py step 1.
+5b. **Size the latent and the network at bring-up, not after a failure.** A lower bound from the
+   world (the state's dimension), prior art for the starting point (LeWM: D 192, saturating above
+   ~184 on Push-T), then a short sweep (e.g. D 16 / 64 / 192 / 512) judged by the state probe;
+   pick the knee. *Why:* D = 16 was inherited from the point mass and never checked (KNOBS said
+   "never"); "z uses 9.5 of 16 dimensions" looked like spare capacity but isn't a capacity test
+   under SIGReg.
 6. **Training health while it runs**: units never active per layer, gradient size per module
    and how often clipping fires, SIGReg against its noise floor, z spread.
 7. **Is the latent about the world?** Sensitivity to the frames (shuffle them: z must change),

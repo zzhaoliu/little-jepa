@@ -33,3 +33,29 @@ def test_latent_shape():
     sheet = np.tanh(a @ rng.normal(size=(2, 16)) * 2)          # a curved 2-D sheet in 16-D
     s = latent_shape(sheet)
     assert s["participation"] < 4 and s["sigreg_over_floor"] > 10
+
+
+def test_bn_head_and_eval_mode():
+    torch.manual_seed(0)
+    wm = WorldModel(D=32, width=8, head="bn", head_hidden=64, n_dirs=128)
+    f, m = torch.rand(4, 3, 3, 64, 64), torch.rand(4, 2, 2) * 2 - 1
+    assert np.isfinite(wm.step(f, m)["loss"])
+    wm.k_step_error(torch.rand(2, 6, 3, 64, 64), torch.rand(2, 5, 2))
+    assert not wm.enc.training                                # checks run in eval mode
+    wm.step(f, m); assert wm.enc.training
+
+
+def test_plan_eval_runs_small():
+    from jepa.plan_eval import make_tasks, evaluate, cem
+    import jepa.plan_eval as pe
+    tasks = make_tasks(n=2, seed=7)
+    assert len(tasks["start"]) == 2 and tasks["goal_frame"].dtype == np.uint8
+    wm = WorldModel(D=8, width=8)
+    old = (pe.BUDGET, pe.EXEC); pe.BUDGET, pe.EXEC = 2, 1
+    try:
+        orig = pe.cem
+        pe.cem = lambda *a, **k: orig(*a, samples=8, elites=2, rounds=2, horizon=3)
+        r = evaluate(wm, tasks, verbose=False)
+    finally:
+        pe.BUDGET, pe.EXEC = old; pe.cem = orig
+    assert 0 <= r["success_latched"] <= 1

@@ -2,6 +2,8 @@
 baseline (jepa/wm.py, lam 1, 50% pokes), 10k steps each, seed 0. Look (no rule): the angle probe.
   lam0.1, lam10   SIGReg weight (more pressure to spread information may pull the angle in)
   poke90          data: 90% of segments are pokes (more T motion, which depends on the angle)
+  lewm_latent     LeWM's latent (2026-11-23): D 192, BatchNorm projector (2048) before z, 1024
+                  SIGReg directions, lam 0.1
 Probe at 5k and 10k: held-out MLP R^2 for pusher xy, T xy, cos/sin angle, and the mean angle
 error in degrees (an encoder without the angle: about 90 degrees, the error of guessing).
 Run: PYTHONPATH=. python experiments/pusht_angle.py VARIANT  -> out/pusht_angle_VARIANT.txt"""
@@ -12,7 +14,8 @@ from jepa.push_t_data import windows, explore, coverage_report, MOVE_SCALE
 from jepa.diagnostics import state_probe
 
 V = sys.argv[1]; STEPS = 10000
-lam = {"lam0.1": 0.1, "lam10": 10.0}.get(V, 1.0)
+lam = {"lam0.1": 0.1, "lam10": 10.0, "lewm_latent": 0.1}.get(V, 1.0)
+CFG = dict(D=192, head="bn", head_hidden=2048, n_dirs=1024) if V == "lewm_latent" else dict(D=16)
 dev = "mps" if torch.backends.mps.is_available() else "cpu"
 if V == "poke90":
     path = "out/cache/pusht/explore_poke90_s0.npz"
@@ -30,6 +33,7 @@ hf, hm = T(he["frames"][:200] / 255.0), T(he["actions"][:200] / MOVE_SCALE)
 
 def zs(d, n, seed):
     rng = np.random.default_rng(seed); E, L1 = d["frames"].shape[:2]; e, t = rng.integers(E, size=n), rng.integers(L1, size=n)
+    wm.train_mode(False)
     with torch.no_grad():
         z = torch.cat([wm.enc(T(d["frames"][e[k:k + 500], t[k:k + 500]] / 255.0)) for k in range(0, n, 500)]).cpu().numpy()
     s = d["states"][e, t]
@@ -42,7 +46,7 @@ def probe():
     # angle error in degrees from an MLP probe of (cos, sin)
     import torch as _t
     _t.manual_seed(0)
-    net = _t.nn.Sequential(_t.nn.Linear(16, 256), _t.nn.ReLU(), _t.nn.Linear(256, 256), _t.nn.ReLU(), _t.nn.Linear(256, 2))
+    net = _t.nn.Sequential(_t.nn.Linear(zt.shape[1], 256), _t.nn.ReLU(), _t.nn.Linear(256, 256), _t.nn.ReLU(), _t.nn.Linear(256, 2))
     opt = _t.optim.Adam(net.parameters(), 1e-3); X, Y = _t.from_numpy(zt), _t.from_numpy(yt[:, 4:6].astype(np.float32))
     for _ in range(2000):
         k = _t.randint(0, len(X), (256,)); loss = ((net(X[k]) - Y[k]) ** 2).mean(); opt.zero_grad(); loss.backward(); opt.step()
@@ -51,7 +55,7 @@ def probe():
     return " | ".join(f"{k} {v[1]:.2f}" for k, v in pr.items()) + f" | angle error {err:.0f} deg"
 
 torch.manual_seed(0)
-wm = WorldModel(lam=lam, device=dev)
+wm = WorldModel(lam=lam, device=dev, **CFG)
 it = windows(tr, 256, rng=np.random.default_rng(0))
 log, t0 = [], time.time()
 for s in range(1, STEPS + 1):
@@ -64,3 +68,4 @@ for s in range(1, STEPS + 1):
         say(f"step {s}: mse {L['mse']:.5f} sigreg {L['sigreg']:.4f} | e1 {e1:.4f} e10 {e10:.4f} | dims used {sh['participation']:.1f} | "
             f"probe MLP R2: {probe()} | {time.time() - t0:.0f}s")
 open(f"out/pusht_angle_{V}.txt", "w").write("\n".join(lines) + "\n")
+torch.save(dict(enc=wm.enc.state_dict(), pred=wm.pred.state_dict()), f"out/cache/pusht/angle_{V}_seed0.pt")

@@ -33,14 +33,17 @@ class FrameEncoder(torch.nn.Module):
     """o_t (N, C, 64, 64) -> z_t (N, D). Four stride-2 conv blocks (64 -> 4), width x (1, 2, 4, 8)
     channels, then flatten -> Linear -> LayerNorm -> SiLU -> Linear -> z (no norm on z)."""
 
-    def __init__(self, C=3, D=16, width=16, hidden=256, res=64):
+    def __init__(self, C=3, D=16, width=16, hidden=256, res=64, head="ln"):
+        """head="ln": Linear -> LayerNorm -> SiLU -> Linear (bring-up). head="bn": LeWM's projector,
+        Linear -> BatchNorm1d -> GELU -> Linear (2026-11-23; LeWM found LayerNorm at the encoder's
+        output keeps SIGReg from working). Either way nothing normalises z itself."""
         super().__init__()
         layers, c = [], C
         for k in (1, 2, 4, 8):
             layers += conv_block(c, width * k); c = width * k
         self.conv = torch.nn.Sequential(*layers)
-        self.head = torch.nn.Sequential(torch.nn.Linear(c * (res // 16) ** 2, hidden), torch.nn.LayerNorm(hidden),
-                                        torch.nn.SiLU(), torch.nn.Linear(hidden, D))
+        norm, act = (torch.nn.LayerNorm(hidden), torch.nn.SiLU()) if head == "ln" else (torch.nn.BatchNorm1d(hidden), torch.nn.GELU())
+        self.head = torch.nn.Sequential(torch.nn.Linear(c * (res // 16) ** 2, hidden), norm, act, torch.nn.Linear(hidden, D))
 
     def forward(self, o):
         return self.head(self.conv(o).flatten(1))
@@ -60,8 +63,9 @@ class HistPredictor(torch.nn.Module):
 
 
 class WorldModel:
-    def __init__(self, C=3, D=16, width=16, hidden=256, lam=1.0, n_dirs=64, lr=3e-4, clip=1.0, device="cpu"):
-        self.enc = FrameEncoder(C, D, width, hidden).to(device)
+    def __init__(self, C=3, D=16, width=16, hidden=256, lam=1.0, n_dirs=64, lr=3e-4, clip=1.0, device="cpu",
+                 head="ln", head_hidden=None):
+        self.enc = FrameEncoder(C, D, width, head_hidden or hidden, head=head).to(device)
         self.pred = HistPredictor(D, hidden).to(device)
         self.D, self.lam, self.n_dirs, self.clip, self.device = D, lam, n_dirs, clip, device
         self.opt = torch.optim.Adam(list(self.enc.parameters()) + list(self.pred.parameters()), lr=lr)
@@ -80,9 +84,13 @@ class WorldModel:
             out.append(z)
         return torch.stack(out, 1)
 
+    def train_mode(self, on=True):
+        self.enc.train(on); self.pred.train(on)
+
     def step(self, frames, moves):
         """One training step on windows: frames (B, 3, C, H, W) = o_{t-1}, o_t, o_{t+1};
         moves (B, 2, 2) = a_{t-1}, a_t. -> dict of floats."""
+        self.train_mode(True)
         z = self.encode(frames)
         pred = self.pred(z[:, 0], z[:, 1], moves[:, 0], moves[:, 1])
         mse = ((pred - z[:, 2]) ** 2).mean()
@@ -103,6 +111,7 @@ class WorldModel:
         """Share of units in each conv block that are never ACTIVE (output never > 0 on any input).
         With SiLU a unit like that still passes a small negative signal and a gradient, so it is
         not dead as a ReLU would be; a high share still means wasted units. frames (N, C, H, W)."""
+        self.train_mode(False)
         out, x = [], frames
         for layer in self.enc.conv:
             x = layer(x)
@@ -114,6 +123,7 @@ class WorldModel:
     def k_step_error(self, frames, moves):
         """Held-out trajectories: frames (N, K+2, C, H, W) from o_{t-1}; moves (N, K+1, 2) from
         a_{t-1}. -> (e_1, e_K)."""
+        self.train_mode(False)
         z = self.encode(frames)
         roll = self.rollout(z[:, 0], z[:, 1], moves)
         var = z.flatten(0, 1).var(0).mean()
