@@ -298,5 +298,12 @@ Actions and states are in world units, not in the agent's pixels.
     frames matter (shuffling moves z by 1.35 spreads); z uses 9.3 of 16 dimensions.
   - Probe (held-out, linear / MLP R^2): T position 0.85-0.86 / 0.87-0.89; pusher position
     0.19-0.26 / 0.66-0.74; **T angle about 0**; e_10 still 0.8-1.0.
-  - Running: 30k steps with the probe every 5k, to see whether the angle appears.
+  - **30k steps (76 min):** training healthy throughout (clip 0%, SIGReg 3.9x its floor, z uses
+    9.5 of 16 dimensions, 2.3x a Gaussian's on held-out frames); e_1 0.007, e_10 0.15.
+    Probe (held-out MLP R^2): pusher position 0.97-0.98, T position 0.81-0.84 (flat from 5k on),
+    **T angle negative at every checkpoint (5k-30k)**: no angle information at all.
+  - **Where is the angle lost?** Probing each level: conv features (2048 numbers) T position 0.91,
+    angle -0.01 / -0.04 (also cos 2a, sin 2a about 0: not a 180-degree confusion); head hidden and z
+    the same. The CNN never learned it. Supervised, the same CNN does (R^2 0.97). So: not capacity,
+    not compression into z, not training length: **the objective gives no reason to encode it.**
 

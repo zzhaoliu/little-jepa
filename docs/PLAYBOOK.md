@@ -78,7 +78,8 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
 6. **Training health while it runs**: units never active per layer, gradient size per module
    and how often clipping fires, SIGReg against its noise floor, z spread.
 7. **Is the latent about the world?** Sensitivity to the frames (shuffle them: z must change),
-   state probe (linear and small MLP), dimensions used (latent_shape).
+   state probe (linear and small MLP) for EVERY task-relevant variable (the goal's too: here the
+   T angle), at each level of the encoder, dimensions used (latent_shape).
 8. **Only then** the learning curve with early stopping, the critic, the agent.
 
 ## 3. Training neural networks
@@ -117,6 +118,12 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
    10x or more: clearly not. *Why:* E46's z sat at 30x; z spread looked fine (spread checks
    scale only, SIGReg checks shape). *How:* `wm.latent_shape`.
 5. **lam is a knob per world**, measured by the state probe (E1 for the point mass).
+6. **Temporal prediction alone may not encode task-relevant static attributes.** A feature that
+   rarely changes is free to predict whether it is encoded or not; it is only needed where it
+   changes what happens next (here: how the T moves under contact). *Why:* Push-T bring-up, the
+   T angle was absent at every level of the encoder through 30k steps, while the same CNN learns
+   it supervised. *How:* probe every task-relevant variable, at every level (conv features,
+   hidden, z), to locate where it is missing.
 
 ## 5. Planning and costs
 

@@ -36,7 +36,10 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   had died (up to 100%). Cloud: Modal free credits first (learner, 2026-11-23).
   **Bring-up baseline** (single-frame encoder, history-2 residual predictor, GroupNorm + SiLU,
   lr 3e-4, no norm on z): training healthy; at 3k steps the T position is encoded (R^2
-  0.87-0.89), the pusher position partly, the T angle not yet. 30k run in progress.
+  0.87-0.89), the pusher position partly, the T angle not yet. **30k steps:** pusher position
+  0.98, T position 0.82, **T angle absent at every level of the encoder** (the CNN never learned
+  it; supervised it does): the objective gives no reason to. Blocks planning to T poses.
+  Candidate causes/fixes for the learner to choose (see the latest report).
   Open questions carried over: MILESTONE-2 Part 5.
 - The history below is kept as it was written.
 
