@@ -2751,3 +2751,51 @@ the number of 1s still to pay = pushes until arrival.
    no normalisation on z, lr 3e-4, gradient clipping, full precision until half precision is shown
    to match, and training checks (dead units, gradient norms, SIGReg vs its noise floor,
    input_sensitivity, state_probe).
+
+## E47. Why is the T angle missing? SIGReg weight, contact data, and an MLP on true states (looks, seed 0, 2026-11-23) `experiments/pusht_angle.py`, `pusht_predictor_states.py`
+
+1. **Problem** (bring-up, docs/WORLD-PUSH-T.md section 11): the single-frame JEPA encodes the pusher
+   (R^2 0.98) and the T position (0.82) but not the T angle, at any level of the encoder, through
+   30k steps; supervised, the same CNN learns it (0.97). Explanation offered (not tested): the
+   prediction loss doesn't need the angle (the pusher is kinematic, its motion doesn't depend on the
+   T; the angle only matters for how the T moves under contact), and SIGReg doesn't care which
+   quantities fill z.
+2. **One-change looks** (10k steps each, angle error from an MLP probe of (cos, sin); about 90
+   degrees = no information):
+
+   | variant | angle error | T position R^2 | pusher position R^2 | e_10 | dimensions used |
+   |---|---|---|---|---|---|
+   | baseline lam 1 (30k run) | none at any checkpoint | 0.81-0.84 | 0.97-0.98 | 0.15 | 9.5 |
+   | lam 0.1 | 90 deg | 0.87-0.89 | 0.56-0.59 | 0.26 | 4.3 (at 5k: 3.0, e_10 112: collapse) |
+   | lam 10 | 74 deg | 0.88 | 0.34-0.43 | 1.16 | 11.1 |
+   | 90% pokes (T moves in 61% of moves, was 51%) | 88 deg | 0.84 | 0.99 | 0.20 | 8.6 |
+
+   - **Neither the SIGReg weight nor more contact data brings the angle in.**
+   - lam 0.1 collapses early (as E1 on the point mass); lam 10 keeps more dimensions but loses the
+     pusher and long-horizon prediction (e_10 1.16). lam 1 stays the best of the three.
+   - More pokes raised T motion only from 51% to 61% of moves; a stronger contact share was not
+     tested.
+3. **Predictor representability: the same residual MLP on TRUE states** (x = pusher xy, velocity,
+   T xy, cos a, sin a; trained on the 30k moves; held-out 400 trajectories):
+
+   | training | T position, 10 moves, where the T moved | T angle, 10 moves | pusher, 10 moves |
+   |---|---|---|---|
+   | 20k steps, width 256 | 64 u (worse than "T stays", 51 u) | 25.7 deg ("T stays" 19.7) | 14 u |
+   | 100k steps, width 256 | 29 u | 11.1 deg | 9.7 u |
+   | 100k steps, width 1024 | 27 u | 10.7 deg | 5.2 u |
+
+   - An MLP CAN learn Push-T's contact dynamics from perfect states, but slowly (training length
+     matters far more than width) and not precisely: after one step, on moves where the T moved,
+     8 u error vs 14 u for "T stays"; after 10 moves 27 u, above the 20 u success tolerance.
+4. **Conclusion.**
+   - The missing angle is not fixed by the regulariser's weight or by more contact data at this
+     scale. The candidates left change what the encoder is asked to do: (c) masked prediction
+     inside each frame (I-JEPA / V-JEPA: filling in hidden parts of the T needs its shape),
+     (d) a spatial latent (the T's footprint across cells is its orientation; DINO-WM: patch tokens
+     0.90 vs a single vector 0.44 on Push-T), (e) a task signal into the encoder (the critic's
+     gradient: rating T poses needs the angle).
+   - Contact dynamics are the hard part even with perfect states: an MLP needs long training and
+     stays imprecise. A predictor with a locality bias (convolution or attention over a spatial
+     latent) is the natural candidate here too.
+   - Next (learner's choice): read DINO-WM, PLDM, I-JEPA/V-JEPA and LeJEPA before building (d)
+     and/or (c); in particular how SIGReg applies to spatial latents.

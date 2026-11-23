@@ -1,0 +1,66 @@
+"""Why is the T angle missing from the Push-T latent? One-change tests against the bring-up
+baseline (jepa/wm.py, lam 1, 50% pokes), 10k steps each, seed 0. Look (no rule): the angle probe.
+  lam0.1, lam10   SIGReg weight (more pressure to spread information may pull the angle in)
+  poke90          data: 90% of segments are pokes (more T motion, which depends on the angle)
+Probe at 5k and 10k: held-out MLP R^2 for pusher xy, T xy, cos/sin angle, and the mean angle
+error in degrees (an encoder without the angle: about 90 degrees, the error of guessing).
+Run: PYTHONPATH=. python experiments/pusht_angle.py VARIANT  -> out/pusht_angle_VARIANT.txt"""
+import sys, os, time, numpy as np, torch
+from jepa.wm import WorldModel, latent_shape
+from jepa.push_t import PushTWorld
+from jepa.push_t_data import windows, explore, coverage_report, MOVE_SCALE
+from jepa.diagnostics import state_probe
+
+V = sys.argv[1]; STEPS = 10000
+lam = {"lam0.1": 0.1, "lam10": 10.0}.get(V, 1.0)
+dev = "mps" if torch.backends.mps.is_available() else "cpu"
+if V == "poke90":
+    path = "out/cache/pusht/explore_poke90_s0.npz"
+    if not os.path.exists(path):
+        np.savez(path, **explore(PushTWorld(seed=0), 600, length=50, p_poke=0.9, seed=0))
+    tr = dict(np.load(path))
+else:
+    tr = dict(np.load("out/cache/pusht/explore_s0.npz"))
+he = dict(np.load("out/cache/pusht/held_s777.npz"))
+lines = []
+def say(s): print(s, flush=True); lines.append(s)
+say(f"variant {V}: lam {lam}\n" + coverage_report(tr)[0].split("\n")[1])
+T = lambda x: torch.from_numpy(np.asarray(x, np.float32)).to(dev)
+hf, hm = T(he["frames"][:200] / 255.0), T(he["actions"][:200] / MOVE_SCALE)
+
+def zs(d, n, seed):
+    rng = np.random.default_rng(seed); E, L1 = d["frames"].shape[:2]; e, t = rng.integers(E, size=n), rng.integers(L1, size=n)
+    with torch.no_grad():
+        z = torch.cat([wm.enc(T(d["frames"][e[k:k + 500], t[k:k + 500]] / 255.0)) for k in range(0, n, 500)]).cpu().numpy()
+    s = d["states"][e, t]
+    return z, np.column_stack([s[:, 0], s[:, 1], s[:, 4], s[:, 5], np.cos(s[:, 6]), np.sin(s[:, 6])])
+
+def probe():
+    ref = dict(np.load("out/cache/pusht/explore_s0.npz"))           # same probe data for every variant
+    zt, yt = zs(ref, 6000, 1); zv, yv = zs(he, 2000, 2)
+    pr = state_probe(zt, yt, zv, yv, names=["px", "py", "Tx", "Ty", "cos", "sin"], steps=2000)
+    # angle error in degrees from an MLP probe of (cos, sin)
+    import torch as _t
+    _t.manual_seed(0)
+    net = _t.nn.Sequential(_t.nn.Linear(16, 256), _t.nn.ReLU(), _t.nn.Linear(256, 256), _t.nn.ReLU(), _t.nn.Linear(256, 2))
+    opt = _t.optim.Adam(net.parameters(), 1e-3); X, Y = _t.from_numpy(zt), _t.from_numpy(yt[:, 4:6].astype(np.float32))
+    for _ in range(2000):
+        k = _t.randint(0, len(X), (256,)); loss = ((net(X[k]) - Y[k]) ** 2).mean(); opt.zero_grad(); loss.backward(); opt.step()
+    with _t.no_grad(): p = net(_t.from_numpy(zv)).numpy()
+    err = np.degrees(np.abs(np.angle(np.exp(1j * (np.arctan2(p[:, 1], p[:, 0]) - np.arctan2(yv[:, 5], yv[:, 4])))))).mean()
+    return " | ".join(f"{k} {v[1]:.2f}" for k, v in pr.items()) + f" | angle error {err:.0f} deg"
+
+torch.manual_seed(0)
+wm = WorldModel(lam=lam, device=dev)
+it = windows(tr, 256, rng=np.random.default_rng(0))
+log, t0 = [], time.time()
+for s in range(1, STEPS + 1):
+    f, m = (T(x) for x in next(it)); log.append(wm.step(f, m))
+    if s % 5000 == 0:
+        e1, e10 = wm.k_step_error(hf, hm)
+        L = {k: float(np.mean([r[k] for r in log[-1000:]])) for k in log[0]}
+        with torch.no_grad(): zh = wm.encode(hf[:, 1:2]).squeeze(1).cpu().numpy()
+        sh = latent_shape(zh)
+        say(f"step {s}: mse {L['mse']:.5f} sigreg {L['sigreg']:.4f} | e1 {e1:.4f} e10 {e10:.4f} | dims used {sh['participation']:.1f} | "
+            f"probe MLP R2: {probe()} | {time.time() - t0:.0f}s")
+open(f"out/pusht_angle_{V}.txt", "w").write("\n".join(lines) + "\n")

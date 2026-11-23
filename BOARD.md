@@ -39,7 +39,10 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   0.87-0.89), the pusher position partly, the T angle not yet. **30k steps:** pusher position
   0.98, T position 0.82, **T angle absent at every level of the encoder** (the CNN never learned
   it; supervised it does): the objective gives no reason to. Blocks planning to T poses.
-  Candidate causes/fixes for the learner to choose (see the latest report).
+  **E47:** neither the SIGReg weight (0.1 collapses, 10 loses the pusher) nor more contact data
+  brings the angle in. An MLP on TRUE states learns contact dynamics only slowly and roughly
+  (100k steps: 10-move T error 27 u). Candidates left: masked prediction in each frame, a spatial
+  latent (DINO-WM), a task signal into the encoder. Next: read the papers before building.
   Open questions carried over: MILESTONE-2 Part 5.
 - The history below is kept as it was written.
 

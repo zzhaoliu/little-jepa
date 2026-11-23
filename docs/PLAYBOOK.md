@@ -103,6 +103,10 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
 8. **A low prediction error does not mean a useful latent.** Always run the latent checks
    (section 2, item 7).
 9. **Benchmark warm**: time steps after a few warm-up steps.
+10. **Test whether the predictor's architecture can learn the dynamics from TRUE states** before
+    blaming the encoder or the latent. *Why:* an MLP needed 100k steps to learn Push-T contact
+    roughly (10-move T error 27 u), and was worse than "nothing moves" at 20k (E47). Width mattered
+    little; training length a lot. *How:* experiments/pusht_predictor_states.py.
 
 ## 4. JEPA-specific
 
@@ -117,8 +121,11 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
    0.008 at 128 latents, 0.002 at 512, 0.0005 at 2048. About 1-3x the floor: Gaussian-shaped;
    10x or more: clearly not. *Why:* E46's z sat at 30x; z spread looked fine (spread checks
    scale only, SIGReg checks shape). *How:* `wm.latent_shape`.
-5. **lam is a knob per world**, measured by the state probe (E1 for the point mass).
-6. **Temporal prediction alone may not encode task-relevant static attributes.** A feature that
+5. **lam is a knob per world**, measured by the state probe (E1 for the point mass). Too low
+   collapses (Push-T lam 0.1: 3 dimensions, e_10 112 at 5k steps); too high loses the dynamic
+   content and long-horizon prediction (lam 10: pusher position 0.34-0.43, e_10 1.16) (E47).
+6. **Temporal prediction alone may not encode task-relevant static attributes** (neither lam
+   nor more contact data fixed it, E47). A feature that
    rarely changes is free to predict whether it is encoded or not; it is only needed where it
    changes what happens next (here: how the T moves under contact). *Why:* Push-T bring-up, the
    T angle was absent at every level of the encoder through 30k steps, while the same CNN learns
