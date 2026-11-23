@@ -76,10 +76,15 @@ class WorldModelReport:
     P = 2 gives the one-step error only; P = HELD_PUSHES (11) also gives the 10-step error.
     Use about 24 checkpoints (every = steps // 24)."""
 
-    def __init__(self, agent, held_frames, held_pushes, every=500):
-        self.agent, self.every = agent, every
-        self.hf = torch.from_numpy(np.asarray(held_frames, np.float32))
-        self.hp = torch.from_numpy(np.asarray(held_pushes, np.float32))
+    def __init__(self, agent, held_frames, held_pushes, every=500, patience=None):
+        """patience: early stopping. Keep the weights of the checkpoint with the lowest held-out
+        K-step error; stop after `patience` checkpoints without a new lowest; finish() puts the
+        best weights back. None: train all steps, keep the last weights."""
+        self.agent, self.every, self.patience = agent, every, patience
+        dev = next(agent.encoder.parameters()).device
+        self.hf = torch.from_numpy(np.asarray(held_frames, np.float32)).to(dev)
+        self.hp = torch.from_numpy(np.asarray(held_pushes, np.float32)).to(dev)
+        self.best = None                                # (K-step error, step, weights on cpu)
         self.K = self.hp.shape[1] - 1                   # chained prediction steps available
         self.log = {}                                   # filled by agent.train(log=...)
         self.rows = []      # (step, train mse, held 1-step mse, held 1-step / var z, z spread, held K-step / var z)
@@ -98,21 +103,32 @@ class WorldModelReport:
             return (*one, rel)
 
     def on_step(self, step):
-        if step % self.every == 0:
-            tr = float(np.mean(self.log["mse"][-self.every:]))
-            ho, rel, spread, relK = self.held_out()
-            self.rows.append((step, tr, ho, rel, spread, relK))
+        """Record a checkpoint every `every` steps. -> True when early stopping says stop."""
+        if step % self.every:
+            return False
+        tr = float(np.mean(self.log["mse"][-self.every:]))
+        ho, rel, spread, relK = self.held_out()
+        self.rows.append((step, tr, ho, rel, spread, relK))
+        if self.patience is None:
+            return False
+        if self.best is None or relK < self.best[0]:
+            cpu = lambda m: {k: v.detach().cpu().clone() for k, v in m.state_dict().items()}
+            self.best = (relK, step, cpu(self.agent.encoder), cpu(self.agent.predictor))
+        return (len(self.rows) - 1 - [r[0] for r in self.rows].index(self.best[1])) >= self.patience
 
     def finish(self, path=None, title=""):
         """-> dict(rows, K, change1, changeK, gap). No verdict. change = relative change of the
         fitted trend over the last quarter of training (negative = still falling), as information.
         gap = held-out / train one-step MSE over the last 3 checkpoints (growing: over-fitting)."""
+        if self.best is not None:                       # early stopping: put the best weights back
+            self.agent.encoder.load_state_dict(self.best[2]); self.agent.predictor.load_state_dict(self.best[3])
         r = np.array(self.rows)
         s = r[:, 0]
         t1, tK = trend(s, r[:, 3]), trend(s, r[:, 5])
         q = int(np.argmin(np.abs(s - s[-1] * 0.75)))
         out = dict(rows=r.tolist(), K=self.K, change1=float(t1[-1] / t1[q] - 1), changeK=float(tK[-1] / tK[q] - 1),
-                   gap=float(r[-3:, 2].mean() / max(r[-3:, 1].mean(), 1e-12)))
+                   gap=float(r[-3:, 2].mean() / max(r[-3:, 1].mean(), 1e-12)),
+                   best_step=None if self.best is None else int(self.best[1]))
         if path:
             import matplotlib
             matplotlib.use("Agg")
@@ -132,3 +148,46 @@ class WorldModelReport:
             fig.suptitle(title + "  (dots = checkpoints, line = fitted trend)", fontsize=10)
             fig.tight_layout(); fig.savefig(path, dpi=100); plt.close(fig)
         return out
+
+
+# ---------------- is the latent about the world? ----------------
+# Why (Push-T, 2026-11-22): a CNN world model reached a tiny held-out error while its encoder
+# ignored the images completely: z was a function of the previous move only (zeroing the move made
+# z constant), and the predictor is given the move, so prediction was trivial. A low prediction
+# error does not mean the latent describes the world. These two checks catch it.
+
+def input_sensitivity(encoder, frames, pushes):
+    """How much of z comes from the FRAMES vs the PREVIOUS MOVE? Encode the same records three
+    ways: as they are, with the move set to zero, and with the frames shuffled between records.
+    -> dict(z_std, z_std_move_zeroed, z_change_frames_shuffled) (means over dimensions).
+    A latent that ignores the images has z_std_move_zeroed ~ 0 and z_change_frames_shuffled ~ 0."""
+    with torch.no_grad():
+        z = encoder(frames, pushes)
+        z0 = encoder(frames, torch.zeros_like(pushes))
+        zs = encoder(frames[torch.randperm(len(frames))], pushes)
+    return dict(z_std=float(z.std(0).mean()), z_std_move_zeroed=float(z0.std(0).mean()),
+                z_change_frames_shuffled=float((zs - z).norm(dim=1).mean() / z.std(0).norm()))
+
+
+def state_probe(z_train, y_train, z_test, y_test, names=None, steps=3000, seed=0):
+    """How well can the TRUE state be read from z (simulation only)? A linear readout (least
+    squares) and a small MLP (2 x 256), fitted on train, scored on test: R^2 per state variable.
+    -> dict(name -> (linear R^2, MLP R^2))."""
+    zt, yt, zh, yh = (np.asarray(x, np.float32) for x in (z_train, y_train, z_test, y_test))
+    Z = lambda z: np.hstack([z, np.ones((len(z), 1), np.float32)])
+    lin = Z(zh) @ np.linalg.lstsq(Z(zt), yt, rcond=None)[0]
+    torch.manual_seed(seed)
+    mu, sd = yt.mean(0), yt.std(0) + 1e-8
+    net = torch.nn.Sequential(torch.nn.Linear(zt.shape[1], 256), torch.nn.ReLU(), torch.nn.Linear(256, 256),
+                              torch.nn.ReLU(), torch.nn.Linear(256, yt.shape[1]))
+    opt = torch.optim.Adam(net.parameters(), 1e-3)
+    X, Y = torch.from_numpy(zt), torch.from_numpy((yt - mu) / sd)
+    for _ in range(steps):
+        k = torch.randint(0, len(X), (256,))
+        loss = ((net(X[k]) - Y[k]) ** 2).mean(); opt.zero_grad(); loss.backward(); opt.step()
+    with torch.no_grad():
+        mlp = net(torch.from_numpy(zh)).numpy() * sd + mu
+    r2 = lambda p, k: float(1 - ((p[:, k] - yh[:, k]) ** 2).mean() / yh[:, k].var())
+    names = names or [f"y{k}" for k in range(yt.shape[1])]
+    return {n: (r2(lin, k), r2(mlp, k)) for k, n in enumerate(names)}
+

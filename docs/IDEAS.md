@@ -261,3 +261,9 @@ Questions and ideas that are NOT the current task. Write them here, then let go.
   a cost and an expected value.
 - First test bed: Push-T through a movable window (table larger than the view: find the T, keep
   it in view, check the goal area). Real counterpart: a wrist camera on the SO-101.
+
+- **Plan for the world that will exist when the action lands** (learner, 2026-11-22). Real
+  compute takes time; the world keeps moving. Add one action of delay in the simulator, and let
+  the agent imagine one step ahead with the committed action before planning. Details:
+  docs/WORLD-PUSH-T.md section 12.5.
+

@@ -264,8 +264,12 @@ Actions and states are in world units, not in the agent's pixels.
    curves (enough capacity, no waste).
 5. **Latency:** in simulation the world waits for the agent; in reality it doesn't. A 10 Hz
    loop needs planning under 100 ms, and the action acts on a world 100 ms older than the frame
-   it was planned from. To measure: single-agent planning time (M1, Jetson). A later variant:
-   one action of delay.
+   it was planned from. To measure: single-agent planning time (M1, Jetson).
+   **Variant to try (the learner's idea, 2026-11-22): plan for the world that will exist when
+   the action lands.** The simulator applies each action one step late (as real compute would);
+   the agent first imagines one step ahead with the action already being executed
+   (z_next = predictor(z_now, committed action)) and plans from z_next. One extra predictor
+   call. Compare with planning from z_now under the same delay.
 6. **A larger world seen through a local window** (later rung): physics on states, rendering
    only what the agent looks at, at finer resolution; partial observability brings memory and
    choosing where to look. A wrist camera on the SO-101 is exactly this.

@@ -32,11 +32,13 @@ class Agent:
     """
 
     def __init__(self, encoder, predictor, planner, action_low, action_high,
-                 lam=1.0, n_dirs=64, lr=1e-3, arrive_dist=0.1, device="cpu"):
+                 lam=1.0, n_dirs=64, lr=1e-3, arrive_dist=0.1, device="cpu", amp=None):
         """action_low, action_high: numpy (2,), from the world. lam: SIGReg weight (start 1).
         arrive_dist: latent distance below which the agent believes it has arrived (0.1 for
-        now; to be calibrated against true distance)."""
-        self.device = device
+        now; to be calibrated against true distance).
+        amp: None, "fp16" or "bf16": run encoder and predictor in half precision during
+        training (about 2x faster on a GPU; 2026-11-22 benchmark). Losses and SIGReg stay float32."""
+        self.device, self.amp = device, amp
         self.encoder, self.predictor, self.planner = encoder.to(device), predictor.to(device), planner
         self.low, self.high = to_brain(action_low, device), to_brain(action_high, device)
         self.lam, self.n_dirs, self.lr, self.arrive_dist = lam, n_dirs, lr, arrive_dist
@@ -89,7 +91,8 @@ class Agent:
         (P = 2: the plain one-step loss, exactly as before.)
         -> log: dict of lists, keys "loss", "mse", "sigreg", "z_spread" (one value per step).
         verbose: print a line every print_every steps, so I can stop a run that looks wrong.
-        on_step(step): optional, called after every step (e.g. to take snapshots of the map).
+        on_step(step): optional, called after every step (e.g. to take snapshots of the map);
+          returning True stops training (early stopping).
         log: optional dict to fill instead of a new one (so on_step can read the curve so far).
         """
         # optimizer built here, from whatever parts the agent has NOW (swaps stay correct);
@@ -102,12 +105,16 @@ class Agent:
         for _ in range(steps):
             frames, pushes = next(batches)
             frames, pushes = to_brain(frames, self.device), to_brain(pushes, self.device)
-            z = [self.encoder(frames[:, t - 1:t + 1], pushes[:, t - 1])
-                 for t in range(1, pushes.shape[1] + 1)]            # z_1 .. z_P
-            pred, mse = z[0], 0
-            for k in range(1, len(z)):                                 # chain: own outputs as input
-                pred = self.predictor(pred, pushes[:, k])
-                mse = mse + ((pred - z[k]) ** 2).mean() / (len(z) - 1)  # every step, equal weight
+            half = {"fp16": torch.float16, "bf16": torch.bfloat16}.get(self.amp)
+            with torch.autocast(device_type=str(self.device).split(":")[0], dtype=half or torch.float32,
+                                enabled=half is not None):
+                z = [self.encoder(frames[:, t - 1:t + 1], pushes[:, t - 1])
+                     for t in range(1, pushes.shape[1] + 1)]        # z_1 .. z_P
+                preds, pred = [], z[0]
+                for k in range(1, len(z)):                             # chain: own outputs as input
+                    pred = self.predictor(pred, pushes[:, k]); preds.append(pred)
+            z = [x.float() for x in z]
+            mse = sum(((p.float() - z[k + 1]) ** 2).mean() for k, p in enumerate(preds)) / (len(z) - 1)   # every step, equal weight
             z_now = z[0]
             D = z_now.shape[1]
             dirs = torch.nn.functional.normalize(torch.randn(D, self.n_dirs, device=self.device), dim=0)
@@ -116,8 +123,8 @@ class Agent:
             opt.zero_grad(); loss.backward(); opt.step()
             for k, v in (("loss", loss), ("mse", mse), ("sigreg", sr), ("z_spread", z_now.std(0).mean())):
                 log[k].append(v.item())
-            if on_step is not None:
-                on_step(len(log["loss"]))
+            if on_step is not None and on_step(len(log["loss"])):    # True = stop (early stopping)
+                break
             if verbose and (len(log["loss"]) % print_every == 0 or len(log["loss"]) == steps):
                 print(f'step {len(log["loss"]):6d} | loss {log["loss"][-1]:9.5f} | mse {log["mse"][-1]:9.5f} | '
                       f'sigreg {log["sigreg"][-1]:9.5f} | z_spread {log["z_spread"][-1]:6.3f}')   # fixed widths: columns line up

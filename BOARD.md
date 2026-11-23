@@ -28,7 +28,11 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   main test, touch later. Built (2026-11-21): the world (matches gym-pusht step by step), the
   explorer (T moves in 49% of moves vs 6% random), the episode viewer, RGB frames, the CNN
   encoder. GPU benchmark: the M1 CPU is no use for the CNN (0.6-1.4 s per step); the M1 GPU in
-  half precision about 1 h per world model (width 16). Compute decision pending (cloud GPU?). Open questions carried over: MILESTONE-2 Part 5.
+  half precision about 1 h per world model (width 16). Cloud: researched, learner to choose.
+  **E46 (look):** the first world model's encoder ignored the images: z = a function of the
+  previous move (zeroing the move makes z constant), so prediction was trivial and the held-out
+  error tiny. New standard checks: `input_sensitivity`, `state_probe`. Proposed fix: encoder
+  sees frames only. Open questions carried over: MILESTONE-2 Part 5.
 - The history below is kept as it was written.
 
 - **Agent today:** pixels -> JEPA world model (retrained on its OWN episodes, 3 rounds) -> CEM

@@ -2703,3 +2703,35 @@ the number of 1s still to pay = pushes until arrival.
      with draw-to-draw noise; repeated retrains with different data orders would measure it.
    - Time: 4.4 h (16,000 s per seed, 5 in parallel). See the compute profile below.
 
+
+## E46. Push-T, first world model: the encoder ignores the images (look, seed 0, 2026-11-22) `experiments/pusht_wm_curve.py`
+
+1. **What was run.** The first Push-T world model: 30k moves of object-directed exploration
+   (the T moves in 51% of moves; all 8 edges pushed; the T visits the whole table), CNN encoder
+   width 16 (2 frames + the previous move -> z, D 16), predictor 256, M1 GPU in half precision,
+   early stopping (patience 6, a checkpoint every 2000 steps). Held out: 400 separate 11-move
+   trajectories.
+2. **The curve looked excellent:** best at step 20k (stopped at 32k, 50 min). Held-out one-step
+   error / var(z) 0.0002-0.0007; 10-move error / var(z) 0.0004-0.0009 (Two-Room: about 0.1).
+3. **Too good to be true, so checked:**
+   - Linear probe z -> true state on held-out records: pusher velocity R^2 0.996-0.997, but
+     pusher position about 0, T position 0.07-0.09, T angle about 0. A 2 x 256 MLP probe: the same.
+   - **Intervention: set the previous move to zero -> z is exactly constant** (std 0.000 in every
+     dimension). The encoder ignores the frames completely. 16 dimensions of z are explained by
+     the previous move alone with R^2 0.12-0.99.
+4. **Mechanism (the shortcut):** the encoder sees the previous move; the target z of the next
+   moment is then a function of the next move; the predictor is GIVEN the next move. So "z = f(move)"
+   is perfectly predictable without looking at anything. SIGReg is satisfied by spreading
+   functions of a 2D move over 16 dimensions. Pusher velocity is readable only because it follows
+   from the moves.
+   - Why not in the earlier worlds (same structure)? Not tested. A guess: with an MLP on raw
+     pixels, position features were easy to pick up; a CNN from scratch takes longer to learn
+     from images, and the move shortcut was found first.
+5. **Lesson: a low prediction error does not mean the latent describes the world.** The learning
+   curve cannot see this. Added to `jepa/diagnostics.py`: `input_sensitivity` (z with the move
+   zeroed, z with the frames shuffled; needs no true state) and `state_probe` (linear and MLP
+   readout of the true state; simulation only). Both run on every world model from now on.
+6. **Proposed fix (one change; for the learner to decide):** remove the previous move from the
+   encoder's input (frames only). The shortcut is then impossible: the next z can only come from
+   frames. Known risk: a velocity-only latent (E1 at small SIGReg weight), since the pusher's
+   velocity is predictable from (velocity, move); the probe will show it.
