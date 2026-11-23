@@ -1,7 +1,8 @@
 # Board: what I know, in one page
 
 Read this first after time away. GOALS.md says what the project is for (the end product is
-the framework, the aim is personal capability). MILESTONE-2.md closes the Two-Room world (summary, reflection,
+the framework, the aim is personal capability). docs/PLAYBOOK.md collects the methods and
+lessons, the framework's core (each a rule, its evidence, and the tool). MILESTONE-2.md closes the Two-Room world (summary, reflection,
 lessons, open questions). MILESTONE-1.md explains the point-mass agent and the test
 toolkit slowly (TD critic with real numbers). docs/EXPERIMENTS.md is the full log (evidence); docs/IDEAS.md is the
 parking lot (not yet decided). This board holds only what is DECIDED or CONCLUDED, one line
@@ -31,8 +32,12 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   half precision about 1 h per world model (width 16). Cloud: researched, learner to choose.
   **E46 (look):** the first world model's encoder ignored the images: z = a function of the
   previous move (zeroing the move makes z constant), so prediction was trivial and the held-out
-  error tiny. New standard checks: `input_sensitivity`, `state_probe`. Proposed fix: encoder
-  sees frames only. Open questions carried over: MILESTONE-2 Part 5.
+  error tiny. New standard checks: `input_sensitivity`, `state_probe`. Diagnosis: the CNN units
+  had died (up to 100%). Cloud: Modal free credits first (learner, 2026-11-23).
+  **Bring-up baseline** (single-frame encoder, history-2 residual predictor, GroupNorm + SiLU,
+  lr 3e-4, no norm on z): training healthy; at 3k steps the T position is encoded (R^2
+  0.87-0.89), the pusher position partly, the T angle not yet. 30k run in progress.
+  Open questions carried over: MILESTONE-2 Part 5.
 - The history below is kept as it was written.
 
 - **Agent today:** pixels -> JEPA world model (retrained on its OWN episodes, 3 rounds) -> CEM
