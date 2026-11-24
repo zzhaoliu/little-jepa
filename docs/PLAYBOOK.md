@@ -56,7 +56,10 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
 11. **No yes/no verdicts on noisy curves.** Draw a fitted trend and let a person judge.
     *Why:* a 5% threshold flipped at random on a plateau with +-15% checkpoint noise (E42).
 12. **One retraining is one draw.** *Why:* E45's control fell below round 0, unexplained.
-13. **A result too good to be true gets checked before it is believed.** *Why:* E46's tiny
+13. **A result too good to be true gets checked before it is believed.**
+14. **Check that an intervention changed what it targets before reading its result.** *Why:* the
+    "turning" explorer did not make the T turn more (3.7 vs 3.5 degrees per moved step), so it
+    tested nothing about rotation (E49). *How:* the coverage report on the new data first. *Why:* E46's tiny
     prediction error came from an encoder that ignored the images.
 
 ## 2. Bringing up a new world or architecture (in this order)

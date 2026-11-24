@@ -47,6 +47,10 @@ Status words: **settled** (solid evidence, would need strong new evidence to cha
   (D 192, BatchNorm projector) still lacks the angle (z uses 5.5 of 192 dims). Planning eval built
   (LeWM's protocol): **2% success (T only 12-16%)** for both models. LeWM differences left: data
   (100x, expert), frameskip 5, transformer predictor, resolution, training length.
+  **E49 (overnight):** frameskip 5, 5x data, and all three together: still no angle; together they
+  even lost the T position (pusher only). The "turning" explorer did not make the T turn more, so
+  purposeful rotation is untested. No model plans (0-6%). Left: purposeful (expert-like) data,
+  much longer training (LeWM ~0.3-3M steps vs our 10-30k), transformer predictor, 224 px ViT.
   Open questions carried over: MILESTONE-2 Part 5.
 - The history below is kept as it was written.
 

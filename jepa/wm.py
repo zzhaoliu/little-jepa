@@ -64,9 +64,12 @@ class HistPredictor(torch.nn.Module):
 
 class WorldModel:
     def __init__(self, C=3, D=16, width=16, hidden=256, lam=1.0, n_dirs=64, lr=3e-4, clip=1.0, device="cpu",
-                 head="ln", head_hidden=None):
+                 head="ln", head_hidden=None, fs=1):
+        """fs: frameskip (2026-11-23, LeWM uses 5). One predictor step spans fs moves; its action is
+        the fs moves concatenated (2 fs numbers), and frames are fs moves apart."""
+        self.fs = fs
         self.enc = FrameEncoder(C, D, width, head_hidden or hidden, head=head).to(device)
-        self.pred = HistPredictor(D, hidden).to(device)
+        self.pred = HistPredictor(D, hidden, action_dim=2 * fs).to(device)
         self.D, self.lam, self.n_dirs, self.clip, self.device = D, lam, n_dirs, clip, device
         self.opt = torch.optim.Adam(list(self.enc.parameters()) + list(self.pred.parameters()), lr=lr)
 
@@ -144,3 +147,11 @@ def latent_shape(z, D=None):
     dirs = torch.nn.functional.normalize(torch.randn(z.shape[1], 64), dim=0)
     floor = np.mean([sigreg(torch.randn_like(z), dirs).item() for _ in range(5)])
     return dict(participation=float(lam.sum() ** 2 / (lam ** 2).sum()), sigreg_over_floor=float(sigreg(z, dirs).item() / floor))
+
+
+def to_blocks(frames, moves, fs):
+    """Trajectories -> frameskip blocks. frames (N, L+1, ...), moves (N, L, 2) ->
+    frames every fs-th (N, L//fs + 1, ...), moves grouped (N, L//fs, 2 fs)."""
+    L = (moves.shape[1] // fs) * fs
+    return frames[:, :L + 1:fs], moves[:, :L].reshape(moves.shape[0], L // fs, 2 * fs)
+

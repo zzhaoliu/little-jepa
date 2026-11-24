@@ -127,3 +127,47 @@ def windows(data, batch_size, P=2, rng=None):
             frames.append(d["frames"][e, t:t + P + 1]); moves.append(d["actions"][e, t:t + P])
         yield (np.stack(frames).astype(np.float32) / 255.0, np.stack(moves).astype(np.float32) / MOVE_SCALE)
 
+
+def windows_fs(data, batch_size, fs=5, rng=None):
+    """windows() with frameskip: frames o_{t-fs}, o_t, o_{t+fs} and moves as two blocks
+    (a_{t-fs}..a_{t-1}), (a_t..a_{t+fs-1}), each block fs moves concatenated (2 fs numbers).
+    -> (frames float32 (B, 3, C, H, W), moves (B, 2, 2 fs) / MOVE_SCALE)."""
+    rng = rng if rng is not None else np.random.default_rng(0)
+    parts = data if isinstance(data, list) else [data]
+    sizes = np.array([d["actions"].shape[0] * (d["actions"].shape[1] - 2 * fs + 1) for d in parts], float)
+    while True:
+        frames, moves = [], []
+        for k in rng.choice(len(parts), batch_size, p=sizes / sizes.sum()):
+            d = parts[k]
+            e = rng.integers(d["actions"].shape[0]); t = rng.integers(fs, d["actions"].shape[1] - fs + 1)
+            frames.append(d["frames"][e, [t - fs, t, t + fs]])
+            moves.append(d["actions"][e, t - fs:t + fs].reshape(2, 2 * fs))
+        yield (np.stack(frames).astype(np.float32) / 255.0, np.stack(moves).astype(np.float32) / MOVE_SCALE)
+
+
+def explore_turning(world, n_episodes, length=50, p_poke=0.5, seed=0):
+    """explore() variant (2026-11-23, test C): pokes aimed to TURN the T. Contact points are drawn
+    with probability proportional to (distance from the T's centre of mass)^2 along the outline
+    (far ends of the bar and the stem), and the push goes along the inward normal, which at a far
+    point usually does not pass through the centre of mass, so it applies torque."""
+    import jepa.push_t_data as m
+    old = m.outline_point
+    cog = np.array([0.0, (30 * 120 * 15 + 30 * 90 * 75) / (30 * 120 + 30 * 90)])   # local centre of mass (bar + stem areas)
+
+    def far_point(rng, tee_pose):
+        for _ in range(50):
+            k = rng.choice(len(EDGES), p=EDGE_LEN / EDGE_LEN.sum())
+            a, b, n = EDGES[k]
+            p = a + rng.uniform() * (b - a)
+            w = np.sum((p - cog) ** 2) / 80.0 ** 2                # 80 u: about the farthest outline point
+            if rng.random() < min(w, 1.0):
+                break
+        c, s = np.cos(tee_pose[2]), np.sin(tee_pose[2])
+        R = np.array([[c, -s], [s, c]])
+        return tee_pose[:2] + R @ p, R @ n, k
+    m.outline_point = far_point
+    try:
+        return explore(world, n_episodes, length=length, p_poke=p_poke, seed=seed)
+    finally:
+        m.outline_point = old
+

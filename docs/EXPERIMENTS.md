@@ -2826,3 +2826,36 @@ the number of 1s still to pay = pushes until arrival.
    pushed and turned on purpose, vs our 30k exploration moves where a moved T turns a median 3.5
    degrees), frameskip 5, a transformer predictor with AdaLN, ViT at 224 px, training length.
 
+## E49. Overnight: frameskip 5, turning exploration, 5x data, and all three together (looks, seed 0, 2026-11-23/24) `experiments/pusht_angle.py fs5|turn|data150k|combo`
+
+1. **Question:** E48 left the LeWM differences in data and prediction step. Each is one change from
+   the bring-up model (D 16, lam 1, 10k steps), then all together (20k steps).
+2. **Results** (angle error from an MLP probe of (cos, sin): about 90 degrees = no information;
+   planning: the same 50 tasks for every model, LeWM's protocol, success latched / T only):
+
+   | variant | T turns when moved (median) | angle error | T position R^2 | pusher R^2 | e_10 | dims used | success | T only |
+   |---|---|---|---|---|---|---|---|---|
+   | bring-up (30k steps), re-evaluated | 3.5 deg | none | 0.81-0.82 | 0.97-0.98 | 0.15 | 9.5 | 2% | 16% |
+   | LeWM's latent (E48), re-evaluated | 3.5 deg | 88 deg | 0.86-0.87 | 0.99 | 0.08 | 5.5 of 192 | 0% | 12% |
+   | A: frameskip 5 | 3.5 deg | 87 deg | 0.84-0.85 | 0.98-0.99 | 0.57 (50 moves) | 8.2 | 2% | 16% |
+   | C: turning exploration | **3.7 deg** | 88 deg | 0.82-0.86 | 0.98 | 0.26 | 11.1 | 2% | 10% |
+   | B: 150k moves (5x) | 3.5 deg | 89 deg | 0.84-0.86 | 0.99 | 0.10 | 9.1 | 0% | 2% |
+   | all three, 20k steps | 3.7 deg | 90 deg | **-0.20 to 0.10** | 1.00 | 0.05 (50 moves) | 7.5 | 6% | 14% |
+
+3. **What it shows:**
+   - **None brings the angle in.** Together with E47-E48: not the SIGReg weight, not the contact
+     share, not the latent size, not frameskip, not 5x more of the same data.
+   - **Test C did not test what it meant to:** the turning explorer did NOT make the T turn more
+     (3.7 vs 3.5 degrees per moved step). Aiming at far points along the inward normal is not
+     enough to apply torque at our push depths. So "purposeful rotation in the data" is still
+     untested.
+   - **All three together lost the T position too** (R^2 about 0): the encoder kept only the
+     pusher (R^2 1.00), whose motion fills the predictable variance. More frames per prediction and
+     more data made the "pusher only" solution even more attractive.
+   - **No model can plan** (0-6% success; T only 2-16%; differences of one or two tasks out of 50).
+4. **What is left from LeWM's recipe:** purposeful data (experts pushing and turning the T toward
+   goals), much longer training (LeWM: 10-100 epochs of about 3.9M frames at batch 128, roughly
+   0.3M-3M steps; ours 10k-30k), a transformer predictor with AdaLN, a ViT at 224 px.
+5. **Method lesson:** check that a data intervention changed the property it targets before
+   reading the result (C).
+

@@ -13,23 +13,41 @@ from jepa.push_t import PushTWorld
 from jepa.push_t_data import windows, explore, coverage_report, MOVE_SCALE
 from jepa.diagnostics import state_probe
 
-V = sys.argv[1]; STEPS = 10000
+V = sys.argv[1]
+STEPS = int(os.environ.get("STEPS_OVERRIDE", {"combo": 20000}.get(V, 10000)))
 lam = {"lam0.1": 0.1, "lam10": 10.0, "lewm_latent": 0.1}.get(V, 1.0)
 CFG = dict(D=192, head="bn", head_hidden=2048, n_dirs=1024) if V == "lewm_latent" else dict(D=16)
+FS = 5 if V in ("fs5", "combo") else 1
+CFG["fs"] = FS
 dev = "mps" if torch.backends.mps.is_available() else "cpu"
-if V == "poke90":
-    path = "out/cache/pusht/explore_poke90_s0.npz"
+from jepa.push_t_data import explore_turning, windows_fs
+def cached(name, make):
+    path = f"out/cache/pusht/{name}.npz"
     if not os.path.exists(path):
-        np.savez(path, **explore(PushTWorld(seed=0), 600, length=50, p_poke=0.9, seed=0))
-    tr = dict(np.load(path))
+        t0 = time.time(); np.savez(path, **make()); print(f"collected {name} in {time.time() - t0:.0f}s", flush=True)
+    return dict(np.load(path))
+if V == "poke90":
+    tr = cached("explore_poke90_s0", lambda: explore(PushTWorld(seed=0), 600, length=50, p_poke=0.9, seed=0))
+elif V == "turn":
+    tr = cached("explore_turn_s0", lambda: explore_turning(PushTWorld(seed=0), 600, length=50, seed=0))
+elif V == "data150k":
+    tr = cached("explore_150k_s0", lambda: explore(PushTWorld(seed=0), 3000, length=50, seed=0))
+elif V == "combo":
+    tr = cached("explore_turn_150k_s0", lambda: explore_turning(PushTWorld(seed=0), 3000, length=50, seed=0))
 else:
     tr = dict(np.load("out/cache/pusht/explore_s0.npz"))
 he = dict(np.load("out/cache/pusht/held_s777.npz"))
 lines = []
 def say(s): print(s, flush=True); lines.append(s)
-say(f"variant {V}: lam {lam}\n" + coverage_report(tr)[0].split("\n")[1])
+say(f"variant {V}: lam {lam}, frameskip {FS}, {STEPS} steps, {CFG}\n" + "\n".join(coverage_report(tr)[0].split("\n")[:3]))
 T = lambda x: torch.from_numpy(np.asarray(x, np.float32)).to(dev)
-hf, hm = T(he["frames"][:200] / 255.0), T(he["actions"][:200] / MOVE_SCALE)
+if FS == 1:
+    hf, hm = T(he["frames"][:200] / 255.0), T(he["actions"][:200] / MOVE_SCALE)
+else:                                        # e_10 = 10 blocks = 50 moves ahead
+    from jepa.wm import to_blocks
+    hl = cached("held_long_s778", lambda: explore(PushTWorld(seed=778), 200, length=55, seed=778))
+    fb, mb = to_blocks(hl["frames"], hl["actions"], FS)
+    hf, hm = T(fb / 255.0), T(mb / MOVE_SCALE)
 
 def zs(d, n, seed):
     rng = np.random.default_rng(seed); E, L1 = d["frames"].shape[:2]; e, t = rng.integers(E, size=n), rng.integers(L1, size=n)
@@ -56,11 +74,11 @@ def probe():
 
 torch.manual_seed(0)
 wm = WorldModel(lam=lam, device=dev, **CFG)
-it = windows(tr, 256, rng=np.random.default_rng(0))
+it = windows(tr, 256, rng=np.random.default_rng(0)) if FS == 1 else windows_fs(tr, 256, fs=FS, rng=np.random.default_rng(0))
 log, t0 = [], time.time()
 for s in range(1, STEPS + 1):
     f, m = (T(x) for x in next(it)); log.append(wm.step(f, m))
-    if s % 5000 == 0:
+    if s % 5000 == 0 or s == STEPS:
         e1, e10 = wm.k_step_error(hf, hm)
         L = {k: float(np.mean([r[k] for r in log[-1000:]])) for k in log[0]}
         with torch.no_grad(): zh = wm.encode(hf[:, 1:2]).squeeze(1).cpu().numpy()
@@ -69,3 +87,11 @@ for s in range(1, STEPS + 1):
             f"probe MLP R2: {probe()} | {time.time() - t0:.0f}s")
 open(f"out/pusht_angle_{V}.txt", "w").write("\n".join(lines) + "\n")
 torch.save(dict(enc=wm.enc.state_dict(), pred=wm.pred.state_dict()), f"out/cache/pusht/angle_{V}_seed0.pt")
+# planning evaluation (LeWM protocol), same 50 tasks for every model
+import json
+from jepa.plan_eval import make_tasks, evaluate
+tasks = cached("eval_tasks", lambda: make_tasks(50, seed=4242))
+r = evaluate(wm, tasks); json.dump(r, open(f"out/pusht_eval_{V}.json", "w"))
+say(f"PLANNING: success {r['success_latched']:.0%} (end {r['success_end']:.0%}), T only {r['t_only_latched']:.0%} | "
+    f"final T distance {r['final_T_dist']:.0f} u, angle error {r['final_angle_err']:.0f} deg (medians)")
+open(f"out/pusht_angle_{V}.txt", "w").write("\n".join(lines) + "\n")

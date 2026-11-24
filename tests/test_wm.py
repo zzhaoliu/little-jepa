@@ -49,7 +49,7 @@ def test_plan_eval_runs_small():
     from jepa.plan_eval import make_tasks, evaluate, cem
     import jepa.plan_eval as pe
     tasks = make_tasks(n=2, seed=7)
-    assert len(tasks["start"]) == 2 and tasks["goal_frame"].dtype == np.uint8
+    assert len(tasks["start"]) == 2 and tasks["goal_frame"].dtype == np.uint8 and tasks["prev_moves"].shape == (2, 5, 2)
     wm = WorldModel(D=8, width=8)
     old = (pe.BUDGET, pe.EXEC); pe.BUDGET, pe.EXEC = 2, 1
     try:
@@ -59,3 +59,28 @@ def test_plan_eval_runs_small():
     finally:
         pe.BUDGET, pe.EXEC = old; pe.cem = orig
     assert 0 <= r["success_latched"] <= 1
+
+
+
+def test_frameskip_model_windows_and_planning():
+    from jepa.push_t import PushTWorld
+    from jepa.push_t_data import explore, windows_fs, explore_turning
+    from jepa.wm import to_blocks
+    import jepa.plan_eval as pe
+    d = explore(PushTWorld(seed=0), 3, length=12, seed=0)
+    f, m = next(windows_fs(d, 4, fs=5))
+    assert f.shape == (4, 3, 3, 64, 64) and m.shape == (4, 2, 10)
+    fb, mb = to_blocks(d["frames"], d["actions"], 5)
+    assert fb.shape[1] == 3 and mb.shape == (3, 2, 10)
+    wm = WorldModel(D=8, width=8, fs=5)
+    assert np.isfinite(wm.step(torch.from_numpy(f), torch.from_numpy(m))["loss"])
+    tasks = pe.make_tasks(n=2, seed=7)
+    orig = pe.cem; old = (pe.BUDGET, pe.EXEC); pe.BUDGET, pe.EXEC = 5, 5
+    pe.cem = lambda *a, **k: orig(*a, samples=8, elites=2, rounds=2, horizon=10)
+    try:
+        r = pe.evaluate(wm, tasks, verbose=False)
+    finally:
+        pe.cem = orig; pe.BUDGET, pe.EXEC = old
+    assert 0 <= r["success_latched"] <= 1
+    dt = explore_turning(PushTWorld(seed=1), 3, length=8, seed=1)
+    assert dt["frames"].shape[1] == 9

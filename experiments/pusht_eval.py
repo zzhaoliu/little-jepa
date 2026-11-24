@@ -12,7 +12,7 @@ hh = int(sys.argv[5]) if len(sys.argv) > 5 else None
 dev = "mps" if torch.backends.mps.is_available() else "cpu"
 wm = WorldModel(D=D, head=head, head_hidden=hh, device=dev)
 sd = torch.load(path); wm.enc.load_state_dict(sd["enc"]); wm.pred.load_state_dict(sd["pred"])
-cache = "out/cache/pusht/eval_tasks.npz"
+cache = "out/cache/pusht/eval_tasks.npz"  # 50 tasks with 5 moves of history (2026-11-23)
 if not os.path.exists(cache):
     np.savez(cache, **make_tasks(50, seed=4242))
 tasks = dict(np.load(cache))
