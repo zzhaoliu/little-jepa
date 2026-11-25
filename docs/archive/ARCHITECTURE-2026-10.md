@@ -1,5 +1,7 @@
 # Architecture (accepted 2026-10-28, in my words)
 
+> Archived 2026-11-24: the first architecture, accepted 2026-10-28 in the learner's words, frozen. The design now: docs/ARCHITECTURE.md.
+
 ## Objects
 - **World**: an object. Swappable: point mass, 2-joint arm, real SO-101 (lerobot).
   - body face (every world): `reset() -> frames`, `respond(action) -> frames`
@@ -18,7 +20,7 @@
       but decoupled: can be finetuned alone on a frozen encoder
     - **planner**: (z now, z goal) -> action. Swappable (CEM/MPC today, something from
       a paper tomorrow, maybe a trained policy later)
-    - **cost** (`jepa/cost.py`, added 2026-11-17): (imagined z, z goal [, push]) -> how bad,
+    - **cost** (`jepa/planning/costs.py + critics.py`, added 2026-11-17): (imagined z, z goal [, push]) -> how bad,
       per imagined step. Fixed terms (IC: push effort; later safety) + learned terms (TC: critics,
       with their trainers and their data from walks or own episodes). Swappable and summable.
   - the parts don't know about each other or the agent; the agent wires them together

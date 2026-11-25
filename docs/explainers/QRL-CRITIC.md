@@ -1,7 +1,9 @@
 # The quasimetric critic (QRL), slowly
 
+> Explainer (2026-11-19, E36), frozen. Code now in jepa/planning/critics.py.
+
 Same style as MILESTONE-1 Part 2 (the TD critic). Code: `Quasimetric`, `train_qrl`,
-`QuasimetricCost` in `jepa/cost.py`. Teaching toy: `experiments/toy_quasimetric.py` (run it, and
+`QuasimetricCost` in `jepa/planning/costs.py + critics.py`. Teaching toy: `experiments/two_room/toy_quasimetric.py` (run it, and
 add `teach` for the trace). First used in E36. Paper: Wang, Torralba, Isola, Zhang, "Optimal
 Goal-Reaching Reinforcement Learning via Quasimetric Learning", ICML 2023.
 
@@ -42,7 +44,7 @@ for an impossible move.
      and is one-way.
    - A sum of two such parts keeps all of it.
 3. These hold for ANY weights: before training, during training, and on states never seen.
-   Checked by `tests/test_cost.py::test_quasimetric_rules_hold_for_any_weights` (random
+   Checked by `tests/test_planning.py::test_quasimetric_rules_hold_for_any_weights` (random
    weights, 500 random triples).
 4. The toy, after training. The one-way part does the "impossible" work:
 

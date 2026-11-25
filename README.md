@@ -1,37 +1,30 @@
 # little-jepa
 
-From scratch, in my own words. I decide what and why; Claude writes the code in small
-pieces that I read and predict before running.
+A JEPA world-model agent built from scratch, in my own words: it learns how a world works from
+pictures and its own actions (encoder + predictor, SIGReg), then plans in its latent space to
+reach goal pictures. I decide what to test and why; Claude writes the code in small pieces that
+I read. Why it exists: GOALS.md.
 
-## Goal
-An agent that learns a world model from pictures only (SIGReg JEPA) and uses it to
-reach goal pictures: 20/20 in the point-mass world first, then maze, then 2-joint arm.
-
-## Current task
-**Start with BOARD.md** (where I am, conclusions, open questions), then MILESTONE-1.md (the
-current agent and the test toolkit, explained slowly). Next: the Two-Room world
-(`docs/WORLD-TWO-ROOM.md`; I write `TwoRoomWorld.inner_wall`). Guided reading runs in its own session (`reading/PLAN.md`).
+## Where to start
+- **STATUS.md**: where the project is right now (one page).
+- **BOARD.md**: what is concluded and what is open.
+- **docs/PLAYBOOK.md**: the methods and lessons (the project's real product).
+- **docs/milestones/**: each closed world, explained slowly (point mass, Two-Room).
 
 ## Running
-Python with torch: `.venv/bin/python` (this folder's own venv, git-ignored; or conda env `lerobot`).
-Always run from this folder:
-- tests: `.venv/bin/python -m pytest -q` (pytest.ini puts this folder on the path)
-- a script: `PYTHONPATH=. .venv/bin/python experiments/<name>.py`
+Python with torch from this folder's venv (git-ignored), always from this folder:
+- tests: `.venv/bin/python -m pytest -q`
+- an experiment: `PYTHONPATH=. .venv/bin/python experiments/<world>/<name>.py`
 
-## Files
-- `BOARD.md`: one page of what is decided and concluded (read first after time away)
-- `MILESTONE-1.md`: the point-mass agent part by part, the TD critic in slow motion, the test toolkit
-- `jepa/`: the agent and its world: `world.py`, `data.py`, `brain.py` (encoder, predictor, CEM),
-  `cost.py` (cost terms + critic trainers), `agent.py`, `eval.py`,
-  `my_sigreg.py` (my own SIGReg, copied from the course). Import as `from jepa.world import ...`
-- `tests/`: shape and behaviour tests of `jepa/`
-- `experiments/`: one script per experiment (E-numbers in docs/EXPERIMENTS.md); `run.py` = stories 1-2
-- `docs/`: `EXPERIMENTS.md` (every experiment: question, result, conclusion), `IDEAS.md` (parking
-  lot), `ARCHITECTURE.md` (what the parts are), `CONTRACTS.md` (shapes + 9 conventions),
-  `STORIES.md` (who calls what, when, why)
-- `reading/`: guided paper reading (its own session)
-- `out/`: logs, pictures, cache (git-ignored)
-
-## Done tasks
-- 2026-10-28 Architecture designed and accepted -> docs/ARCHITECTURE.md
-- 2026-10-29 Contracts + stories + skeletons with shape tests (λ = 1 measured)
+## Layout
+- `jepa/`: the library, by component (map in `jepa/__init__.py`): `worlds/` (point_mass,
+  two_room, push_t), `data/`, `models/` (sigreg, encoders, predictors, world_model),
+  `planning/` (cem, costs, critics), `agent.py`, `evaluation/`, `tools/` (diagnostics, viewer).
+- `experiments/<world>/`: one script per experiment (E-numbers in docs/experiments/).
+- `tests/`: tests of `jepa/`.
+- `docs/`: `PLAYBOOK.md`, `ARCHITECTURE.md` (the design now), `KNOBS.md` (every setting and
+  whether it was checked), `IDEAS.md` (parking lot), `worlds/` (one sheet per world),
+  `experiments/` (one log per world), `milestones/`, `explainers/` (slow explanations),
+  `archive/` (retired design docs, frozen).
+- `reading/`: guided paper reading (its own session).
+- `out/`: logs, pictures, caches (git-ignored).

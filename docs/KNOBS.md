@@ -28,7 +28,7 @@ Larger choices than the settings below: changing one changes what the module can
 | critic | MLP on [z, z_goal] concatenated, TD step rule | quasimetric head (QRL: **tried E36-E38**, parked); distance between two embeddings (symmetric, HILP-style); ensemble of critics | partly | |
 | planner | CEM (sampling, refit to the best 10%) | MPPI (weights all samples by cost); gradient descent on the push sequence through the predictor; a learned policy (amortized: one forward pass instead of search); hierarchical (subgoals) | old (E4: CEM settings, oracle) | |
 
-## 1. World model (encoder + predictor, JEPA training)
+## 1. World model (encoder + predictor, JEPA training): Two-Room, two-frame stack
 
 | knob | value | where | checked | finding |
 |---|---|---|---|---|
@@ -41,15 +41,15 @@ Larger choices than the settings below: changing one changes what the module can
 | SIGReg weight λ | 1.0 | `Agent(lam=)` | old (E1, point mass, probe only) | 0 collapses, 10+ blurs position |
 | SIGReg directions | 64 per step | `Agent(n_dirs=)` | never | |
 | latent size D | 16 | experiment scripts | never (Push-T: D 192 with LeWM's projector being tested, 2026-11-23) | LeWM: saturates above ~184 on Push-T |
-| encoder | MLP, 1 hidden layer of 256 | jepa/brain.py | old (E41, at 3k) | 1024 changed nothing |
-| predictor | MLP, 1 hidden layer of 128 | jepa/brain.py | old (E41, at 3k) | 512 gave +11 reached at 3k; not rechecked at 48k |
-| depth (layers) | 1 hidden layer each | jepa/brain.py | never | |
+| encoder | MLP, 1 hidden layer of 256 | jepa/models/ | old (E41, at 3k) | 1024 changed nothing |
+| predictor | MLP, 1 hidden layer of 128 | jepa/models/ | old (E41, at 3k) | 512 gave +11 reached at 3k; not rechecked at 48k |
+| depth (layers) | 1 hidden layer each | jepa/models/ | never | |
 | frames per observation | 2 (+ the push between them) | conventions | by argument (E1) | one frame can't show velocity |
 | chained training steps | 1 (one-step loss) | `data_maker(n_pushes=2)` | old (E23, E23a, at 3k) | 10-step chain halved drift but did not reduce pins |
 | ensemble | 1 predictor | | old (E24, at 3k) | 5 predictors: pins not reduced; removed a bad seed |
 | image resolution | 32x32 | world | old (E16, point mass) | 64x64 better; kept 32 by choice (no score-chasing) |
 
-## 2. Critic (TD rest recipe)
+## 2. Critic (TD rest recipe): Two-Room
 
 | knob | value | where | checked | finding |
 |---|---|---|---|---|
@@ -63,7 +63,7 @@ Larger choices than the settings below: changing one changes what the module can
 | walks | 3000 walks x 30 pushes | `walks_with_rests` | never | |
 | rest chance / length | 0.15 / 3 zero pushes | `walks_with_rests`, `REST` | partly (E33 diagnosis) | |
 
-## 3. Planner (CEM, model-predictive: replans every push, uses the first push)
+## 3. Planner (CEM, model-predictive: replans every push, uses the first push): Two-Room
 
 | knob | value | where | checked | finding |
 |---|---|---|---|---|
@@ -84,3 +84,24 @@ Larger choices than the settings below: changing one changes what the module can
 | tasks | 200 fixed Two-Room tasks | `make_tasks` |
 | seeds | 5 | seed spread at 12k was 5.5 points: one seed can move a mean by 1-2 points |
 | success | within 0.05 and speed < 0.05 at the end | `classify` |
+
+## 5. Push-T (single-frame stack; from 2026-11-23, bring-up)
+
+"Checked" here means: swept by the latent probe or the planning evaluation (E47-E49). No Push-T
+knob has been checked with 5 seeds yet.
+
+| knob | value | where | checked | finding |
+|---|---|---|---|---|
+| training steps | 10k-30k (bring-up 30k) | experiment scripts | partly (bring-up curve to 30k) | T angle absent at every checkpoint; LeWM trains ~0.3-3M steps |
+| learning rate / clip | 3e-4, gradient norm 1 | `WorldModel(lr=, clip=)` | never | clipping fires only at the start |
+| batch | 256 windows (768 latents per SIGReg) | experiment scripts | never | |
+| latent size D | 16 (bring-up), 192 tried | `WorldModel(D=)` | partly (E48) | D 192 + LeWM's projector: angle still absent, z uses 5.5 of 192 dims |
+| encoder head | "ln" (LayerNorm + SiLU) or "bn" (LeWM's BatchNorm + GELU) | `FrameEncoder(head=)` | partly (E48) | no change for the angle |
+| encoder width | 16 (channels 16-32-64-128) | `WorldModel(width=)` | never | supervised, the same CNN learns the angle (R^2 0.97) |
+| predictor | residual MLP, history 2, 2 x 256 | `HistPredictor` | partly (E47: on true states) | learns contact only slowly |
+| SIGReg weight λ | 1 | `WorldModel(lam=)` | **yes** (E47) | 0.1 collapses (3 dims), 10 loses the pusher |
+| SIGReg directions | 64 | `WorldModel(n_dirs=)` | never | LeWM: 1024 |
+| frameskip | 1 | `WorldModel(fs=)` | partly (E49) | 5: no angle |
+| data | 30k exploration moves, 50% pokes | `data/push_t.py` `explore` | partly (E47, E49) | 90% pokes, 5x data, turning pokes: no angle |
+| resolution | 64x64 RGB | `PushTWorld(res=)` | never | LeWM: 224 px ViT |
+| planner | CEM 300 x 30 rounds, top 30, horizon 25 moves, execute 5, budget 50 | `planning/cem.py` `cem_history`, `evaluation/push_t.py` | never | LeWM's protocol |

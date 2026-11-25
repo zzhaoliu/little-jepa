@@ -1,5 +1,8 @@
 # Parking lot
 
+Ideas and questions that are NOT decided. Once one is decided or done, it shrinks to a
+one-line pointer to where it went (CLAUDE.md, "Where things live").
+
 ## CORE QUESTION (2026-10-29): who makes the map honest?
 
 Found: the learned latent map is folded (the two side walls are closer to each other than to
@@ -155,21 +158,9 @@ latent distance, so it drives to the wrong wall.
   edge, at rest") plus goal pictures. Hold out paraphrases AND one channel; test whether E
   ranks states the same as for seen wordings.
 
-## Critic by the step rule (TD / Q-learning), parked 2026-11-16
-
-- Today's hindsight label j - i needs ONE walk that went all the way. Step rule:
-  V(s) target = 1 + V(s'), one recorded step is enough; values chain backward ("stitching").
-  Best-next-push version (Q-learning) gives the MINIMUM, not the walk's detours (E9's need).
-- Fits LeCun: position paper p.15 trains the critic from short-term memory of perceived OR
-  IMAGINED states, "similar to ... A2C". His objection is to MODEL-FREE RL (reward as the only
-  teacher, real trials as the only data), not to TD for a small critic on a learned world model.
-- Risks: errors propagate; "best next" is optimistic where data is thin (our exploitation again;
-  pessimism fixes it, our asymmetric loss = IQL's expectile idea); long chains compound (HWM:
-  GCIQL maze 85 -> 33% with horizon). Hierarchy shortens chains.
-- When: after hierarchy, or when the critic must learn from the agent's own episodes.
-  UPDATE (E27, 2026-11-16): that case came: own episodes loiter at the goal, so j - i labels
-  count waiting time and break the critic. The step rule with the best next push gives a
-  loitering state ~0 ("stay" is the best next push). Now the main reason to do it.
+## Critic by the step rule (TD / Q-learning): DONE (E28, 2026-11-17)
+Built and kept: 89.9 -> 97.5% reached (docs/experiments/POINT-MASS.md E28; BOARD 1B). The parked
+reasoning is in git history (docs/IDEAS.md before 2026-11-24).
 
 ## Other
 
@@ -226,18 +217,9 @@ Questions and ideas that are NOT the current task. Write them here, then let go.
 - "cost at the final step only" scored 0/20 with MPC: goal always 10 steps away -> the
   planner procrastinates. Summing over steps makes arriving early pay.
 
-## Encoder: one frame + predictor history (LeWM) vs two frames + last push (ours) (2026-11-17)
-- LeWM: z_t = enc(ONE frame); the predictor (causal transformer) reads the last N z's + action
-  blocks (N = 3 for Push-T/Cube, N = 1 for Two-Room) and must work velocity out from them.
-  Its own probe: joint velocity in z is nearly absent on Cube (linear r = 0.095 vs DINO-WM 0.763).
-- Ours: z alone is the full state (position + velocity), so the goal and the critic can say
-  "still" and a one-step MLP predictor suffices. Cost: each frame is encoded twice.
-- Brain: fast motion is sensed EARLY (direction-selective cells, area MT; damage there gives
-  "frozen snapshot" vision), i.e. a two-moment comparison, like our encoder; the efference copy
-  of one's own command is like our "last push" input. Slower context lives in working memory,
-  like LeWM's history.
-- Open: if we switch, "still" must come from a WINDOW of z's in the goal and the critic.
-  Try only when a world needs more than one push of history.
+## Encoder: one frame + predictor history vs two frames + last push: DECIDED (E46, 2026-11-22)
+Push-T uses one frame + predictor history (the push in the encoder let it skip the images).
+The point-mass worlds keep two frames. docs/ARCHITECTURE.md section 2; PLAYBOOK 4.1-4.2.
 
 ## Active perception: looking to know, not to change the world (2026-11-22, learner + Claude)
 - The learner's observation: when information needed for success is missing, we act to get it
@@ -265,5 +247,5 @@ Questions and ideas that are NOT the current task. Write them here, then let go.
 - **Plan for the world that will exist when the action lands** (learner, 2026-11-22). Real
   compute takes time; the world keeps moving. Add one action of delay in the simulator, and let
   the agent imagine one step ahead with the committed action before planning. Details:
-  docs/WORLD-PUSH-T.md section 12.5.
+  docs/worlds/PUSH-T.md section 12.5.
 

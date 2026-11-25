@@ -1,0 +1,216 @@
+# Experiments: Push-T (build log, E46-)
+
+Template: README.md. World: docs/worlds/PUSH-T.md.
+
+## Build log (2026-11-21 to 2026-11-23: world, data, viewer, bring-up, planning evaluation)
+
+- 2026-11-21: `jepa/worlds/push_t.py` (the world: gym-pusht's physics through pymunk; our renderer, 64 x
+  64, 2 channels, 4x supersampled; relative actions up to 100 px; DINO-WM's success test; the
+  coverage test). `tests/test_push_t.py`: matches gym-pusht step by step over 240 actions with
+  contact (to 1e-6), T stops when untouched, render areas within 3%, coverage equal to gym's.
+  - Found and fixed: pymunk rotates a body about its centre of mass, so gym-pusht's state-setting
+    order (position, then angle) shifts the T when the angle isn't 0. Episodes keep gym's order
+    for parity; act() sets the angle first, so it lands exactly.
+  - act() from a fresh space vs a persistent episode: identical without contact, about 0.3 px
+    apart with contact (pymunk's solver caches).
+  - Speeds: render 840 frames/s; act 8,500 moves/s; episodes with rendering 850 moves/s.
+- `jepa/data/push_t.py`: object-directed explorer + coverage report. 100 episodes x 50 moves:
+  the T moves in 49% of moves (random moves: 6%); all 8 outline edges get pushed; the T visits
+  98% of the table (random: 59%); median T displacement per episode 171 px (random: 1 px).
+- `jepa/tools/viewer.py`: the episode viewer (HTML; play, step, slider, the agent's own view,
+  optional plans and values). First page: `out/pusht_explore_viewer.html`.
+- 2026-11-22: pusher target clipped to the table (bug: it left the table in 3.6% of states;
+  the pusher is kinematic, walls don't stop it). Explorer stores the move the world applied.
+- RGB frames (decided): the benchmark's colours, 3 channels; masks kept as an option.
+- `CNNEncoder` (jepa/models/): 2 frames stacked (6 channels), 4 convolutions halving the image
+  (64 -> 4) with width x (1, 2, 4, 8) channels, then the push and an MLP to z.
+  `push_t_data.windows`: training batches cut from trajectories (moves / 100).
+- **Compute benchmark** (`experiments/compute/profile_cnn.py`, `out/profile_cnn.txt`; batch 256):
+
+  | encoder | M1 CPU (1 / 4 threads) | M1 GPU | M1 GPU, half precision |
+  |---|---|---|---|
+  | width 16 (0.7M params) | 640 / 590 ms per step | 150 ms | 68 ms (48k steps: about 55 min) |
+  | width 32 (1.75M params) | 1,440 / 1,380 ms | 250 ms | 152 ms (about 2 h) |
+
+  The M1 CPU is no use for this network. The M1 GPU with half precision makes one world model
+  in about an hour (width 16), one at a time. A 5-seed experiment: about 5 h before planning.
+- 2026-11-23: **bring-up baseline** (`jepa/models/world_model.py`, `experiments/push_t/pusht_bringup.py`; E46 diagnosis):
+  single-frame encoder z_t = E(o_t) (GroupNorm + SiLU conv blocks, no norm on z), residual
+  predictor z^_{t+1} = z_t + MLP(z_{t-1}, z_t, a_{t-1}, a_t), Adam 3e-4, clip 1, full precision,
+  lam 1, batch 256 windows (768 latents per SIGReg). New checks: `latent_shape` (dimensions used;
+  SIGReg / noise floor), units never active per conv layer, gradient sizes, clip rate.
+  - 3k steps (7.5 min): overfit one batch OK (x556); training healthy (clip only at the start;
+    never-active units 33/8/0/0%, E46 68/97/100/95% dead); SIGReg 40x -> 9.6x its floor;
+    frames matter (shuffling moves z by 1.35 spreads); z uses 9.3 of 16 dimensions.
+  - Probe (held-out, linear / MLP R^2): T position 0.85-0.86 / 0.87-0.89; pusher position
+    0.19-0.26 / 0.66-0.74; **T angle about 0**; e_10 still 0.8-1.0.
+  - **30k steps (76 min):** training healthy throughout (clip 0%, SIGReg 3.9x its floor, z uses
+    9.5 of 16 dimensions, 2.3x a Gaussian's on held-out frames); e_1 0.007, e_10 0.15.
+    Probe (held-out MLP R^2): pusher position 0.97-0.98, T position 0.81-0.84 (flat from 5k on),
+    **T angle negative at every checkpoint (5k-30k)**: no angle information at all.
+  - **Where is the angle lost?** Probing each level: conv features (2048 numbers) T position 0.91,
+    angle -0.01 / -0.04 (also cos 2a, sin 2a about 0: not a 180-degree confusion); head hidden and z
+    the same. The CNN never learned it. Supervised, the same CNN does (R^2 0.97). So: not capacity,
+    not compression into z, not training length: **the objective gives no reason to encode it.**
+- 2026-11-23: **planning evaluation** (`jepa/evaluation/push_t.py`, `experiments/push_t/pusht_eval.py`; LeWM's
+  protocol): 50 tasks from held-out exploration trajectories (seed 4242), goal 25 moves after the
+  start, start not already a success (between start and goal the T moves a median 103 u and turns
+  39 degrees); MPC + CEM (300 x 30 rounds, top 30, horizon 25, execute 5, budget 50), cost
+  ||z^_{t+25} - E(o_goal)||^2. 44 s per evaluation on the M1.
+  - **Bring-up model (30k steps, D 16): 2% success (DINO-WM test), 16% T only**; the T ends a
+    median 43 u and 26 degrees from its goal.
+
+## E46. Push-T, first world model: the encoder ignores the images (look, seed 0, 2026-11-22) `experiments/push_t/pusht_wm_curve.py`
+
+1. **What was run.** The first Push-T world model: 30k moves of object-directed exploration
+   (the T moves in 51% of moves; all 8 edges pushed; the T visits the whole table), CNN encoder
+   width 16 (2 frames + the previous move -> z, D 16), predictor 256, M1 GPU in half precision,
+   early stopping (patience 6, a checkpoint every 2000 steps). Held out: 400 separate 11-move
+   trajectories.
+2. **The curve looked excellent:** best at step 20k (stopped at 32k, 50 min). Held-out one-step
+   error / var(z) 0.0002-0.0007; 10-move error / var(z) 0.0004-0.0009 (Two-Room: about 0.1).
+3. **Too good to be true, so checked:**
+   - Linear probe z -> true state on held-out records: pusher velocity R^2 0.996-0.997, but
+     pusher position about 0, T position 0.07-0.09, T angle about 0. A 2 x 256 MLP probe: the same.
+   - **Intervention: set the previous move to zero -> z is exactly constant** (std 0.000 in every
+     dimension). The encoder ignores the frames completely. 16 dimensions of z are explained by
+     the previous move alone with R^2 0.12-0.99.
+4. **Mechanism (the shortcut):** the encoder sees the previous move; the target z of the next
+   moment is then a function of the next move; the predictor is GIVEN the next move. So "z = f(move)"
+   is perfectly predictable without looking at anything. SIGReg is satisfied by spreading
+   functions of a 2D move over 16 dimensions. Pusher velocity is readable only because it follows
+   from the moves.
+   - Why not in the earlier worlds (same structure)? Not tested. A guess: with an MLP on raw
+     pixels, position features were easy to pick up; a CNN from scratch takes longer to learn
+     from images, and the move shortcut was found first.
+5. **Lesson: a low prediction error does not mean the latent describes the world.** The learning
+   curve cannot see this. Added to `jepa/tools/diagnostics.py`: `input_sensitivity` (z with the move
+   zeroed, z with the frames shuffled; needs no true state) and `state_probe` (linear and MLP
+   readout of the true state; simulation only). Both run on every world model from now on.
+6. **Why the frames were ignored (checked 2026-11-23, after the learner's questions):**
+   - **The CNN path was dead.** Share of conv units that never fire on 400 held-out inputs, layer
+     by layer: 68% / 97% / **100%** / 95%. The final conv features are constant (std across inputs
+     0.0000), so no image information can reach z. With ReLU, no normalisation, lr 1e-3 and half
+     precision without loss scaling, units died, and the move was the only input left.
+   - **The architecture CAN carry position:** the same CNN trained supervised (frames + move ->
+     true state, lr 3e-4, full precision, 3k steps) reaches held-out R^2 0.96 for the T position
+     (error 23 u, about 3 pixels), 0.96-0.97 for the angle (error 7 degrees), 0.99 for pusher
+     velocity, 0.70 for pusher position (still rising). Strided convolutions don't lose position.
+   - **SIGReg saw the problem, at this batch size:** its value on a true Gaussian sample is 0.008
+     (batch 128), 0.002 (512), 0.0005 (2048). E46's z scored about 0.06, 30x the noise floor at its
+     batch (512 latents); a random 2-D sheet in 16-D scores about 0.10. So the regulariser flagged
+     a low-dimensional z, but with the image path dead nothing could fix it.
+7. **Proposed next step (for the learner):** a bring-up baseline built from standard practice,
+   each choice checked, before any one-change experiment (there is no working baseline in this
+   world yet): single-frame encoder (no move input: the shortcut becomes impossible by
+   construction), predictor with a short history for velocity, normalised conv blocks with SiLU,
+   no normalisation on z, lr 3e-4, gradient clipping, full precision until half precision is shown
+   to match, and training checks (dead units, gradient norms, SIGReg vs its noise floor,
+   input_sensitivity, state_probe).
+
+## E47. Why is the T angle missing? SIGReg weight, contact data, and an MLP on true states (looks, seed 0, 2026-11-23) `experiments/push_t/pusht_angle.py`, `experiments/push_t/pusht_predictor_states.py`
+
+1. **Problem** (bring-up, docs/worlds/PUSH-T.md section 11): the single-frame JEPA encodes the pusher
+   (R^2 0.98) and the T position (0.82) but not the T angle, at any level of the encoder, through
+   30k steps; supervised, the same CNN learns it (0.97). Explanation offered (not tested): the
+   prediction loss doesn't need the angle (the pusher is kinematic, its motion doesn't depend on the
+   T; the angle only matters for how the T moves under contact), and SIGReg doesn't care which
+   quantities fill z.
+2. **One-change looks** (10k steps each, angle error from an MLP probe of (cos, sin); about 90
+   degrees = no information):
+
+   | variant | angle error | T position R^2 | pusher position R^2 | e_10 | dimensions used |
+   |---|---|---|---|---|---|
+   | baseline lam 1 (30k run) | none at any checkpoint | 0.81-0.84 | 0.97-0.98 | 0.15 | 9.5 |
+   | lam 0.1 | 90 deg | 0.87-0.89 | 0.56-0.59 | 0.26 | 4.3 (at 5k: 3.0, e_10 112: collapse) |
+   | lam 10 | 74 deg | 0.88 | 0.34-0.43 | 1.16 | 11.1 |
+   | 90% pokes (T moves in 61% of moves, was 51%) | 88 deg | 0.84 | 0.99 | 0.20 | 8.6 |
+
+   - **Neither the SIGReg weight nor more contact data brings the angle in.**
+   - lam 0.1 collapses early (as E1 on the point mass); lam 10 keeps more dimensions but loses the
+     pusher and long-horizon prediction (e_10 1.16). lam 1 stays the best of the three.
+   - More pokes raised T motion only from 51% to 61% of moves; a stronger contact share was not
+     tested.
+3. **Predictor representability: the same residual MLP on TRUE states** (x = pusher xy, velocity,
+   T xy, cos a, sin a; trained on the 30k moves; held-out 400 trajectories):
+
+   | training | T position, 10 moves, where the T moved | T angle, 10 moves | pusher, 10 moves |
+   |---|---|---|---|
+   | 20k steps, width 256 | 64 u (worse than "T stays", 51 u) | 25.7 deg ("T stays" 19.7) | 14 u |
+   | 100k steps, width 256 | 29 u | 11.1 deg | 9.7 u |
+   | 100k steps, width 1024 | 27 u | 10.7 deg | 5.2 u |
+
+   - An MLP CAN learn Push-T's contact dynamics from perfect states, but slowly (training length
+     matters far more than width) and not precisely: after one step, on moves where the T moved,
+     8 u error vs 14 u for "T stays"; after 10 moves 27 u, above the 20 u success tolerance.
+4. **Conclusion.**
+   - The missing angle is not fixed by the regulariser's weight or by more contact data at this
+     scale. The candidates left change what the encoder is asked to do: (c) masked prediction
+     inside each frame (I-JEPA / V-JEPA: filling in hidden parts of the T needs its shape),
+     (d) a spatial latent (the T's footprint across cells is its orientation; DINO-WM: patch tokens
+     0.90 vs a single vector 0.44 on Push-T), (e) a task signal into the encoder (the critic's
+     gradient: rating T poses needs the angle).
+   - Contact dynamics are the hard part even with perfect states: an MLP needs long training and
+     stays imprecise. A predictor with a locality bias (convolution or attention over a spatial
+     latent) is the natural candidate here too.
+   - Next (learner's choice): read DINO-WM, PLDM, I-JEPA/V-JEPA and LeJEPA before building (d)
+     and/or (c); in particular how SIGReg applies to spatial latents.
+
+## E48. LeWM's latent (D 192, BatchNorm projector, 1024 directions, lam 0.1) and the first planning evaluation (looks, seed 0, 2026-11-23) `experiments/push_t/pusht_angle.py lewm_latent`, `experiments/push_t/pusht_eval.py`
+
+1. **Question** (after reading LeWM, whose latent encodes the T angle, MLP probe r 0.990): is our
+   latent too small? LeWM uses D = 192 and finds performance saturating only above ~184; ours was
+   16, inherited from the point mass and never checked.
+2. **Change (one, "LeWM's latent"):** D 192; encoder head Linear -> BatchNorm(2048) -> GELU ->
+   Linear (LeWM's projector); SIGReg with 1024 directions, lam 0.1. Everything else as the bring-up
+   (64 px CNN, history-2 residual MLP predictor, 30k exploration moves, 10k steps).
+3. **Planning evaluation built** (`jepa/evaluation/push_t.py`, LeWM's protocol: 50 held-out tasks, goal 25
+   moves after the start, start not already a success; MPC + CEM 300 x 30 rounds, top 30, horizon
+   25, execute 5, budget 50; cost on the last imagined latent vs E(goal frame)).
+4. **Results:**
+
+   | model | angle error (probe) | T position R^2 | pusher position R^2 | e_10 | dims used | success (DINO-WM test) | T only |
+   |---|---|---|---|---|---|---|---|
+   | bring-up, D 16, 30k steps | none | 0.81-0.82 | 0.97-0.98 | 0.15 | 9.5 of 16 | 2% | 16% |
+   | LeWM's latent, D 192, 10k steps | 88 deg (none) | 0.86-0.87 | 0.99 | 0.08 | 5.5 of 192 | 2% | 12% |
+
+   - **The latent size is not the cause.** With D 192 the angle is still absent, and z uses only
+     5.5 dimensions (SIGReg about 20x its floor): a bigger space was not filled.
+   - Planning fails either way (the T ends a median 43-60 u and 26-31 degrees from the goal):
+     without the angle, goals that need turning can't be planned.
+5. **LeWM differences still untested:** data (20,000 expert episodes, about 3.9M frames, the T
+   pushed and turned on purpose, vs our 30k exploration moves where a moved T turns a median 3.5
+   degrees), frameskip 5, a transformer predictor with AdaLN, ViT at 224 px, training length.
+
+## E49. Overnight: frameskip 5, turning exploration, 5x data, and all three together (looks, seed 0, 2026-11-23/24) `experiments/push_t/pusht_angle.py fs5|turn|data150k|combo`
+
+1. **Question:** E48 left the LeWM differences in data and prediction step. Each is one change from
+   the bring-up model (D 16, lam 1, 10k steps), then all together (20k steps).
+2. **Results** (angle error from an MLP probe of (cos, sin): about 90 degrees = no information;
+   planning: the same 50 tasks for every model, LeWM's protocol, success latched / T only):
+
+   | variant | T turns when moved (median) | angle error | T position R^2 | pusher R^2 | e_10 | dims used | success | T only |
+   |---|---|---|---|---|---|---|---|---|
+   | bring-up (30k steps), re-evaluated | 3.5 deg | none | 0.81-0.82 | 0.97-0.98 | 0.15 | 9.5 | 2% | 16% |
+   | LeWM's latent (E48), re-evaluated | 3.5 deg | 88 deg | 0.86-0.87 | 0.99 | 0.08 | 5.5 of 192 | 0% | 12% |
+   | A: frameskip 5 | 3.5 deg | 87 deg | 0.84-0.85 | 0.98-0.99 | 0.57 (50 moves) | 8.2 | 2% | 16% |
+   | C: turning exploration | **3.7 deg** | 88 deg | 0.82-0.86 | 0.98 | 0.26 | 11.1 | 2% | 10% |
+   | B: 150k moves (5x) | 3.5 deg | 89 deg | 0.84-0.86 | 0.99 | 0.10 | 9.1 | 0% | 2% |
+   | all three, 20k steps | 3.7 deg | 90 deg | **-0.20 to 0.10** | 1.00 | 0.05 (50 moves) | 7.5 | 6% | 14% |
+
+3. **What it shows:**
+   - **None brings the angle in.** Together with E47-E48: not the SIGReg weight, not the contact
+     share, not the latent size, not frameskip, not 5x more of the same data.
+   - **Test C did not test what it meant to:** the turning explorer did NOT make the T turn more
+     (3.7 vs 3.5 degrees per moved step). Aiming at far points along the inward normal is not
+     enough to apply torque at our push depths. So "purposeful rotation in the data" is still
+     untested.
+   - **All three together lost the T position too** (R^2 about 0): the encoder kept only the
+     pusher (R^2 1.00), whose motion fills the predictable variance. More frames per prediction and
+     more data made the "pusher only" solution even more attractive.
+   - **No model can plan** (0-6% success; T only 2-16%; differences of one or two tasks out of 50).
+4. **What is left from LeWM's recipe:** purposeful data (experts pushing and turning the T toward
+   goals), much longer training (LeWM: 10-100 epochs of about 3.9M frames at batch 128, roughly
+   0.3M-3M steps; ours 10k-30k), a transformer predictor with AdaLN, a ViT at 224 px.
+5. **Method lesson:** check that a data intervention changed the property it targets before
+   reading the result (C).

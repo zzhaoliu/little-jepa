@@ -8,9 +8,9 @@ How to use it:
 - Each item is a **rule**, **why** (the evidence, with the experiment that taught it), and
   **how** (the tool or test that applies it).
 - Add an item whenever an experiment teaches one. Change an item when new evidence contradicts it.
-- Background and older details: MILESTONE-1 Part 3 (testing toolkit), MILESTONE-2 Part 4
-  (reflection), docs/EXPERIMENTS.md (evidence), docs/KNOBS.md (every setting and whether it was
-  checked).
+- This file is the ONE home of the method rules. The milestones' toolkit and reflection
+  sections (MILESTONE-1 Part 3, MILESTONE-2 Part 4) are frozen snapshots of how the rules stood
+  then; evidence is in docs/experiments/, settings in docs/KNOBS.md.
 
 Notation used below: o_t frame, a_t move between o_t and o_{t+1}, s_t true state, z_t latent,
 E encoder, P predictor, D latent size, lam SIGReg weight.
@@ -22,7 +22,7 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
 1. **Write the rule before running.** A pass/fail threshold in meaningful units (points of
    success, world units), both directions. *Why:* a rule set after seeing results bends to them;
    a one-sided rule missed the opposite effect (E34). *How:* the entry template in
-   docs/EXPERIMENTS.md.
+   docs/experiments/.
 2. **One change at a time, with a control.** The control gets the same amount of "something
    else". *Why:* E12 changed two things and couldn't say which mattered; E26/E45's random-data
    control separated "own data" from "more data". *Exception:* bring-up of a new world (section 2),
@@ -33,14 +33,14 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
 4. **Locate the failing part before building a fix: the swap test.** Replace one part by the
    truth (true physics for the predictor, a critic on the true state for the encoder); whatever
    fixes the failure is the culprit. *Why:* E40 overturned a suspicion four experiments had built
-   on. *How:* experiments/swap_near_miss.py, swap_failures_48k.py, state_critic.py.
+   on. *How:* experiments/two_room/swap_near_miss.py, swap_failures_48k.py, state_critic.py.
 5. **Find the ceiling before improving a part.** Swapping in the truth shows how much any
    improvement of that part can pay. *Why:* after E44 (perfect perception: 90.4%), improving the
    world model by play could not raise success (E45), and didn't.
 6. **Failure anatomy, with the raw measurement stored.** Classify every failure (and keep final
    distance and speed, not only the class). *Why:* "pin" hid "0.002 outside the success line"
    (E44); the 10 failures that did not fit the story were systematic (E44 look, the learner's
-   catch). *How:* experiments/failure_analysis.py, final_distance.py.
+   catch). *How:* experiments/two_room/failure_analysis.py, final_distance.py.
 7. **Rules on failures picked from one system need a control.** Knife-edge failures flip under
    any change (regression to the mean); compare totals. *Why:* E44's first rule fired for the
    wrong reason.
@@ -56,11 +56,50 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
 11. **No yes/no verdicts on noisy curves.** Draw a fitted trend and let a person judge.
     *Why:* a 5% threshold flipped at random on a plateau with +-15% checkpoint noise (E42).
 12. **One retraining is one draw.** *Why:* E45's control fell below round 0, unexplained.
-13. **A result too good to be true gets checked before it is believed.**
+13. **A result too good to be true gets checked before it is believed.** *Why:* E46's tiny
+    prediction error came from an encoder that ignored the images.
 14. **Check that an intervention changed what it targets before reading its result.** *Why:* the
     "turning" explorer did not make the T turn more (3.7 vs 3.5 degrees per moved step), so it
-    tested nothing about rotation (E49). *How:* the coverage report on the new data first. *Why:* E46's tiny
-    prediction error came from an encoder that ignored the images.
+    tested nothing about rotation (E49). *How:* the coverage report on the new data first.
+15. **Every diagnosis needs a control.** *Why:* E14 concluded "the predictor fails at the wall"
+    without comparing with open space; E15 withdrew it.
+16. **Test where the failure happens, including who picks the inputs.** A check under easier
+    conditions can pass while the real case fails. *Why:* 1-step checks of random pushes (E15)
+    and 10-step checks of random plans (E20) looked fine; the failure lived in the plans the
+    search picked (E21).
+17. **Calibrate a rule's threshold on the known-good case first.** *Why:* E31's bar of 0.025 was
+    below the probe's own error at home (0.04), so it failed while the effect was 4x the margin.
+18. **Stop a rabbit hole once you can name the mechanism and a fix direction.** Record it as
+    open and move on.
+19. **No score-chasing.** Bigger settings (resolution, width) only to verify a hypothesis, not
+    to raise a number (the learner's rule; 32x32 kept in the point-mass worlds).
+20. **List every knob and whether it was ever checked** (docs/KNOBS.md). *Why:* the 3k training
+    steps went unquestioned for 40 experiments (E41).
+
+### Diagnosis order when an agent fails in a world
+1. Is the world model alive and about the world? (training health, sensitivity to the frames,
+   state probe for every task-relevant variable; section 2 items 6-7)
+2. Swap test: true physics + true cost. Still failing: the planner or the task.
+3. True physics + learned cost, then learned physics + true cost: which half breaks?
+4. Failure anatomy and an episode look (jepa/tools/viewer.py) on the failing group only.
+5. For the guilty part: profile it at the failing states; if the search is involved, measure
+   flattery (chosen vs random plans).
+6. Fix one thing, rerun with a control, compare paired.
+
+### Questions and the test that answers each
+
+| question | test | first used |
+|---|---|---|
+| Is the encoder alive (not collapsed)? | z spread and SIGReg vs its noise floor while training; a near-zero loss can hide collapse | E1, E2, E46 |
+| Does z depend on the frames at all? | `input_sensitivity`: shuffle the frames, z must change | E46 |
+| Does z know quantity X? | `state_probe`: linear and small MLP read-out of X on held-out frames, R^2 | E1, E15, bring-up |
+| Is latent distance a usable ruler? | latent vs true distance, map pictures, over training | E6-E8 |
+| Which part causes the failure? | swap with the truth (true physics, true pushes-to-go) | E4, E10, E19, E25, E40, E44 |
+| What do the failures look like? | failure anatomy (reached / pinned / far / other, by task type), raw final distance stored | E10, E44 |
+| What happens inside a failure? | the episode push by push (viewer) | E14, E17, E44 |
+| Is the cost honest where it matters? | critic profile: value vs distance at the states in question | E18, E29 |
+| Does the search exploit the model? | flattery: real minus imagined cost of the chosen plan vs a random plan | E20, E21, E26 |
+| Did a fix work for the right reason? | a mechanism measurement next to the score | E26 |
 
 ## 2. Bringing up a new world or architecture (in this order)
 
@@ -101,7 +140,7 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
 3. **Early stopping keeps the best weights** (lowest held-out k-step error), with patience.
 4. **Normalisation inside the network, never on a regularised output.** *Why:* LayerNorm on z
    forces every z to length sqrt(D), which an isotropic Gaussian doesn't have: it would fight
-   SIGReg. *How:* GroupNorm in conv blocks, LayerNorm in hidden MLP layers (jepa/wm.py).
+   SIGReg. *How:* GroupNorm in conv blocks, LayerNorm in hidden MLP layers (jepa/models/world_model.py).
 5. **Activations that can't die** (SiLU) when training from scratch. *Why:* ReLU units died
    (68/97/100/95% per conv layer, E46).
 6. **CNNs: lr about 3e-4, gradient clipping at norm 1, logged.** Clipping is a safety net;
@@ -115,7 +154,7 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
 10. **Test whether the predictor's architecture can learn the dynamics from TRUE states** before
     blaming the encoder or the latent. *Why:* an MLP needed 100k steps to learn Push-T contact
     roughly (10-move T error 27 u), and was worse than "nothing moves" at 20k (E47). Width mattered
-    little; training length a lot. *How:* experiments/pusht_predictor_states.py.
+    little; training length a lot. *How:* experiments/push_t/pusht_predictor_states.py.
 
 ## 4. JEPA-specific
 
@@ -164,17 +203,41 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
 
 1. **Profile before buying.** *Why:* the M1 GPU gave nothing for tiny MLPs (overhead, not
    arithmetic) and 4-6x for the CNN; parallel runs slowed each other 2.5x (shared memory).
-   *How:* experiments/profile_compute.py, profile_cnn.py.
+   *How:* experiments/compute/profile_compute.py, profile_cnn.py.
 2. **Cache what a seed has computed** (world models, critics).
 3. **Cloud:** free credits first to get the workflow running (Modal), then rent for sweeps.
    Upload working files only, never the git history.
 
-## 8. Tool index
-- `jepa/diagnostics.py`: rank tests (`avg_rank`, `spearman`, `affine_r2`), `trend`,
+## 8. Organising a project worked on with an agent (2026-11-24)
+
+1. **Sort information by how long it stays true, and give each fact one home.** Stable
+   (goals, methods, design, world sheets: kept current), current state (one page, overwritten),
+   knowledge (conclusions with a status and evidence), log (append-only), frozen records
+   (milestones, retired designs). Everywhere else links to the home. *Why:* the method rules
+   lived in five places and drifted apart; the "one page" board grew to 430 lines because the
+   state was appended, not overwritten; several docs went stale without saying so (README,
+   the Push-T spec's "nothing built yet"). *How:* CLAUDE.md's table and after-experiment checklist.
+2. **Archive what is useful context; leave detail to git.** A closed chapter becomes a frozen,
+   dated file a reader can find; past versions of living files stay in git history only.
+3. **An agent entry file (CLAUDE.md)** holds the read order, the working rules and the
+   checklists, so they survive the agent's context being summarised. Private details never go
+   in it (it is committed).
+4. **Code by component, not by world or by experiment.** Packages are the kinds of parts
+   (worlds, data, models, planning, evaluation, tools); inside one, a generic piece is named by
+   its job, a world-specific one by its world. Experiment scripts live in a folder per world.
+   *Why:* `brain.py` mixed encoders, predictors, SIGReg and the planner, while `push_t_data.py`
+   and `plan_eval.py` were cut by world, so the same kind of part (two CEMs, two encoder
+   families) sat in different places.
+5. **Move code without changing names**: a move then needs only import-line rewrites, checked
+   automatically (every imported name resolves; tests pass). Don't merge working code behind
+   closed results that can't cheaply be rerun.
+
+## 9. Tool index
+- `jepa/tools/diagnostics.py`: rank tests (`avg_rank`, `spearman`, `affine_r2`), `trend`,
   `WorldModelReport` (curves, 1-step and k-step error, early stopping), `input_sensitivity`,
   `state_probe`.
-- `jepa/wm.py`: `WorldModel` (step logs gradient sizes and clipping; `dead_units`,
+- `jepa/models/world_model.py`: `WorldModel` (step logs gradient sizes and clipping; `dead_units`,
   `k_step_error`), `latent_shape`.
-- `jepa/viewer.py`: episode viewer (push by push, the agent's view, plans, values).
-- `jepa/push_t_data.py`: `coverage_report`.
-- `experiments/pusht_bringup.py`: the bring-up checklist of section 2 for Push-T.
+- `jepa/tools/viewer.py`: episode viewer (push by push, the agent's view, plans, values).
+- `jepa/data/push_t.py`: `coverage_report`.
+- `experiments/push_t/pusht_bringup.py`: the bring-up checklist of section 2 for Push-T.

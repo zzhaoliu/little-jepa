@@ -1,6 +1,6 @@
-# World 3: Push-T (draft spec, 2026-11-21)
+# World 3: Push-T (spec, 2026-11-21; built 2026-11-21 to 23)
 
-Status: **draft for the learner's decisions** (section 9). Nothing built yet.
+Status: **built** (the world, the explorer, the viewer, the bring-up world model, the planning evaluation). Sections 4-9 are the design discussion and decisions as they were made, kept as the record of why; where they differ from what was built (e.g. 4.3: two frames + the last action), the built design is in docs/ARCHITECTURE.md. Build log and experiments: docs/experiments/PUSH-T.md.
 
 ## 1. Why this world
 1. One change from Two-Room: a second body the agent controls only through contact. The agent
@@ -110,7 +110,7 @@ the block angle (MLP probe r 0.990, linear 0.902).
 | SIGReg | 1024 directions, lam 0.09-0.1, 128 samples per time step | 64 directions, lam 1 |
 | predictor | transformer, 6 layers, ~10M weights, history 3, action by AdaLN-zero, frameskip 5 | residual MLP, history 2, one action per step |
 | training | AdamW 5e-5, clip 1, bf16, batch 128, 10 or 100 epochs | Adam 3e-4, clip 1, fp32, batch 256 |
-| planning | CEM 300 x 30 rounds, top 30, horizon 5 blocks = 25 moves, cost on the last latent; goal 25 moves ahead on the same trajectory; budget 50; 50 episodes x 3 seeds | same protocol (jepa/plan_eval.py) |
+| planning | CEM 300 x 30 rounds, top 30, horizon 5 blocks = 25 moves, cost on the last latent; goal 25 moves ahead on the same trajectory; budget 50; 50 episodes x 3 seeds | same protocol (jepa/evaluation/push_t.py) |
 
 Stated limitations: short horizons; needs data with coverage; SIGReg weaker in simple, low-dimensional
 worlds (Two-Room: LeWM trails PLDM and DINO-WM); needs action labels.
@@ -211,7 +211,7 @@ worlds (Two-Room: LeWM trails PLDM and DINO-WM); needs action labels.
 ## 8. Compute
 - 96 x 96 frames are 9x the pixels of 32 x 32: about 9x the world-model training arithmetic with
   the current MLP encoder (about 2 h for 48k steps on one M1 core). A CNN encoder or a GPU
-  becomes worth it here. The profile (`experiments/profile_compute.py`) gets rerun for this
+  becomes worth it here. The profile (`experiments/compute/profile_compute.py`) gets rerun for this
   world.
 
 ## 9. Decisions for the learner
@@ -249,23 +249,6 @@ worlds (Two-Room: LeWM trails PLDM and DINO-WM); needs action labels.
   the paper.
 - Whether pymunk is fast enough for our data sizes and for true-physics swaps.
 
-## 11. Build log
-- 2026-11-21: `jepa/push_t.py` (the world: gym-pusht's physics through pymunk; our renderer, 64 x
-  64, 2 channels, 4x supersampled; relative actions up to 100 px; DINO-WM's success test; the
-  coverage test). `tests/test_push_t.py`: matches gym-pusht step by step over 240 actions with
-  contact (to 1e-6), T stops when untouched, render areas within 3%, coverage equal to gym's.
-  - Found and fixed: pymunk rotates a body about its centre of mass, so gym-pusht's state-setting
-    order (position, then angle) shifts the T when the angle isn't 0. Episodes keep gym's order
-    for parity; act() sets the angle first, so it lands exactly.
-  - act() from a fresh space vs a persistent episode: identical without contact, about 0.3 px
-    apart with contact (pymunk's solver caches).
-  - Speeds: render 840 frames/s; act 8,500 moves/s; episodes with rendering 850 moves/s.
-- `jepa/push_t_data.py`: object-directed explorer + coverage report. 100 episodes x 50 moves:
-  the T moves in 49% of moves (random moves: 6%); all 8 outline edges get pushed; the T visits
-  98% of the table (random: 59%); median T displacement per episode 171 px (random: 1 px).
-- `jepa/viewer.py`: the episode viewer (HTML; play, step, slider, the agent's own view,
-  optional plans and values). First page: `out/pusht_explore_viewer.html`.
-
 ## 12. Open points raised by the learner (2026-11-22)
 1. **Goal = the T only** (proposed as the main test): a goal is a SET of world states (any
    pusher position, the T at its pose), as real goals are ("an apple", any apple). The 0.95 /
@@ -291,44 +274,3 @@ worlds (Two-Room: LeWM trails PLDM and DINO-WM); needs action labels.
 6. **A larger world seen through a local window** (later rung): physics on states, rendering
    only what the agent looks at, at finer resolution; partial observability brings memory and
    choosing where to look. A wrist camera on the SO-101 is exactly this.
-- 2026-11-22: pusher target clipped to the table (bug: it left the table in 3.6% of states;
-  the pusher is kinematic, walls don't stop it). Explorer stores the move the world applied.
-- RGB frames (decided): the benchmark's colours, 3 channels; masks kept as an option.
-- `CNNEncoder` (jepa/brain.py): 2 frames stacked (6 channels), 4 convolutions halving the image
-  (64 -> 4) with width x (1, 2, 4, 8) channels, then the push and an MLP to z.
-  `push_t_data.windows`: training batches cut from trajectories (moves / 100).
-- **Compute benchmark** (`experiments/profile_cnn.py`, `out/profile_cnn.txt`; batch 256):
-
-  | encoder | M1 CPU (1 / 4 threads) | M1 GPU | M1 GPU, half precision |
-  |---|---|---|---|
-  | width 16 (0.7M params) | 640 / 590 ms per step | 150 ms | 68 ms (48k steps: about 55 min) |
-  | width 32 (1.75M params) | 1,440 / 1,380 ms | 250 ms | 152 ms (about 2 h) |
-
-  The M1 CPU is no use for this network. The M1 GPU with half precision makes one world model
-  in about an hour (width 16), one at a time. A 5-seed experiment: about 5 h before planning.
-- 2026-11-23: **bring-up baseline** (`jepa/wm.py`, `experiments/pusht_bringup.py`; E46 diagnosis):
-  single-frame encoder z_t = E(o_t) (GroupNorm + SiLU conv blocks, no norm on z), residual
-  predictor z^_{t+1} = z_t + MLP(z_{t-1}, z_t, a_{t-1}, a_t), Adam 3e-4, clip 1, full precision,
-  lam 1, batch 256 windows (768 latents per SIGReg). New checks: `latent_shape` (dimensions used;
-  SIGReg / noise floor), units never active per conv layer, gradient sizes, clip rate.
-  - 3k steps (7.5 min): overfit one batch OK (x556); training healthy (clip only at the start;
-    never-active units 33/8/0/0%, E46 68/97/100/95% dead); SIGReg 40x -> 9.6x its floor;
-    frames matter (shuffling moves z by 1.35 spreads); z uses 9.3 of 16 dimensions.
-  - Probe (held-out, linear / MLP R^2): T position 0.85-0.86 / 0.87-0.89; pusher position
-    0.19-0.26 / 0.66-0.74; **T angle about 0**; e_10 still 0.8-1.0.
-  - **30k steps (76 min):** training healthy throughout (clip 0%, SIGReg 3.9x its floor, z uses
-    9.5 of 16 dimensions, 2.3x a Gaussian's on held-out frames); e_1 0.007, e_10 0.15.
-    Probe (held-out MLP R^2): pusher position 0.97-0.98, T position 0.81-0.84 (flat from 5k on),
-    **T angle negative at every checkpoint (5k-30k)**: no angle information at all.
-  - **Where is the angle lost?** Probing each level: conv features (2048 numbers) T position 0.91,
-    angle -0.01 / -0.04 (also cos 2a, sin 2a about 0: not a 180-degree confusion); head hidden and z
-    the same. The CNN never learned it. Supervised, the same CNN does (R^2 0.97). So: not capacity,
-    not compression into z, not training length: **the objective gives no reason to encode it.**
-- 2026-11-23: **planning evaluation** (`jepa/plan_eval.py`, `experiments/pusht_eval.py`; LeWM's
-  protocol): 50 tasks from held-out exploration trajectories (seed 4242), goal 25 moves after the
-  start, start not already a success (between start and goal the T moves a median 103 u and turns
-  39 degrees); MPC + CEM (300 x 30 rounds, top 30, horizon 25, execute 5, budget 50), cost
-  ||z^_{t+25} - E(o_goal)||^2. 44 s per evaluation on the M1.
-  - **Bring-up model (30k steps, D 16): 2% success (DINO-WM test), 16% T only**; the T ends a
-    median 43 u and 26 degrees from its goal.
-

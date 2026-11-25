@@ -1,11 +1,13 @@
 # Milestone 2: the Two-Room world, closed (2026-11-21)
 
+> Frozen record of the Two-Room world as it closed (2026-11-21). Paths updated 2026-11-24; content unchanged. Methods now live in docs/PLAYBOOK.md; evidence in docs/experiments/TWO-ROOM.md.
+
 What this page is: what I should take away from the second world before leaving it. Part 1 is
 the agent as it stands. Part 2 is the path from 77% to 92%, told as a story of causes. Part 3
 is what is left, and why we stop here. Part 4 is the reflection: method lessons and my mistakes.
 Part 5 is what carries into the next world.
 
-Where the numbers come from: docs/EXPERIMENTS.md (E30-E45), BOARD.md, docs/KNOBS.md.
+Where the numbers come from: docs/experiments/ (E30-E45), BOARD.md, docs/KNOBS.md.
 Written by Claude with the learner. Two-Room closed by the learner's decision, 2026-11-21.
 
 ---
@@ -17,7 +19,7 @@ Written by Claude with the learner. Two-Room closed by the learner's decision, 2
    x = 0.5 ± 1/31 (one pixel either side), with a door at y 0.4-0.6. The wall is drawn in the
    frames (shade 0.5); the agent sees it.
 2. Collisions: first contact (slab method). The dot stops at the face it touches first and
-   slides along it; no tunnelling through corners (`jepa/world.py`, docs/WORLD-TWO-ROOM.md).
+   slides along it; no tunnelling through corners (`jepa/worlds/point_mass.py`, docs/worlds/TWO-ROOM.md).
 3. Tasks: 200 fixed start/goal pairs; about half cross rooms. "Success" = within 0.05 of the
    goal AND speed below 0.05 after 40 pushes.
 
@@ -31,7 +33,7 @@ Written by Claude with the learner. Two-Room closed by the learner's decision, 2
 | critic | TD step rule, rest goals, 20k steps, hidden 128 | beat any-moment goals (E34) and QRL (E36-E38) |
 | planner | CEM, 300 samples, horizon 10, 5 rounds | 4x samples does nothing (E40, E43) |
 | play loop | **not used** in the final agent (round 0 only) | on the 48k base it improves wall imagination, not success (E45) |
-| diagnostics | **learning curves (1-step and 10-push held-out error, fitted trend), rank tests for costs** | `jepa/diagnostics.py` |
+| diagnostics | **learning curves (1-step and 10-push held-out error, fitted trend), rank tests for costs** | `jepa/tools/diagnostics.py` |
 
 ### 1.3 How good is it, really
 1. 91.9% success; across seeds 90.0-95.5%. A reseed of the search alone flips about 40% of
@@ -136,7 +138,7 @@ With a success radius of 0.06, success would be 95.1%; with 0.07, 96.0%.
    truth) took one run and overturned the suspicion that four experiments (E36-E39) had built on.
 2. **Check training length and learning rate before anything else.** The cheapest knob was
    never swept for 40 experiments. Every learned part gets a learning curve
-   (`jepa/diagnostics.py`).
+   (`jepa/tools/diagnostics.py`).
 3. **Measure what the planner uses.** The one-step error plateaued while the 10-push error and
    the task kept changing.
 4. **No yes/no verdicts on noisy curves.** A fixed threshold flips at random on a plateau.

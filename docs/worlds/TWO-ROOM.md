@@ -1,7 +1,7 @@
 # World sheet: Two-Room
 
 The point-mass world with ONE change: an inner wall with a door. Code: `TwoRoomWorld` in
-`jepa/world.py`; tests: `tests/test_two_room.py`.
+`jepa/worlds/point_mass.py`; tests: `tests/test_two_room.py`.
 
 ## Why this world
 - Flat point mass is nearly solved (99.5%). Its random walks cover every place and every

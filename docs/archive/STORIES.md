@@ -1,5 +1,7 @@
 # User stories: who calls what, when, and why
 
+> Archived 2026-11-24: the point-mass user stories (2026-10-29), frozen. The current design: docs/ARCHITECTURE.md.
+
 Each story is one journey through the system. If a method appears in no story, we don't need it.
 
 ## Story 1: Training day (simulated world). Who: me, running a script

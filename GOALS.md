@@ -25,9 +25,9 @@ project's concern.)
    5. Small enough to run in real time at the edge (Jetson Orin Nano Super).
 
 2. **A ladder of worlds, one change at a time** (the training ground for 1)
-   1. Point mass: done (MILESTONE-1.md).
-   2. Two-Room: done (MILESTONE-2.md).
-   3. Push-T: in progress (docs/WORLD-PUSH-T.md). The world, data, agent (64x64 CNN), a fair
+   1. Point mass: done (docs/milestones/MILESTONE-1.md).
+   2. Two-Room: done (docs/milestones/MILESTONE-2.md).
+   3. Push-T: in progress (docs/worlds/PUSH-T.md). The world, data, agent (64x64 CNN), a fair
       comparison with DINO-WM, then one-change variants (touch, coasting, curiosity, stiffness).
    4. Planar arm, then the arm pushing an object.
    5. Realistic vision; a path from simulation to real hardware.

@@ -1,11 +1,13 @@
 # Milestone 1: the point-mass world, almost solved (2026-11-17)
 
+> Frozen record of the point-mass world as it closed (2026-11-17). Paths updated 2026-11-24; content unchanged. Methods now live in docs/PLAYBOOK.md; evidence in docs/experiments/POINT-MASS.md.
+
 What this page is: everything I should understand before leaving the first world. Part 1 is
 the agent as it stands, part by part. Part 2 is the TD critic in slow motion, with real numbers
 from seed 0. Part 3 is the testing toolkit (methods I can reuse in any world). Part 4 is how to
 enter a new world without going blind.
 
-Where the numbers come from: docs/EXPERIMENTS.md (E1-E29) and `experiments/td_example.py`
+Where the numbers come from: docs/experiments/ (E1-E29) and `experiments/point_mass/td_example.py`
 (log: `out/td_example.log`).
 
 ---
@@ -18,7 +20,7 @@ Where the numbers come from: docs/EXPERIMENTS.md (E1-E29) and `experiments/td_ex
 3. A push `a` is a 2D vector, each part between -1 and +1, held for 5 ticks. One push from
    rest moves the dot about 0.12 and leaves it moving at about 0.34 (table in 2.2).
 4. Walls: if a step would leave the table, the dot is clipped to the edge and that axis's speed
-   is set to 0 (`jepa/world.py:36`). That is the only constraint.
+   is set to 0 (`jepa/worlds/point_mass.py:36`). That is the only constraint.
 5. The agent sees 32x32 pictures: a soft blob at the dot's position.
 6. A task: start still somewhere, end "there AND still" (within 0.05, speed below 0.05),
    40 pushes allowed.
@@ -248,7 +250,7 @@ The dot is still at (0.30, 0.50). The goal: still at (0.50, 0.50), 0.20 to the r
 6. Fix one thing, rerun with a control, compare paired.
 
 ### 3.4 Compute habits
-- Cache what a seed has already computed: `round0(seed)` in `experiments/td_critic.py`
+- Cache what a seed has already computed: `round0(seed)` in `experiments/point_mass/td_critic.py`
   (out/cache/, reload verified identical).
 - 5 seeds as 5 parallel processes at 1 thread each (faster than 1 process at 8 threads).
 - Time the stages before a long run. TD training is about half of every run.

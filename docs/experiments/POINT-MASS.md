@@ -1,0 +1,786 @@
+# Experiments: point mass (E1-E29)
+
+Template and terms: README.md. World: docs/milestones/MILESTONE-1.md (closed 2026-11-17).
+
+## E1. Which SIGReg weight λ? (2026-10-28) `experiments/point_mass/lam_sweep.py`
+
+- **Question:** context notes said λ = 10; I doubted it. Which λ makes z hold the true state?
+- **Done:** trained encoder + predictor on point-mass data (2 frames + previous push) with
+  λ = 0, 0.1, 1, 10, 10000; then a linear probe from z to the true x, y, vx, vy (R², 1 = perfect).
+- **Result:** λ=0: collapse (x R² .04). λ=0.1: velocity only. **λ=1: x .98 y .98 vx .94 vy .88.**
+  λ=10: x .90 y .80. λ=10000: z is a perfect Gaussian but position mostly gone (x .32 y .10).
+- **Concluded:** start with λ = 1. Too small collapses, too big turns z into noise.
+
+## E2. Does a near-zero loss mean success? (2026-10-28, toy, no script)
+
+- **Question:** without SIGReg (λ = 0), what does the encoder do?
+- **Done:** tiny encoder + predictor on random data, gradients through both branches.
+- **Result:** loss 0.000008, but the spread of z across inputs fell to 0.008 (collapse to a constant).
+- **Concluded:** always log the spread of z next to the loss (now `z_spread` in `agent.train`).
+
+## E3. Can the look of the world change after training? (2026-10-28, toy, no script)
+
+- **Done:** a pixel→(x, y) network trained on blob_px = 1, tested on fatter blobs.
+- **Result:** error 0.001 (same blob) → 0.9 (blob 2) → 2.2 (blob 3; the world is only 0..1 wide).
+- **Concluded:** never change render settings after training (convention 5).
+
+## E4. Is the planner able to reach goals at all? Oracle CEM (2026-10-29) `experiments/point_mass/oracle_variants.py`
+
+- **Question:** before any learning, give CEM the TRUE state and TRUE physics. Its score is the
+  best this planner can do; failures here are the planner's or the cost's fault, not the encoder's.
+- **Result:** baseline 13/20, misses PINNED AT WALLS. Start std 0.5 (my idea): 16/20. Cost on
+  position only: 16/20. Both: **20/20**. More search (1000 samples, 10 rounds): still 16/20.
+  Cost only at the final step: 0/20.
+- **Concluded:** the cost is wrong, not the search: the goal says "still" (v = 0) and the wall
+  gives v = 0 for free (reward hacking). Final-step-only cost procrastinates under MPC (the goal
+  is always "10 steps from now"). Adopted `init_std = 0.5`. Position-only cost is not available
+  to the learned agent (z mixes velocity in), so the full cost stays.
+
+## E5. First full run: train, probe, 20 goals (2026-10-29) `experiments/point_mass/run.py`
+
+- **Result:** probe x .99 y .99 vx .92 vy .85. **15/20 reached.** 4 misses pinned at walls;
+  **3 misses ~1.0 away** (the far side of the table). Agent believed it arrived: 0/20 (the 0.1
+  latent threshold is far too strict: the 15 hits end at latent distance 0.12-0.99, misses ≥ 3.8).
+- **Concluded:** encoder works from pixels; but something new causes far misses.
+
+## E6. Why the 3 far misses? Paths + latent map (2026-10-29) `experiments/point_mass/run.py` trace, `experiments/point_mass/latent_map.py`
+
+- **Question:** my hypothesis: "near a wall" is a strong concept, so positions near opposite
+  walls look close in latent space, creating a false valley far from the goal.
+- **Done:** plotted the 3 paths; then for 4 goals colored the whole table by latent distance
+  ("how close does each spot look to the goal?", dot standing still).
+- **Result:** all 3 goals sat next to a side wall; each dot drove to the OPPOSITE wall and was
+  pinned there. True distance went up while latent distance went down. Latent distance:
+  wall-to-wall 4.40 < wall-to-middle 5.63. Maps: a bright RIDGE between goal and a false
+  VALLEY at the opposite wall. Centre goals: a clean bowl.
+- **Concluded:** hypothesis confirmed. JEPA's loss is prediction; nothing asks latent distance
+  to equal physical distance. -> CORE QUESTION in IDEAS.md.
+
+## E7. How does the map form during training? (2026-10-30) `experiments/point_mass/map_forming.py`
+
+- **Done:** retrained with snapshots of the latent map (4 goals) at 46 moments -> `out/map_forming.gif`.
+- **Result:** step 0 random noise; step 15 smooth blobs; step 70 "left half vs right half";
+  **step 430 clean bowls, no ridge**; step 3000 the ridge and false valley appear.
+- **Concluded:** the fold forms LATE (the wall concept is refined last).
+
+## E8. Does that show in behavior? Training length vs score (2026-10-30) `experiments/point_mass/steps_vs_score.py`
+
+- **Result:** 70 steps 0/20; 200: 16/20; **430: 17/20, no far misses**; 1000: 15/20;
+  3000: 15/20 with 3 far misses.
+- **Concluded:** the prediction loss keeps improving while planning geometry gets worse. But
+  "train less" is NOT a fix: in reality there is no map to tell when to stop.
+
+## E9. A learned ruler ("pushes needed") on TRUE states (2026-10-30) `experiments/point_mass/ruler_true_state.py`
+
+- **Question:** if the cost were "how many pushes until I'm really there" instead of straight-line
+  distance, would the wall trap go away? Tested with true states + oracle first, so the encoder
+  can't be blamed.
+- **Done:** 3000 random walks of 30 pushes. Every pair (s_i, s_j), j > i, becomes a training
+  example: input (s_i, s_j with v = 0), label j − i pushes (hindsight relabeling). A small
+  network learns it with MSE. CEM (oracle predictor) uses it as the cost.
+- **Result:** ruler error plateaus at MSE ≈ 28-31. The unit is pushes², so typical error
+  ≈ √28 ≈ 5 pushes (labels range 1..30). Oracle: Euclidean 16/20 (4 at walls) → ruler 17/20 (2 at walls).
+- **Concluded:** small gain. The labels are the problem: a random walk takes detours, so the
+  same (here, there) gets labels like 3 and 20; MSE learns their AVERAGE. A planner needs the
+  MINIMUM. Next: a loss/training rule that learns the minimum.
+
+## E10. The honest baseline: 200 fixed tasks, 3 seeds (2026-11-04) `experiments/point_mass/eval_baseline.py`, `eval.py`
+
+- **Question:** with enough tasks to beat the ±2 noise, how good are we really, and WHERE do we fail?
+- **Done:** 200 fixed start/goal pairs (both still, seed 123). Oracle (true state + true physics,
+  same CEM, full Euclidean cost on x, y, vx, vy) once; learned agent trained from scratch with
+  3 seeds. Scored by true distance < 0.05, split by: goal within 0.1 of a wall (70 tasks) vs
+  centre (130); start-goal distance > 0.5 "long" (105) vs "short" (95).
+- **Result:**
+
+  |                   | all        | wall goal  | centre goal | long       | short      | pinned at wall | far miss > 0.3 |
+  | ----------------- | ---------- | ---------- | ----------- | ---------- | ---------- | -------------- | -------------- |
+  | oracle            | 75.0%      | 52.9%      | 86.9%       | 67.6%      | 83.2%      | 25.0%          | 0.0%           |
+  | learned (3 seeds) | 79.0 ± 1.8 | 62.4 ± 4.4 | 87.9 ± 0.7  | 72.7 ± 4.0 | 86.0 ± 1.8 | 7.8 ± 1.7      | 5.8 ± 1.5      |
+
+- **Concluded:**
+  - **The learned agent beats the oracle** (79 vs 75). Perfect knowledge + a wrong cost loses to
+    imperfect knowledge + a less-wrong cost. Every oracle miss is a wall pin (25%): with true
+    state, velocity counts fully in the cost, so the "v = 0 at the wall" hack is strongest.
+  - The learned agent pins less (7.8%) but has a NEW failure the oracle never has: far misses
+    (5.8%), i.e. the folded map (E6).
+  - **Wall goals are the weak spot for both** (53% / 62%); centre goals are fine (~87%).
+  - The cost is the bottleneck: even perfect knowledge tops out at 75% with this cost.
+    -> next: an honest cost (intrinsic cost + trained critic).
+
+## E11. Intrinsic cost + trained critic, on TRUE states (oracle) (2026-11-04) `experiments/point_mass/critic_true_state.py`
+
+- **Question:** if the planner's cost counts "pushes until arrived-and-still" instead of
+  straight-line distance, do the oracle's wall pins (E10: 25%) go away?
+- **Done:** IC (fixed): 0 if within 0.05 of the goal AND speed < 0.05, else 1 (my choice (b):
+  "reach and stay"). TC (trained): from 3000 random walks (true states), goal = a moment the
+  walk was nearly still (5645 such moments), start = any earlier moment; label = pushes until
+  the walk FIRST satisfies IC. Two critics on the same data: plain MSE (learns the average)
+  and asymmetric (overestimates cost 9x, leans to the minimum). Plugged into the oracle's CEM
+  as the per-step cost (new `CEM(cost=...)` slot). 200 eval tasks.
+- **Result:**
+
+  Oracle = true state + true physics in every row; only the planner's cost differs.
+
+  | oracle's cost                       | all       | wall goal | centre goal | pinned   | reached AND still |
+  | ----------------------------------- | --------- | --------- | ----------- | -------- | ----------------- |
+  | Euclidean (E10)                     | 75.0%     | 52.9%     | 86.9%       | 25.0%    | 72.5%             |
+  | critic trained with plain MSE       | 94.5%     | 84.3%     | **100%**    | 2.5%     | 78.0%             |
+  | critic trained with asymmetric loss | **96.0%** | **88.6%** | **100%**    | **1.5%** | **84.0%**         |
+
+  Asymmetric critic predicts 4.4 pushes on average vs labels 7.4 (it leans low, as intended).
+
+- **Concluded:**
+  - **The cost was the bottleneck.** Same planner, same physics: 75% -> 96%. Wall pins 25% -> 1.5%.
+    Centre goals: 100%.
+  - Even the MSE critic works well here, unlike E9's ruler (17/20). Difference: E9 labeled ANY
+    later moment (j - i, full of detours); here the label is the FIRST time the walk arrives,
+    which removes most detours. Asymmetric vs MSE (96 vs 94.5) is within noise (±1.5%), but
+    "reached AND still" improves (78 -> 84).
+  - Remaining misses are wall goals ("other miss" 7%: near but not within 0.05).
+  - Next: the same critic on LEARNED z (pixels only). Does it survive the folded map?
+
+## E12. Intrinsic cost + critic in LATENT space, pixels only, 3 seeds (2026-11-04) `experiments/point_mass/critic_latent.py`
+
+- **Question:** does E11's fix survive without true states? IC judged in latent space, critic on z.
+- **Done:** per seed: train JEPA (as E10); calibrate IC threshold thr = median latent distance of a
+  0.05 position offset (both still; ~0.6-0.7); encode 3000 random walks; goals = moments where the
+  walk IS arrived at its own still-goal (pixel-only check; ~2000 per seed); label = pushes until
+  latent distance first < thr; asymmetric critic on (z_here, z_goal); CEM imagines with the
+  learned predictor, scores with the critic. Same 200 tasks; compared with Euclidean latent cost.
+- **Result (3 seeds):**
+
+  Learned agent (pixels only) in both rows. Row 2 uses a LATENT IC (arrival judged from z), and
+  the critic sees z. NOTE: two things changed at once (critic's input AND how arrival is judged),
+  so this experiment cannot tell which one caused the centre-goal drop.
+
+  | learned agent's cost                | all        | wall goal      | centre goal    | pinned | far miss | other miss (centre) | reached AND still |
+  | ----------------------------------- | ---------- | -------------- | -------------- | ------ | -------- | ------------------- | ----------------- |
+  | Euclidean latent                    | 78.0 ± 2.9 | 61.9 ± 8.8     | **86.7** ± 1.3 | 8.2    | 5.7      | 12.3                | **71.2**          |
+  | critic (asymmetric) on z, latent IC | 77.2 ± 1.2 | **72.9** ± 3.5 | 79.5 ± 3.1     | 7.0    | **0.5**  | 19.2                | 64.8              |
+
+- **Concluded:**
+  - **The critic fixed the folded map:** far misses 5.7% -> 0.5%; wall goals 62% -> 73%.
+  - **But it lost precision near the goal:** centre goals 87% -> 80%, "other miss" (close but
+    not within 0.05) rises. Likely cause: the IC threshold = the latent size of a 0.05 offset
+    (median), so about half of "0.05 away" counts as arrived. Inside that ball the critic says
+    0 everywhere, so the planner has no reason to get closer. The ruler is good far away and
+    blind up close; Euclidean latent distance is the opposite.
+  - Wall pins barely changed (8.2 -> 7.0), unlike the oracle (25 -> 1.5). Unclear why; one guess:
+    in latent space, "pinned at the wall near the goal, still" may itself look arrived.
+  - My prediction: "won't beat its own score, fixes both" -> score: right (77 vs 78);
+    far misses fixed, pins not.
+
+## E13. Hindsight critic on z, no threshold, no self-stop, 3 seeds (2026-11-05) `experiments/point_mass/critic_hindsight.py`
+
+- **Question:** remove the latent IC threshold from E12. Does the critic keep its far-away
+  fix AND get its precision near the goal back? Goal = "there AND still" (no compromise).
+- **Done:** per seed: train JEPA (as E10), freeze it. Explore 3000 random walks of 30 pushes
+  with RESTS (15% chance per push to start 3 zero pushes in a row). Goal moments = moments
+  right after 3 zero pushes: still by construction (friction), known from the agent's own
+  pushes, so NO threshold anywhere. Goal latent = frame there twice + zero push (same format
+  as a real goal). Label for moment i, goal moment j >= i of the same walk = j - i pushes
+  (hindsight: the walk DID reach that still spot at j). Asymmetric critic (0.9/0.1) on
+  (z_here, z_goal), as E12. NO self-stop in both rows (arrive_dist = 0): every episode uses
+  the full 40-push budget. Same 200 tasks.
+- **Checks:** speed at goal moments: max 0.025, mean 0.006 (< 0.05 = still: OK). ~12,700 goal
+  moments per seed. Critic at the goal itself (true label 0): predicts 0.42 / 0.18 / 0.10
+  pushes (seeds 0/1/2). Mean label 7.7, mean prediction 5.2 (leans low, as intended).
+- **Result (3 seeds):**
+
+  Learned agent (pixels only) in both rows, no self-stop. Only the planner's cost differs.
+
+  | learned agent's cost                | all            | wall goal      | centre goal    | pinned | far miss | other miss (centre) | reached AND still |
+  | ----------------------------------- | -------------- | -------------- | -------------- | ------ | -------- | ------------------- | ----------------- |
+  | Euclidean latent, no self-stop      | 79.2 ± 1.7     | 61.9 ± 7.9     | 88.5 ± 1.7     | 6.8    | 6.2      | 10.5                | 70.5              |
+  | hindsight critic on z, no self-stop | **88.5** ± 4.6 | **81.4** ± 6.5 | **92.3** ± 4.4 | 6.0    | **0.0**  | **5.9**             | **83.0**          |
+
+  Per seed (all): Euclidean 78.5 / 77.5 / 81.5 -> critic 82.0 / 92.5 / 91.0.
+
+- **Concluded:**
+  - **Best learned agent so far: 79% -> 88.5%**, "reached AND still" 70.5 -> 83. Far misses
+    gone (0.0%). Wall goals 62 -> 81. Centre goals no longer drop (88.5 -> 92.3).
+  - **The threshold was E12's problem.** E12's centre "other miss" was 19%; here 5.9%. With
+    hindsight labels there is no flat "0 everywhere" ball near the goal, so the cost keeps
+    pulling the dot in. (E12 changed two things at once; E13 keeps the critic on z and removes
+    the threshold, and the drop disappears, so the threshold is the likely culprit.)
+  - **Dropping self-stop alone changed nothing** (Euclidean: 78.0 with stop (E12 row 1) vs
+    79.2 without: within noise).
+  - **Still open: wall pins (6.0%), and seed spread (82 vs 92.5).** Seed 0's critic says 0.42
+    pushes at the goal itself vs 0.10 for seed 2, and it scored worst: a hint that how well
+    the critic knows "here = 0" matters. Not proven (3 seeds).
+  - The oracle's critic (E11) reached 96% with 1.5% pins: the remaining gap is the learned map.
+
+## E14. A look at the wall pins left after E13 (2026-11-05) `experiments/point_mass/pins_look.py`
+
+- **Question:** E11 (true states + true physics) cut pins 25% -> 1.5%; E13 (learned) still has 6%.
+  Is the critic fooled by pinned states, or does the planner's imagination fail at the wall?
+- **Done:** same agents as E13 (3 seeds). For every pinned task (ends ON a wall, not within
+  0.05), ask the critic "pushes to go" at three spots: PINNED (where it ended), NEAR (0.03 per
+  axis from the goal toward the middle, still), GOAL (at the goal, still). Then let the planner
+  choose one more push from the pinned spot and score the outcome with the critic twice:
+  IMAGINED (predictor's z) and REAL (world steps, then encode).
+- **Result:** pins: 23 / 9 / 4 of 200 (seeds 0/1/2).
+  - Most pins are near misses: miss 0.05-0.08 in 23 of 36 (the goal hugs the wall).
+  - Critic rates pinned WORSE than near: 91% / 56% / 50%. The "fooled" cases are goals within
+    ~0.03 of the wall, where the pinned spot is about as close as NEAR (my probe was poorly
+    placed for those), so the critic is mostly not fooled.
+  - Critic's resolution is coarse: NEAR (0.04 away) is rated 2-5 pushes, GOAL ~0-0.7.
+  - **Imagined vs real, one push from the pin:** imagined outcome looks better than the real one
+    in 35 of 36 pins, by up to ~2 pushes (e.g. 3.4 imagined -> 5.7 real). Often the real outcome
+    equals the pinned value: the push did nothing.
+- **Concluded (tentative):**
+  - The pin is mainly an IMAGINATION failure at the wall: the planner picks pushes the
+    predictor says will help, but they don't move the dot (wall contact = abrupt dynamics).
+    Fits E11, where the true predictor + critic left only 1.5% pins.
+  - Missing control: is the imagined-vs-real gap bigger AT the wall than away from it? Without
+    it, "the predictor is worse at walls" is a hypothesis, not a finding.
+  - **Update after E15: this conclusion is NOT supported.** E15 finds the predictor no worse at
+    walls than its own encoder. And this look has a built-in bias (the "optimizer's curse"):
+    the planner picks, out of ~1500 candidates, the push whose IMAGINED outcome is best, so the
+    winner is the one whose imagination error happens to flatter it most. "Imagined looks
+    better than real" is expected for the chosen push ANYWHERE, not only at walls. The fair
+    control: the same gap for planner-chosen pushes away from walls.
+
+## E15. Is imagination worse at the wall? More data or more training? 5 seeds (2026-11-06) `experiments/point_mass/predictor_walls.py`
+
+- **Question:** (1) control for E14: is the predictor's error larger at walls than in open
+  space? (2) does more data or more training reduce it?
+- **Done:** one fixed test set (world seed 999): 40,000 true transitions s_prev -> s0 -> s1
+  with random pushes. Real z1 = encode what happened; imagined z1' = predictor(encode(s0 obs),
+  push). A linear probe (straight-line read-out z -> x, y) fit on real z, half the set, scored on
+  the other half, gives errors in WORLD units. Split by where s0 is: open (> 0.1 from walls),
+  near wall, ON wall pushing INTO it, ON wall pushing AWAY. Grid: 30k / 120k records x 3k / 12k
+  training steps, 5 seeds each (20 trainings).
+- **Terms:** probe(real) = how precisely position can be read from a REAL z (the floor: the
+  imagination can't be judged finer than this). probe(imagined) = the same for imagined z.
+  Numbers = median position error, world units (the "reached" bar is 0.05; 1 pixel = 0.032).
+- **Result** (mean ± std over 5 seeds): training records touching a wall: ~14% in every setting.
+
+  | records     | steps | open: real / imagined | near wall     | ON wall, INTO | ON wall, AWAY |
+  | ----------- | ----- | --------------------- | ------------- | ------------- | ------------- |
+  | 30k (today) | 3k    | 0.033 / 0.034         | 0.035 / 0.038 | 0.043 / 0.045 | 0.032 / 0.038 |
+  | 30k         | 12k   | 0.048 / 0.048         | 0.048 / 0.047 | 0.062 / 0.062 | 0.043 / 0.045 |
+  | 120k        | 3k    | 0.032 / 0.033         | 0.035 / 0.037 | 0.043 / 0.045 | 0.031 / 0.035 |
+  | 120k        | 12k   | 0.052 / 0.053         | 0.053 / 0.053 | 0.070 / 0.072 | 0.045 / 0.049 |
+
+- **Concluded:**
+  - **Imagination adds almost nothing on top of the floor** (imagined - real <= 0.006
+    everywhere). The predictor is about as good as the encoding it predicts. At this
+    resolution, walls are NOT where the predictor fails. E14's conclusion is withdrawn.
+  - **ON wall, pushing INTO it is the hardest place to READ position from z** (0.043 vs 0.033
+    open), for real z too. So the weak spot is the MAP (encoder), not the imagination.
+  - **More data: no change. More training: worse** (0.033 -> 0.048 open). Same story as E7: the
+    map gets less straight-line-readable as training goes on (the fold forms late).
+  - **The floor is ~1 pixel** (0.033 vs 1 pixel = 0.032), and the pins are misses of 0.05-0.08
+    (E14). So the precision we ask for (0.05) is about 1.5 pixels: the image resolution may be
+    the real limit. Not proven: a linear probe may read z worse than the critic does.
+
+## E16. Image resolution: 32x32 vs 64x64, 5 seeds (2026-11-06) `experiments/point_mass/resolution.py`
+
+- **Question:** are precision misses and wall pins limited by image resolution (E15: the map
+  reads position only to ~1 pixel)?
+- **Done:** the E13 agent unchanged (hindsight critic on z, no self-stop, 40-push budget, same
+  200 tasks) at 32x32 and 64x64. Same PHYSICAL blob size (blob_px 1 at 32, 2 at 64), so only
+  the pixel count changes. 5 seeds each (32x32 re-run, not reused from E13's 3 seeds).
+- **Result** (mean ± std over 5 seeds):
+
+  | image | all            | wall goal  | centre goal    | pinned    | other miss (centre) | other miss (wall goal) | reached AND still |
+  | ----- | -------------- | ---------- | -------------- | --------- | ------------------- | ---------------------- | ----------------- |
+  | 32x32 | 89.5 ± 5.2     | 82.6 ± 9.1 | 93.2 ± 3.6     | 5.0 ± 4.1 | 5.4                 | 5.7                    | 83.8              |
+  | 64x64 | **94.1** ± 2.5 | 85.7 ± 6.7 | **98.6** ± 1.8 | 4.5 ± 2.6 | **0.5**             | 3.1                    | **89.2**          |
+
+  Per seed, pinned %: 32x32: 13.0 / 4.5 / 2.0 / 2.5 / 3.0; 64x64: 5.0 / 7.0 / 1.0 / 2.0 / 7.5.
+  Median miss of the misses: 0.055-0.066 (32x32), 0.055-0.074 (64x64): still near misses.
+
+- **Concluded:**
+  - **Away from walls, precision WAS resolution-limited:** centre goals 93 -> 98.6%, centre near
+    misses 5.4% -> 0.5%. More pixels = a more precise map = more precise arrival.
+  - **Wall pins are NOT resolution-limited:** 5.0 -> 4.5% (within noise; wall-goal pins 11.7 ->
+    11.1%). At 64x64, pins are most of what's left (4.5 of 5.9% failures).
+  - So walls have a problem of their own, and it is not the predictor (E15) and not the pixel
+    count (E16). Still unknown: what the agent DOES at the wall (look at the episodes).
+
+## E17. A look at pinned episodes, push by push, 32x32, 5 seeds (2026-11-06) `experiments/point_mass/pins_episodes.py`
+
+- **Question:** what does the agent DO in episodes that end pinned? Three stories: (i) PRESS:
+  stays and pushes into the wall; (ii) TRIES: leaves and comes back; (iii) IDLE: stays, no push.
+- **Done:** E13 agent, all 200 tasks, every push and true state recorded. For each pinned
+  episode, on the wall it ends on: first touch (push number), leaves (times it left again),
+  into (mean push component INTO the wall while on it: +1 full into, -1 full away), along
+  (mean |push| along the wall), and the final miss split into normal (out from the wall) and
+  along. Control: of the REACHED wall-goal tasks, how many touched a wall on the way?
+- **Result:** 48 pinned episodes: **(ii) TRIES 30, (i) PRESS 18, (iii) IDLE 0.**
+  - While on the wall it pushes INTO it on average in 46 of 48 (into +0.01 to +0.62;
+    the other two: 0.00 and -0.10).
+  - Pushes along the wall are small (mostly 0.04-0.10), although sliding along is free here.
+  - Miss geometry: when the goal is 0.05-0.15 out from the wall, the dot sits on the wall
+    right "below" the goal (miss mostly normal, along ~0.01-0.03). When the goal hugs the wall
+    (< 0.035 out), the dot is on the wall but 0.04-0.08 off ALONG it.
+  - Control: 207 / 291 (71%) of REACHED wall-goal tasks also touched a wall on the way.
+- **Concluded:**
+  - **Touching the wall is normal; staying is the failure.** Most successes touch a wall too.
+  - **The agent keeps pushing into the wall**, in both stories. TRIES leaves and comes back;
+    PRESS never leaves. It does not slide along the wall toward the goal either.
+  - It is not idle: the planner actively chooses into-the-wall pushes. WHY is still open.
+    Leading guess: near the wall the map squeezes the strip between the wall and ~0.1 out
+    (E15: position is hardest to read there), so the critic sees little difference between
+    "on the wall" and "at the goal 0.06 out", and pressing (instantly still) looks as good.
+    (Refuted by E18.)
+
+## E18. Critic profile: does the critic see the wall-goal gap? 32x32, 5 seeds (2026-11-06) `experiments/point_mass/critic_profile.py`
+
+- **Question:** E17's guess: the map squeezes the strip between the wall and a wall goal, so
+  the critic can't see the gap and "pressed and still" looks as good as the goal.
+- **Done:** E13 agents. For each goal, a STILL dot walked along the line from its nearest wall
+  out through the goal; u = signed distance from the goal (negative = toward the wall). At each
+  spot: critic(z_spot, z_goal) in pushes, and latent distance |z_spot - z_goal|. Wall goals
+  (70) vs centre goals (reference). Mirror test: for each wall goal (g out from the wall), three
+  spots at the SAME true distance g from the goal: ON the wall resting (zero previous push), ON
+  the wall pressing (previous push = full push into the wall), and the mirror spot g further out.
+- **Result** (means over tasks and 5 seeds):
+
+  | u (from goal)        | -0.06 | -0.04 | -0.02 | 0    | +0.02 | +0.04 | +0.06 |
+  | -------------------- | ----- | ----- | ----- | ---- | ----- | ----- | ----- |
+  | wall goals: critic   | 4.95  | 3.73  | 1.81  | 0.24 | 1.55  | 3.18  | 4.47  |
+  | wall goals: latent   | 0.91  | 0.65  | 0.34  | 0.00 | 0.32  | 0.58  | 0.82  |
+  | centre goals: critic | 4.46  | 3.09  | 1.29  | 0.08 | 1.20  | 2.96  | 4.36  |
+
+  Mirror test (pushes to go): at goal 0.24; ON wall resting 3.54; ON wall pressing **4.75**;
+  mirror (same distance, out) 3.31. Wall spot rated better than its mirror: resting 48%
+  (a coin flip), pressing 20%.
+
+- **Concluded:**
+  - **Guess refuted. The critic and the map see the gap fine:** a clean V with its bottom at the
+    goal, as steep on the wall side as on the open side, close to the centre-goal curve.
+  - **Pressing is rated WORSE** (4.75 vs 3.54 resting): the critic does not reward the press.
+  - So for STILL states the cost is honest at the wall. The failure must be in PLANNING from
+    the wall: the moving states on the way out, multi-step imagination from a wall contact
+    (E15 tested one step only), or the search (CEM) itself. E11 (true imagination, critic on
+    true states) had 1.5% pins, so the CEM + summed-critic recipe can work.
+
+## E19. Swap test: learned vs true imagination at the pinned states, 32x32, 5 seeds (2026-11-06) `experiments/point_mass/swap_imagination.py`
+
+- **Question:** is the multi-step (10-push) LEARNED imagination what keeps the dot pinned?
+- **Done:** E13 agents; the 48 states where their episodes end pinned (as E17). Two planners,
+  same CEM, same critic, only the imagination differs:
+  (A) learned: the predictor imagines z, push after push;
+  (B) true: the world's physics imagines the true state; each imagined step is rendered as
+  (previous imagined frame, new frame) + the push, encoded by the SAME encoder, scored by the
+  SAME critic (a diagnostic, not a fair agent: it uses the world's physics).
+  Measured: (1) the first push each one chooses at the pinned state (into the wall or out);
+  (2) rescue: 10 more real pushes planned by A or by B; reached the goal (< 0.05)?
+- **Result** (all 5 seeds pooled, 48 pinned states):
+
+  | imagination (same critic, same CEM) | first push INTO the wall | mean "into"             | rescued in 10 pushes |
+  | ----------------------------------- | ------------------------ | ----------------------- | -------------------- |
+  | (A) learned                         | 42 / 48                  | +0.08 to +0.33 per seed | **7 / 48** (15%)     |
+  | (B) true                            | 34 / 48                  | -0.02 to +0.11 per seed | **32 / 48** (67%)    |
+
+- **Concluded:**
+  - **The learned imagination is the main culprit.** Same critic, same search: true
+    imagination frees 2 in 3 pinned dots; learned imagination frees 1 in 7.
+  - B's first push still often points slightly into the wall, but weakly (mean ~+0.05 vs
+    ~+0.2); it leaves within the next pushes. The first push alone is not the full story.
+  - "Imagination" here = two things at once: the predictor's drift over 10 steps, AND the
+    critic reading PREDICTED z (it was trained only on real, encoded z). Not yet separated.
+  - 16 / 48 are not rescued even by B: what's left is for the search (CEM), the critic on
+    moving states, or 10 pushes being too few.
+  - Links to a parked idea: "chains of pushes in training, revisit if multi-step imagination
+    drifts" (IDEAS.md).
+
+## E20. How does the 10-push imagination go wrong? Pinned vs open, 5 seeds (2026-11-06) `experiments/point_mass/imagination_drift.py`
+
+- **Question:** (my reading) the critic misreads predicted z; (the learner's reading) the
+  predictor drifts into GAPS of the map where no real state encodes, the critic's score there
+  is meaningless, and plans that exploit it win ("bad money drives out good"). Is it either?
+- **Done:** E13 agents. PINNED = 48 states where episodes end pinned; OPEN = 500 states of the
+  same episodes after 20 pushes, > 0.15 from walls. From each, 64 random 10-push plans (like
+  CEM's first round: mean 0, std 0.5). Each imagined twice: learned (predictor) and real
+  (physics -> render -> encoder). Per step h: drift = probe position error of the imagined z
+  (world units); off-map = distance from the imagined z to the nearest of 50k real z, divided
+  by the same for held-out real z (1 = looks real, >> 1 = in a gap); flattery =
+  critic(imagined) - critic(real), pushes (negative = imagination looks better). Selection:
+  the plan with the best IMAGINED total, ranked by REAL total among the 64 (1 = truly best).
+  Pattern: correlation between pushing INTO the wall and flattery (pinned states).
+- **Result** (mean over 5 seeds):
+
+  | step h           | 1     | 2     | 4     | 6     | 8     | 10    |
+  | ---------------- | ----- | ----- | ----- | ----- | ----- | ----- |
+  | drift, PINNED    | 0.055 | 0.057 | 0.057 | 0.059 | 0.060 | 0.062 |
+  | drift, OPEN      | 0.030 | 0.034 | 0.040 | 0.046 | 0.051 | 0.056 |
+  | off-map, PINNED  | 1.07  | 1.07  | 1.05  | 1.02  | 1.04  | 1.01  |
+  | off-map, OPEN    | 0.99  | 1.00  | 1.01  | 1.01  | 1.02  | 1.02  |
+  | flattery, PINNED | -0.11 | -0.06 | +0.02 | +0.06 | +0.07 | +0.07 |
+  | flattery, OPEN   | -0.01 | -0.03 | -0.03 | -0.05 | -0.06 | -0.07 |
+
+  Imagined-best plan's real rank among 64: PINNED median 2 (in the real top 5: 98%); OPEN
+  median 1 (94%). Pattern correlation (pressing vs flattery): -0.07 (weak).
+
+- **Concluded:**
+  - **No gaps:** imagined z stay as close to real z as real z are to each other (off-map ~1).
+    The "gaps of the map" reading is refuted for these plans.
+  - **For random plans, imagination ranks well:** the imagined winner is a real top-5 plan in
+    98% of pinned states. Flattery is small (about 0.1 push per step).
+  - Drift at the wall is larger from step 1 (0.055 vs 0.030) and barely grows: the map's
+    weaker read-out at the wall (E15), not compounding.
+  - **This does not explain E19** (learned rescues 7/48, true 32/48). The difference must
+    appear where these random plans don't reach: CEM's LATER rounds, which narrow in on
+    similar, gentle plans, where tiny imagination errors decide the ranking. One small pattern
+    fits: at pinned states, imagination flatters step 1 (-0.11) and under-rates later steps
+    (+0.07), i.e. it slightly favours "stay now" over "pay off later". Untested.
+
+## E21. The plans CEM converges to: learned vs true imagination, 5 seeds (2026-11-06) `experiments/point_mass/plan_compare.py`
+
+- **Question:** E20's random plans are ranked well, yet E19 rescues 7/48 vs 32/48. At the
+  END of CEM's 5 rounds, is the learned imagination misled ("bad money"), or does its CEM
+  simply not find the better plan ("search")?
+- **Done:** at each of the 48 pinned states, CEM with the same critic, twice: plan A found with
+  the LEARNED imagination, plan B found with the TRUE imagination (E19). Full 10-push plans
+  kept (new: CEM.last_plan, inspection only). Both plans scored in both worlds: imagined total
+  (critic summed over the 10 steps the predictor imagines) and real total (over the 10 steps
+  that really happen). Where reality prefers B: BAD MONEY if the learned imagination prefers A,
+  SEARCH if it prefers B too.
+- **Result:**
+
+  | plan        | imagined total | real total | imagination flatters it by | first push into wall | total push size |
+  | ----------- | -------------- | ---------- | -------------------------- | -------------------- | --------------- |
+  | A (learned) | 38.5           | 48.1       | **9.6**                    | +0.23                | 3.17            |
+  | B (true)    | 41.8           | 44.4       | 2.6                        | +0.07                | 2.67            |
+
+  Reality prefers B in 37 / 48. Of those: **BAD MONEY 28**, SEARCH 9.
+
+- **Concluded:**
+  - **Bad money, at the fine level.** The learned imagination rates its own plan better than
+    the truly better plan in 28 of 37 cases. The learner's Gresham reading was right; the place
+    was wrong (not gaps found by random plans, but errors FOUND BY THE SEARCH).
+  - **The search amplifies imagination errors about 10x:** random plans are flattered by about
+    0.1 push per step (E20); the plan CEM picks is flattered by about 1 per step (9.6 over 10).
+    Five rounds of "keep what looks best" select exactly the plans whose errors flatter them.
+    (ML name: model exploitation.)
+  - A's plans press harder into the wall (+0.23 vs +0.07) and push more overall.
+  - SEARCH (9 / 37) is a minor second cause.
+  - Not checked: whether A's chosen plans go off-map (E20 measured random plans only).
+  - Fix directions (general, not wall-specific): (1) a better multi-step imagination (train on
+    chains of pushes); (2) a planner that distrusts imagination where it is unsure (e.g. several
+    predictors, penalize plans where they disagree); (3) less aggressive search.
+
+## E22. Do the plans CEM picks go into gaps of the map? 5 seeds (2026-11-06) `experiments/point_mass/plan_offmap.py`
+
+- **Question:** E20 found no gaps for RANDOM plans. Rule 3: check where the failure happens,
+  i.e. the plans CEM picks (E21's plan A, and plan B for comparison).
+- **Done:** same 48 pinned states and plans as E21. Each plan imagined by the PREDICTOR; per
+  step: off-map (as E20: 1 = looks like a real z) and drift = |imagined z - real z| of the
+  same step (latent units; for scale, a 0.05 position offset is ~0.6-0.7 latent, E12).
+- **Result** (medians over 48 states):
+
+  | step h          | 1    | 2    | 4    | 6    | 8    | 10   |
+  | --------------- | ---- | ---- | ---- | ---- | ---- | ---- |
+  | off-map, plan A | 1.04 | 1.07 | 0.99 | 1.09 | 1.08 | 1.07 |
+  | off-map, plan B | 0.98 | 1.05 | 1.03 | 1.00 | 0.98 | 1.02 |
+  | drift, plan A   | 0.25 | 0.37 | 0.54 | 0.67 | 0.76 | 0.87 |
+  | drift, plan B   | 0.25 | 0.41 | 0.50 | 0.61 | 0.71 | 0.77 |
+
+- **Concluded:**
+  - **No gaps, even for the chosen plans.** Imagined z always look like real z (off-map ~1).
+    The learner's "gaps" reading is now refuted where it matters too.
+  - **Drift grows steadily with the horizon** (0.25 -> 0.87, i.e. from well under to more than
+    a 0.05-position-sized error), for BOTH plans, about equally.
+  - So the imagination is **plausible but wrong**: each imagined z is a real-looking state,
+    just not the one that will happen. Errors are about the same size for every plan; the
+    search picks the plan whose errors point in a flattering direction (E21).
+  - Consequence for fixes: a "does this z look real?" check would NOT catch it. Fixes must
+    make the imagination more accurate over many steps (chain training) or measure its
+    uncertainty (several predictors disagree).
+
+## E23. 2-step chain training, 32x32, 5 seeds (2026-11-06) `experiments/point_mass/chain_training.py`
+
+- **Question:** does training the predictor on its own outputs (2-step chain) reduce pins?
+  Decision rule set before running: drop chain training if pins don't drop beyond the spread.
+- **Done:** E13 agent; only the training records change: 4 frames / 3 pushes instead of 3 / 2,
+  the predictor rolls 2 steps on its own outputs, MSE averaged over both steps (equal weights),
+  gradient through the chain. Same 30k records, 3000 steps, critic, planner, 200 tasks, seeds
+  0-4. Baseline = E16's 32x32 row (one-step training is bit-identical in the new code).
+- **Result:**
+
+  | training       | all        | wall goal  | centre goal | pinned    | per-seed pinned %            | reached AND still |
+  | -------------- | ---------- | ---------- | ----------- | --------- | ---------------------------- | ----------------- |
+  | one-step (E16) | 89.5 ± 5.2 | 82.6 ± 9.1 | 93.2 ± 3.6  | 5.0 ± 4.1 | 13.0 / 4.5 / 2.0 / 2.5 / 3.0 | 83.8              |
+  | 2-step chain   | 91.7 ± 2.4 | 81.4 ± 7.7 | 97.2 ± 2.0  | 4.9 ± 2.5 | 8.0 / 6.5 / 1.5 / 6.0 / 2.5  | 85.5              |
+
+- **Concluded:**
+  - **Pins did not drop (5.0 -> 4.9).** Seed by seed: down in 2, up in 2, same in 1. By the
+    rule: drop the 2-STEP chain. Not "chain training" as a whole: the planner imagines 10
+    steps, so a 2-step chain still trains under different conditions than use (rule 3). E23a
+    tests the matching 10-step chain.
+  - Side effect (not the question, so a hint only): centre goals 93 -> 97%, centre near misses
+    5.4 -> 2.5%. Confounded: records hold 33% more frames.
+  - Not checked: whether the 2-step chain actually reduced the 10-step drift (E22). If it
+    didn't, this tested "chain training as done" rather than "a better imagination".
+
+## E23a. 10-step chain training (matches the planner's horizon), 32x32, 5 seeds (2026-11-06) `experiments/point_mass/chain10.py`
+
+- **Question:** E23's 2-step chain didn't match the planner's 10-step imagination (rule 3).
+  Does a 10-step chain make the imagination better, and does that reduce pins?
+- **Done:** records of 12 frames / 11 pushes: the predictor rolls 10 steps on its own outputs,
+  MSE averaged over all 10. SAME total frames as the baseline (7500 x 12 = 30000 x 3).
+  Mechanism check: drift after h imagined random pushes (median |imagined z - real z|), for a
+  one-step and the chain-10 predictor, also in units of that model's typical real step (maps
+  are scaled differently, so only this is comparable). Pins vs E16's 32x32 row.
+- **Result:**
+
+  Drift, in units of one typical real step (mean over 5 seeds):
+
+  | after h pushes    | 1    | 2    | 4    | 6    | 8    | 10   |
+  | ----------------- | ---- | ---- | ---- | ---- | ---- | ---- |
+  | one-step training | 0.07 | 0.11 | 0.15 | 0.18 | 0.20 | 0.22 |
+  | 10-step chain     | 0.07 | 0.08 | 0.08 | 0.09 | 0.10 | 0.10 |
+
+  Per seed (0-4), reached / pinned %: chain-10: 13.5 / 31.0, 89.5 / 5.0, 92.0 / 4.5,
+  9.5 / 21.5, 89.0 / 8.0. One-step (E16): 79.5 / 13.0, 91.0 / 4.5, 93.5 / 2.0, 90.0 / 2.5,
+  93.5 / 3.0.
+
+- **Concluded:**
+  - **The imagination got much better:** 10-step drift halved (0.22 -> 0.10 steps), and it now
+    barely grows with the horizon. The chain did what it is meant to do.
+  - **Pins did not drop.** In the 3 healthy seeds pins are 5.0 / 4.5 / 8.0 vs 4.5 / 2.0 / 3.0
+    with one-step training. By the rule: **drop chain training as the pin fix.**
+  - **2 of 5 seeds broke** (reached 13.5% and 9.5%, many far misses). Cause unknown (unstable
+    training? fewer distinct records, 7.5k vs 30k? the critic?). Not looked at yet.
+  - A better imagination on RANDOM plans did not remove pins. Fits model exploitation
+    (Goodhart): reduce errors and the search still finds the ones that remain. The
+    ensemble (E24) attacks exploitation itself. Not proven: flattery on the CHOSEN plans of the
+    chain-10 agent was not measured.
+
+## E24. Ensemble of 5 predictors, disagreement penalty, 32x32, 5 seeds (2026-11-06) `experiments/point_mass/ensemble.py`
+
+- **Question:** does penalizing plans where 5 predictors disagree stop the search from
+  exploiting imagination errors, and so reduce pins? Rule: drop if pins don't drop beyond spread.
+- **Done:** one-step training; 5 predictors share the encoder (one map), different random
+  starting weights, trained together. Per imagined step the critic scores each member's z;
+  cost = mean + beta \* std. beta = 1 fixed before running. Control: beta = 0 (average of the
+  5 imaginations, no penalty). Baseline: E16's 32x32 row.
+- **Result:**
+
+  | planner                | all        | centre goal | pinned    | per-seed pinned %            | reached AND still |
+  | ---------------------- | ---------- | ----------- | --------- | ---------------------------- | ----------------- |
+  | single predictor (E16) | 89.5 ± 5.2 | 93.2        | 5.0 ± 4.1 | 13.0 / 4.5 / 2.0 / 2.5 / 3.0 | 83.8              |
+  | ensemble, beta = 1     | 89.1 ± 2.7 | 93.1        | 4.2 ± 0.5 | 4.5 / 3.5 / 4.0 / 5.0 / 4.0  | 81.1              |
+  | ensemble, beta = 0     | 90.4 ± 1.6 | 95.1        | 4.2 ± 1.1 | 2.5 / 3.5 / 5.0 / 5.5 / 4.5  | 85.2              |
+
+  Time: ~10 min per seed (single predictor ~1.5).
+
+- **Concluded:**
+  - **Pins did not drop beyond the spread** (5.0 -> 4.2). By the rule: **drop the ensemble as
+    the pin fix.**
+  - **The disagreement penalty adds nothing:** beta = 1 and beta = 0 give the same pins.
+  - What the ensemble does do: it removes the bad-seed outlier (seed 0: 13.0 -> 4.5) and
+    shrinks the seed spread (±4.1 -> ±0.5-1.1). More stable, not better on average.
+  - **A floor:** one-step, 2-step chain, 10-step chain (healthy seeds) and ensemble all leave
+    ~4-5% pins (~11-13% of wall goals). Four different imagination changes, same floor.
+  - **This questions E19's reading (rule 3 again).** E19 tested RESCUE from a state that was
+    already pinned, not whether true imagination AVOIDS getting pinned in a full episode.
+    "Imagination exploitation causes the pins" is now a weaker claim. The decisive test:
+    full episodes planned with true imagination + the same critic.
+
+## E25. Full episodes with TRUE imagination, wall goals, 5 seeds (2026-11-07) `experiments/point_mass/true_imagination_episodes.py`
+
+- **Question:** E19 tested RESCUE from an already pinned state. Does true imagination AVOID
+  pins in a normal 40-push episode? (Rule 3: test where the failure arises.) After E23a/E24
+  left a ~4-5% pin floor, this decides whether imagination causes the floor at all.
+- **Done:** E13 agent (32x32, one-step training, hindsight critic, no self-stop). The 70
+  wall-goal tasks, seeds 0-4. Two planners on the SAME tasks and seeds (paired): A = learned
+  imagination (the normal agent); B = true imagination (physics imagines, rendered, same
+  encoder, same critic; a diagnostic). Full episodes from the start.
+- **Result** (% of the 70 wall goals):
+
+  | planner                | reached        | pinned        | per-seed pinned %              | reached AND still |
+  | ---------------------- | -------------- | ------------- | ------------------------------ | ----------------- |
+  | A: learned imagination | 80.9 ± 7.1     | 11.1 ± 7.7    | 24.3 / 14.3 / 4.3 / 2.9 / 10.0 | 78.0              |
+  | B: true imagination    | **94.0** ± 4.2 | **4.9** ± 3.5 | 11.4 / 4.3 / 2.9 / 1.4 / 4.3   | **90.9**          |
+
+  Paired: B has fewer pins AND more reached in all 5 seeds. Time: A ~1 min, B ~18 min per seed.
+
+- **Concluded:**
+  - **The learned imagination causes about half the wall pins** (11.1 -> 4.9% of wall goals)
+    and most of the other wall misses (reached 81 -> 94%). The paired 5/5 result is strong
+    even though the spreads overlap (the seeds differ a lot; within a seed, B always wins).
+  - **The other half is not the imagination:** B still pins 4.9% of wall goals, ~1.7% of all
+    tasks, about the level of E11's oracle with a true-state critic (1.5%). That remainder
+    belongs to the critic or the search.
+  - **Why didn't chains (E23a) or the ensemble (E24) close the A-B gap?** Unknown. The 10-step
+    chain halved drift on random plans, yet the gap stayed: whatever the true imagination gets
+    right that matters here (contact with the wall?), those fixes did not supply.
+  - E24's "floor questions E19" is resolved: imagination IS a main cause; our two fixes
+    just didn't fix the part that matters.
+
+## E26. Learn from my own episodes (on-policy data aggregation), 3 rounds, 32x32, 5 seeds (2026-11-16) `experiments/point_mass/self_data.py`
+
+- **Question:** the world model has only seen RANDOM walks; the planner drives into states they
+  rarely visit (sustained pressing into walls) and exploits the errors there (E21, E25). Does
+  adding the planner's OWN episodes to the training data reduce wall pins?
+- **Done:** per seed, round 0 = the E13 agent (30k random records). Each round r = 1..3:
+  SELF branch: the round r-1 agent plays 200 TRAINING tasks (task seed 1000 + r, never the eval
+  tasks), 40 pushes each; episodes cut into records (3 frames / 2 pushes, 7,800 per round) and
+  added to the pool; JEPA retrained FROM SCRATCH (same seed, 3000 steps), critic retrained on the
+  new map (same exploration walks: only the world model's data changes). CONTROL branch: same pool
+  sizes, extra records are random walks. Pool: 30k -> 37.8k -> 45.6k -> 53.4k (own share at r3:
+  44%). Eval: the usual 200 tasks, same CEM randomness. Mechanism: FLATTERY of the plan CEM
+  picked at every eval step = (critic summed over the 10 steps that would really happen, via
+  TrueImagination) - (critic summed over the 10 imagined steps), / 10, pushes per step, split by
+  whether the dot touches a wall. Drop rule set before running: keep only if at r3 wall-goal
+  pins drop >= 3 points vs control AND are lower in >= 4 of 5 seeds.
+- **Result** (wall-goal pins = % of the 70 wall goals; mean over 5 seeds):
+
+  | branch              | all reached    | wall-goal pins | per seed (0-4)                  | flattery on wall | flattery open |
+  | ------------------- | -------------- | -------------- | ------------------------------- | ---------------- | ------------- |
+  | round 0 (E13 agent) | 89.9 ± 4.5     | 11.4 ± 6.3     | 22.9 / 12.9 / 5.7 / 5.7 / 10.0  | +0.92            | +0.44         |
+  | self r1             | 94.9           | 6.0 ± 5.2      | 15.7 / 0.0 / 4.3 / 5.7 / 4.3    | +0.93            | +0.34         |
+  | control r1          | 88.5           | 16.0 ± 5.9     | 8.6 / 18.6 / 18.6 / 24.3 / 10.0 | +1.14            | +0.37         |
+  | self r2             | 94.1           | 4.0 ± 3.9      | 2.9 / 2.9 / 11.4 / 2.9 / 0.0    | +0.55            | +0.29         |
+  | control r2          | 92.7           | 10.6 ± 5.8     | 2.9 / 7.1 / 12.9 / 20.0 / 10.0  | +0.96            | +0.38         |
+  | **self r3**         | **95.2 ± 1.6** | **4.0 ± 2.3**  | 7.1 / 4.3 / 1.4 / 5.7 / 1.4     | **+0.55**        | +0.34         |
+  | control r3          | 89.1 ± 3.6     | 9.7 ± 6.7      | 18.6 / 8.6 / 5.7 / 0.0 / 15.7   | +0.97            | +0.41         |
+
+  Self r3: wall goals 92.9%, centre 96.5%, pinned (of all) 1.4%, reached AND still 89.6%.
+  Drop rule: mean drop +5.7 points, lower in 4 of 5 seeds (seed 3: control 0.0 vs self 5.7) -> **KEEP**.
+
+- **Concluded:**
+  - **Learning from its own episodes removes the imagination's share of the wall pins.** Wall-goal
+    pins 11.4 -> 4.0%, wall goals reached 83 -> 93%. That is the level of E25's TRUE imagination
+    (4.9% pins, 94% wall goals): the A-B gap of E25 is closed. Best learned agent so far: 95.2%.
+  - **It is the agent's OWN states, not more data:** the control with the same pool sizes stays at
+    ~10-16% pins. Gain arrives at round 1 and saturates by round 2 (4.0 / 4.0).
+  - **The mechanism moved as predicted:** flattery on the wall 0.92 -> 0.55 push/step (control
+    stays ~1). Not a perfect per-seed predictor of pins (seed 3 control: 0 pins at +1.11).
+  - **Seeds became stable:** all-reached spread ±4.5 -> ±1.6.
+  - The remaining ~4% wall-goal pins = E25's floor with perfect imagination: they belong to the
+    critic or the search, not the world model. The critic here was still trained on random walks
+    only (the second half of "learn from your own errors").
+  - Why chains (E23a) and the ensemble (E24) failed and this works: they improved the model on
+    the SAME (random) states; the errors that mattered were in states only the planner visits.
+    Fits method rule 3 at the level of training data: train where you are used.
+
+## E27. The critic also learns from my own episodes, option (iii) (2026-11-16) `experiments/point_mass/self_critic.py` — STOPPED after seed 0: design flaw
+
+- **Question:** E26 left ~4% wall-goal pins, the level of perfect imagination: critic or search.
+  The critic still learned from random walks only. Does adding the agent's own episodes to the
+  critic's data remove the rest? (Drop rule: B >= 2 points fewer wall-goal pins than A at r3,
+  in >= 4 of 5 seeds.)
+- **Done:** branches from the same E13 agent: A = E26's self loop; B = same, but the critic also
+  trains on all own practice episodes, each ending with 3 rest pushes (still by construction, no
+  threshold); label j - i to that end moment; half of each critic batch from own episodes.
+  Extra readout: reached-but-moving tasks split into LATE (first within 0.05 in the last 5
+  pushes) vs WOBBLE (arrived earlier, still moving at push 40).
+- **Result (seed 0):** A reproduces E26 exactly (r3: 94.0% reached, 7.1% wall-goal pins).
+  **B collapses from round 1: reached 7.5 / 7.0 / 5.0%.** Stopped. Diagnosis (seed 0, round-0
+  world model, so only the critic differs): 200 practice episodes; the dot first comes within
+  0.05 of where it finally rests after **3.9 pushes on average**, then stays there: **90% of all
+  own-episode moments are already within 0.05 of the end spot, yet carry labels of ~19 pushes**
+  on average. Critic at those moments: A 1.8 pushes, B 9.1; at the end spot itself A 0.19, B 1.69.
+  With the SAME world model, eval reached: A 88.5%, B 15.0%.
+  Wobble readout (seed 0 only): every reached-but-moving task is WOBBLE (round 0: 4.0%, A r3:
+  6.0%), none LATE.
+- **Concluded:**
+  - **Hindsight "j - i" measures waiting time, not distance, when the agent loiters.** A random
+    walk rarely stays near one spot, so j - i is a (detoured) distance. The planner arrives in ~4
+    pushes and then stays ~36 pushes near the goal, so most of its labels say "19 pushes to go"
+    for states that are already there. The critic learns "at the goal = far from it" and the
+    agent stops going anywhere. E9's detour problem in its worst form.
+  - Not a pin result: the design is wrong, so it says nothing about whether the critic's data
+    causes the last 4%.
+  - A correct version needs "pushes until FIRST arrival", which needs either a judgement of
+    arrival (a threshold, ideally in pushes) or the step rule with the best next push (TD /
+    Q-learning: hovering at the goal then costs ~0, because the best next push from there is
+    "stay"). Both are bigger changes than one experiment.
+  - Hint (1 seed): the "reached but not still" gap is the planner/critic not settling (wobble),
+    not the push budget.
+
+## E28. TD critic (step rule, model-based best next push), sanity check: random walks only, 5 seeds (2026-11-17) `experiments/point_mass/td_critic.py`
+
+- **Question:** before learning from own episodes (E27 showed hindsight labels need "first
+  arrival"), does a critic trained by the STEP RULE on the SAME data as E13 do at least as well?
+  Pass rule set before running: mean reached no more than 2 points below E13, no seed < 80%.
+- **Done:** round-0 agent (E13 world model, random data only), per seed. Same network and the same
+  examples as E13 (moment i, its real next moment, a still goal moment j >= i of the same walk).
+  Target = 0 if i == j, else 1 + min over candidates of V_slow(candidate, goal); candidates = the
+  REAL next z + 8 imagined next z (predictor(z_i, push): the zero push + 7 random pushes). V_slow =
+  copy of the critic refreshed every 400 steps; plain squared error; 20,000 steps (~2 min). Paired
+  with the E13 critic on the same encoder, predictor and 200 tasks. (Learner's choices: model-based
+  best next push, plain MSE, K = 8.)
+- **Result:**
+
+  | critic (same agent otherwise)     | all            | wall goal | centre goal | wall-goal pins | other miss (wall / centre) | reached AND still |
+  | --------------------------------- | -------------- | --------- | ----------- | -------------- | -------------------------- | ----------------- |
+  | E13 (hindsight j - i, asymmetric) | 89.9 ± 4.5     | 83.1      | 93.5        | 11.4           | 5.4 / 5.2                  | 84.9 ± 4.5        |
+  | **TD (step rule)**                | **97.5 ± 1.5** | **93.4**  | **99.7**    | **4.3**        | 2.3 / 0.3                  | **95.5 ± 1.8**    |
+
+  Per seed reached: E13 82.0 / 91.5 / 90.5 / 89.5 / 96.0; TD 97.5 / 95.0 / 99.0 / 99.0 / 97.0
+  (better in 5 of 5). Critic numbers (20k walk examples): label j - i mean ~7.7, E13 ~5.2, TD
+  ~4.5 pushes; correlation E13 vs TD 0.96-0.97; TD at the goal itself 0.74-0.88 (E13 0.1-0.4).
+  Sanity rule: +7.6 points, lowest seed 95.0% -> **PASS**.
+
+- **Concluded:**
+  - **Best agent so far, from random data only:** 97.5% reached, 95.5% reached AND still, centre
+    goals 99.7%. Better than E26's own-episode loop (95.2 / 89.6) without any own episodes.
+  - **The stillness gap is mostly closed** (reached - still: 5.0 -> 2.0 points). Fits E27's hint
+    that the gap was the critic not rewarding an exact stop: "stay" is always a candidate, so a
+    state that can stop at the goal is valued below one that drifts past.
+  - **Same landscape, shorter and sharper:** TD agrees with E13 (corr 0.97) but says ~0.7 push
+    less on average (no detours: best next push instead of the walk's push).
+  - **Wall-goal pins 4.3% with LEARNED imagination** = the level E25 reached only with TRUE
+    imagination + the E13 critic (4.9%). So the "imagination share" of pins depends on the
+    critic too: a critic with no detours in its labels leaves less for the search to exploit.
+    How exactly is not measured (flattery was not recorded here).
+  - Known flaw, harmless so far: no "arrived" judgement, so the value AT the goal is ~0.8, not 0
+    (the moment before the goal, identical in z, has target 1). Precision did not suffer
+    (centre other-miss 0.3%).
+  - Next (agreed order): the E27 test, i.e. TD critic + own episodes: does it avoid the collapse?
+
+## E29. TD critic + own episodes (E27's test with the step rule), 3 rounds, 5 seeds (2026-11-17) `experiments/point_mass/td_self.py`, look: `experiments/point_mass/td_self_look.py`
+
+- **Question:** (1) does the TD critic learn from own episodes without E27's collapse (branch B)?
+  (2) learner's prediction: the remaining wall pins come from the predictor not knowing planner
+  states, so the world model learning from own episodes removes them (branch A vs round 0).
+- **Done:** round 0 = E28 agent (TD critic, random data). Both branches: world model learns from
+  own episodes as in E26. A: TD critic on walks only. B: TD critic on walks + all own practice
+  episodes (40 pushes + 3 rests, end = goal moment; half of each batch). Seeds run as parallel
+  processes (1 thread; round 0 reproduces E28 exactly). Rules set before: NO COLLAPSE (B >= A - 2,
+  no seed < 80%), HELPS (B pins >= 2 points lower, 4 of 5 seeds). Loiter value = critic on
+  own-episode moments already within 0.05 of the end spot.
+- **Result:**
+
+  | branch        | reached  | reached AND still | wall goals | wall-goal pins | per seed                    | loiter value |
+  | ------------- | -------- | ----------------- | ---------- | -------------- | --------------------------- | ------------ |
+  | round 0 (E28) | 97.5     | 95.5              | 93.4       | 4.3            | 4.3 / 7.1 / 1.4 / 0.0 / 8.6 | -            |
+  | A r1          | 98.3     | 95.4              | 96.6       | 2.0            | 2.9 / 1.4 / 0.0 / 2.9 / 2.9 | 1.76         |
+  | A r2          | 98.6     | 95.5              | 96.6       | 2.3            |                             | 1.72         |
+  | **A r3**      | **99.5** | **95.9**          | **99.1**   | **0.6**        | 0.0 / 0.0 / 1.4 / 0.0 / 1.4 | 1.72         |
+  | B r1          | 44.3     | 33.5              | 62.0       | 21.1           |                             | 6.40         |
+  | B r3          | 31.8     | 25.0              | 54.9       | 23.4           |                             | 5.30         |
+
+  NO COLLAPSE: FAIL (B 31.8 vs A 99.5). HELPS: NO.
+  Look (seed 0, SAME world model, only the critic differs; still = previous push 0, pushed =
+  previous push of size 0.3; pushes to go at distance d from the goal):
+
+  | d                | 0           | 0.02        | 0.05        | 0.1  | 0.2  | 0.3  |
+  | ---------------- | ----------- | ----------- | ----------- | ---- | ---- | ---- |
+  | A still / pushed | 0.65 / 2.33 | 2.29 / 2.88 | 4.18 / 4.27 | 5.26 | 5.70 | 6.24 |
+  | B still / pushed | 0.98 / 5.51 | 4.64 / 5.60 | 5.91 / 5.92 | 6.45 | 6.86 | 7.27 |
+
+  Eval with the same world model: A 97.5%, B 34.0%.
+
+- **Concluded:**
+  - **Learner's prediction (2) confirmed:** with the TD critic, the world model learning from its
+    own episodes takes wall-goal pins 4.3 -> 0.6% and reached 97.5 -> 99.5% (A r3). Best agent so
+    far: 99.5% reached, 95.9% reached AND still, wall goals 99.1%.
+  - **(1) B still collapses**, even with the step rule. Loitering states near the goal are taught
+    ~5-6 pushes. The look shows what that does to the critic: its well around the goal becomes a
+    SPIKE. Only "exactly at the goal and still" is low (0.98); 0.02 away is already 4.6, and from
+    0.05 to 0.3 the value rises only 1.4 pushes (A: 2.1). Any recent push at the goal reads 5.5
+    (A: 2.3). Near looks as far as far: the planner loses its slope and wanders.
+  - Cause: no ARRIVAL judgement. The step rule charges 1 per push until the exact rested goal
+    moment, so states that are effectively there (hovering, resting before the last rest) are
+    counted as away. The learner's "the 3 rests poison the data" is part of it (at the goal: B 0.98
+    vs A 0.65); the long hover before the rests multiplies it.
+  - Fix: a fixed arrival judgement (IC): target = 0 when the state is close to the goal and still.

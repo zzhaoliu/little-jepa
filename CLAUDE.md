@@ -1,0 +1,51 @@
+# little-jepa: instructions for Claude (read every session)
+
+A learner rebuilds a LeCun-style JEPA world-model agent from scratch, to own the methods
+(GOALS.md: the product is the framework; the aim is the learner's own capability).
+
+## Read first, in this order
+1. GOALS.md (why), 2. STATUS.md (where we are now), 3. BOARD.md (what we know), 4.
+docs/PLAYBOOK.md (how we work). Then only what the task needs.
+
+## Where things live (one home per fact; elsewhere, link to it)
+
+| lifetime | file | rule |
+|---|---|---|
+| stable | GOALS.md (the learner's), docs/PLAYBOOK.md (methods), docs/ARCHITECTURE.md, docs/KNOBS.md, docs/worlds/*.md | keep current |
+| current state | STATUS.md | overwrite, one page, never append |
+| knowledge | BOARD.md | conclusions with status words + evidence; refuted lines move to "Refuted" |
+| log | docs/experiments/<WORLD>.md | append only; old entries never edited (dated "Update:" pointer at most) |
+| parking lot | docs/IDEAS.md | not decided; remove an item once decided, with a pointer |
+| frozen | docs/milestones/, docs/archive/, docs/explainers/ | records; paths may be fixed, content not |
+| reading | reading/ | belongs to the reading-tutor session; don't edit |
+
+## After every experiment (same turn)
+1. Entry in docs/experiments/<WORLD>.md (template: docs/experiments/README.md).
+2. BOARD.md if what we know changed. 3. docs/PLAYBOOK.md if a method lesson was learned (rule,
+why with evidence, how with the tool). 4. docs/KNOBS.md if a knob was checked. 5. Overwrite
+STATUS.md.
+
+## Working rules
+- The learner decides what to test and why. Claude proposes with a recommendation, writes the
+  code, runs, explains slowly: numbered steps, one idea each, maths with every symbol defined.
+- Rules (pass/fail, in meaningful units) are set BEFORE running. One change at a time, with a
+  control; 5 seeds for rule experiments. No score-chasing.
+- Ask before: installing packages, uploading anywhere, pushing or publishing. Accounts and
+  payment are the learner's. Cloud uploads: only jepa/, experiments/, tests/ (never .git,
+  reading/, papers/).
+- Git: the learner commits. Give `git add` / `git commit` commands without a `cd` and without a
+  Co-Authored-By trailer. Never commit .venv/, papers/, out/, reading/bach-lex-101-transcript.md.
+
+## Code layout (jepa/__init__.py has the map)
+- Packages by component: worlds/, data/, models/, planning/, evaluation/, tools/, plus agent.py.
+  Inside a package, a generic piece is named by what it does, a world-specific one by its world.
+- Two stacks: the two-frame stack (Encoder, Predictor, CEM, Agent: point mass, Two-Room) and the
+  single-frame stack (FrameEncoder, HistPredictor, WorldModel, cem_history: Push-T on).
+  Closed worlds' code is not refactored; new work uses the single-frame stack.
+- Experiment scripts: experiments/<world>/<name>.py, one per experiment. Old scripts are fixed
+  only when rerun.
+
+## Running
+- Tests: `.venv/bin/python -m pytest -q`
+- A script: `PYTHONPATH=. .venv/bin/python experiments/<world>/<name>.py`
+- Outputs, logs, caches: out/ (git-ignored). The M1 GPU: device "mps".
