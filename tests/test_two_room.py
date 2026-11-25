@@ -1,6 +1,6 @@
-"""Two-Room: the inner wall rule (docs/WORLD-TWO-ROOM.md). Fails until inner_wall is written."""
+"""Two-Room: the inner wall rule (docs/worlds/TWO-ROOM.md). Fails until inner_wall is written."""
 import numpy as np
-from jepa.world import TwoRoomWorld
+from jepa.worlds.two_room import TwoRoomWorld
 
 W = TwoRoomWorld(seed=0)
 LEFT_FACE, RIGHT_FACE = W.WALL_X - W.HALF, W.WALL_X + W.HALF

@@ -1,9 +1,11 @@
 """Shape checks for agent.py. Run: python -m pytest test_agent.py -q"""
 import numpy as np
 import torch
-from jepa.world import PointMassWorld
-from jepa.data import data_maker, batches
-from jepa.brain import Encoder, Predictor, CEM
+from jepa.worlds.point_mass import PointMassWorld
+from jepa.data.random_walks import data_maker, batches
+from jepa.models.encoders import Encoder
+from jepa.models.predictors import Predictor
+from jepa.planning.cem import CEM
 from jepa.agent import Agent, to_brain, to_world
 
 W = PointMassWorld()
@@ -87,9 +89,11 @@ def test_goal_forgotten_after_train_and_reset():
 
 def test_train_chain_runs():
     """Records of 4 frames: train() uses a 2-step chain and still logs every step."""
-    from jepa.data import data_maker, batches
-    from jepa.world import PointMassWorld
-    from jepa.brain import Encoder, Predictor, CEM
+    from jepa.data.random_walks import data_maker, batches
+    from jepa.worlds.point_mass import PointMassWorld
+    from jepa.models.encoders import Encoder
+    from jepa.models.predictors import Predictor
+    from jepa.planning.cem import CEM
     from jepa.agent import Agent
     w = PointMassWorld()
     f, p, _ = data_maker(w, 64, n_pushes=3)

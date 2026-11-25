@@ -1,7 +1,7 @@
 """Shape checks for data.py. Run: python -m pytest test_data.py -q"""
 import numpy as np
-from jepa.world import PointMassWorld
-from jepa.data import data_maker, cut_observations, batches
+from jepa.worlds.point_mass import PointMassWorld
+from jepa.data.random_walks import data_maker, cut_observations, batches
 
 W = PointMassWorld()
 N, R = 5, W.res

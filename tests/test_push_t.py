@@ -1,8 +1,8 @@
-"""jepa/push_t.py: the world reproduces gym-pusht, and its own helpers are consistent."""
+"""jepa/worlds/push_t.py: the world reproduces gym-pusht, and its own helpers are consistent."""
 import warnings
 import numpy as np
 import pytest
-from jepa.push_t import PushTWorld, dino_wm_success, coverage, tee_polygons, SCALE, LENGTH, RADIUS, SIZE
+from jepa.worlds.push_t import PushTWorld, dino_wm_success, coverage, tee_polygons, SCALE, LENGTH, RADIUS, SIZE
 
 gym = pytest.importorskip("gymnasium")
 pytest.importorskip("gym_pusht")
@@ -61,7 +61,7 @@ def test_t_stops_when_not_pushed():
 
 
 def test_rgb_is_a_mix_of_the_masks():
-    from jepa.push_t import WHITE, BLUE, GREY
+    from jepa.worlds.push_t import WHITE, BLUE, GREY
     s = PushTWorld(seed=0).sample_states(3)
     rgb, m = PushTWorld(seed=0).render(s), PushTWorld(seed=0, colour="masks").render(s)
     fp, ft = m[:, 0], m[:, 1]
@@ -111,9 +111,11 @@ def test_relative_actions():
 
 def test_cnn_encoder_and_windows():
     import torch
-    from jepa.brain import CNNEncoder, Predictor, CEM
+    from jepa.models.encoders import CNNEncoder
+    from jepa.models.predictors import Predictor
+    from jepa.planning.cem import CEM
     from jepa.agent import Agent
-    from jepa.push_t_data import explore, windows
+    from jepa.data.push_t import explore, windows
     w = PushTWorld(seed=0)
     d = explore(w, 4, length=6, seed=0)
     it = windows(d, 8, P=2)

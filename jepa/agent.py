@@ -1,11 +1,11 @@
 """The Agent: given its parts, wires them together. Speaks numpy outside, torch inside.
 
-Contract: docs/CONTRACTS.md, section "Agent". See docs/STORIES.md, stories 1, 2 and 4.
+Contract: docs/archive/CONTRACTS.md, section "Agent". See docs/archive/STORIES.md, stories 1, 2 and 4.
 Convention 8: numpy crosses into torch ONLY in to_brain / to_world, at this door.
 """
 import numpy as np
 import torch
-from jepa.brain import sigreg
+from jepa.models.sigreg import sigreg
 
 
 WM_STEPS = 48000   # default world-model (JEPA) training steps, decided 2026-11-20 after E42

@@ -1,6 +1,6 @@
-"""jepa/diagnostics.py: the rank tests, the fitted trend, the world-model report."""
+"""jepa/tools/diagnostics.py: the rank tests, the fitted trend, the world-model report."""
 import numpy as np
-from jepa.diagnostics import avg_rank, spearman, affine_r2, trend, WorldModelReport
+from jepa.tools.diagnostics import avg_rank, spearman, affine_r2, trend, WorldModelReport
 
 
 def test_ties_are_averaged():
@@ -31,9 +31,11 @@ def test_trend_smooths_noise_but_keeps_shape():
 
 def test_world_model_report_runs():
     import torch
-    from jepa.world import PointMassWorld
-    from jepa.data import data_maker, batches
-    from jepa.brain import Encoder, Predictor, CEM
+    from jepa.worlds.point_mass import PointMassWorld
+    from jepa.data.random_walks import data_maker, batches
+    from jepa.models.encoders import Encoder
+    from jepa.models.predictors import Predictor
+    from jepa.planning.cem import CEM
     from jepa.agent import Agent
     torch.manual_seed(0)
     w = PointMassWorld(seed=0)
@@ -49,9 +51,11 @@ def test_world_model_report_runs():
 
 def test_early_stopping_keeps_best():
     import torch
-    from jepa.world import PointMassWorld
-    from jepa.data import data_maker, batches
-    from jepa.brain import Encoder, Predictor, CEM
+    from jepa.worlds.point_mass import PointMassWorld
+    from jepa.data.random_walks import data_maker, batches
+    from jepa.models.encoders import Encoder
+    from jepa.models.predictors import Predictor
+    from jepa.planning.cem import CEM
     from jepa.agent import Agent
     torch.manual_seed(0)
     w = PointMassWorld(seed=0)
@@ -68,7 +72,7 @@ def test_early_stopping_keeps_best():
 
 def test_input_sensitivity_catches_a_move_only_latent():
     import torch
-    from jepa.diagnostics import input_sensitivity
+    from jepa.tools.diagnostics import input_sensitivity
 
     class MoveOnly(torch.nn.Module):                     # ignores the frames: the Push-T failure
         def forward(self, frames, push):
@@ -85,7 +89,7 @@ def test_input_sensitivity_catches_a_move_only_latent():
 
 
 def test_state_probe_reads_what_is_there():
-    from jepa.diagnostics import state_probe
+    from jepa.tools.diagnostics import state_probe
     rng = np.random.default_rng(0)
     y = rng.normal(size=(2000, 2)); z = np.column_stack([y[:, 0], rng.normal(size=2000)])   # y0 is in z, y1 is not
     r = state_probe(z[:1500], y[:1500], z[1500:], y[1500:], names=["in", "out"], steps=500)
