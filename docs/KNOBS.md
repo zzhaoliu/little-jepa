@@ -92,7 +92,7 @@ knob has been checked with 5 seeds yet.
 
 | knob | value | where | checked | finding |
 |---|---|---|---|---|
-| training steps | 10k-30k (bring-up 30k) | experiment scripts | partly (bring-up curve to 30k) | T angle absent at every checkpoint; LeWM trains ~0.3-3M steps |
+| training steps | 10k-30k (bring-up 30k) | experiment scripts | partly (bring-up curve to 30k) | T angle absent at every checkpoint; LeWM: ~140k steps × 512 frames (10 epochs; GitHub #52), i.e. about 3x our 30k × 768 frames in frames seen |
 | learning rate / clip | 3e-4, gradient norm 1 | `WorldModel(lr=, clip=)` | never | clipping fires only at the start |
 | batch | 256 windows (768 latents per SIGReg) | experiment scripts | never | |
 | latent size D | 16 (bring-up), 192 tried | `WorldModel(D=)` | partly (E48) | D 192 + LeWM's projector: angle still absent, z uses 5.5 of 192 dims |

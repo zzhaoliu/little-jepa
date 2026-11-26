@@ -15,8 +15,10 @@ its PRETRAINED Push-T model (no training), learning from the fresh clone `~/Proj
   environment (`~/Projects/Archive/le-wm/.venv`), and a June run by the learner: 88% success.
 
 **Next, the learner's choice:**
-1. An environment for the fresh clone (installing packages: the learner's OK), the `cuda` ->
-   `mps` changes, then rerun their evaluation (about 4 min; 3 seeds about 12 min).
+1. An environment for the fresh clone (installing packages: the learner's OK): Python 3.10,
+   `stable-worldmodel[train,env]`, `transformers==4.57.6`, `hdf5plugin` (known fixes from GitHub,
+   docs/explainers/LEWM.md sections 8 and 10); the `cuda` -> `mps` changes; then rerun their
+   evaluation (about 4 min; 5 seeds about 20 min, since one run is ±5-6 points).
 2. Probe the pretrained latent for the T angle on their frames (the paper says r 0.99).
 
 **Waiting on:** the learner's read of docs/explainers/LEWM.md; the Modal account (not needed yet).

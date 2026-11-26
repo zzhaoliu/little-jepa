@@ -175,9 +175,11 @@ For a batch of B = 128 clips, each with 4 frames and 4 action blocks:
 6. AdamW (learning rate 5e-5, weight decay 1e-3), gradients clipped at norm 1, bf16 mixed
    precision. Learning rate: linear warm-up, then cosine decay, stepped per epoch (schedule
    lengths are the library's defaults: not checked).
-- Length: 100 epochs over about 1.8 M training clips, at 128 per step, is about 1.4 million
-  steps, each seeing 512 frames. (The config says 100 epochs; whether the released model ran all
-  of them: not checked.)
+- Length (corrected 2026-11-26): the config says 100 epochs, but the owner says they **stopped
+  after 10** (GitHub issue #52), and the paper reports 10. One epoch is about 1.8 M training clips
+  / 128 = about 14 k steps, so the released model had about **140 k steps**, each seeing 512
+  frames (128 clips × 4). (Changing the config to 10 "will likely need a different learning
+  rate", the owner adds, because the schedule stretches over the planned epochs.)
 - After every epoch the weights and the config are saved.
 
 ### 4.1 SIGReg exactly as coded (`module.SIGReg`)
@@ -253,13 +255,32 @@ Rendering: pygame at 512, resized to 224, the fixed green goal T drawn underneat
    `config/eval/solver/cem.yaml` and `adam.yaml`. On the M1 these must become `mps`.
    Training: `accelerator: gpu` and `precision: bf16` in `config/train/lewm.yaml`.
 3. `eval.py` sets `MUJOCO_GL=egl` (for the 3-D worlds; Linux only). Harmless for Push-T.
-4. Data location: the library looks in `$STABLEWM_HOME`, default `~/.stable_worldmodel` (where the
-   data and model are). The README says `~/.stable-wm`, an older name.
-5. The training data config names `pusht_expert_train.lance` (a newer format); the file here is
-   `.h5`. Evaluation already uses the `.h5` file.
-6. To plan with the downloaded model, `eval.py` expects `policy: pusht/lewm`, i.e. the file
-   `~/.stable_worldmodel/checkpoints/pusht/lewm_object.ckpt` (a whole pickled model). The download
-   is `weights.pt` + `config.json`; the June `load_weights.py` converted one into the other.
+4. Data location: `$STABLEWM_HOME` if that variable is set, otherwise `~/.stable_worldmodel`
+   (`DEFAULT_CACHE_DIR` in the library). Datasets go in its `datasets/` subfolder, named with
+   their extension (`pusht_expert_train.h5`). The README's `~/.stable-wm` and "no extension"
+   are from an older version (GitHub issue #103). `cache_dir: null` in the eval config means
+   "use that default", not "no location".
+5. The training data config names `pusht_expert_train.lance` (a newer format, introduced
+   2026-05-14 and never distributed); the file here is `.h5`, so training needs
+   `name: pusht_expert_train.h5`. Evaluation already uses the `.h5` file.
+6. Model loading (corrected 2026-11-26; I first wrote it loads a pickled object, which is the
+   OLD way): `eval.py` calls `swm.wm.utils.load_pretrained("pusht/lewm")`, which looks, under
+   `~/.stable_worldmodel/checkpoints/`, for (a) a `.pt` file of that name, (b) a folder
+   `pusht/lewm/` holding one `.pt` + `config.json`, (c) the Hugging Face cache folder
+   `models--pusht--lewm/` (else downloads into it). On this Mac (b) has no `.pt`, so (c) is used:
+   `models--pusht--lewm/weights.pt` + `config.json`. It builds the model from `config.json`
+   (Hydra `_target_`s) and loads `weights.pt` into it.
+   - `weights.pt`: a **state dict**, only the named tensors (loads with `weights_only=True`).
+   - `config.json`: how to build the model the tensors belong to.
+   - `lewm_object.ckpt`: the **whole model object pickled** (classes + tensors). The old format
+     (README, the 404 Google Drive link, `swm.policy`'s older loader), made in June by
+     `load_weights.py`. Not used by the current `eval.py`.
+7. **Pin `transformers` below 5** (GitHub issue #80): the checkpoint was saved with the 4.x
+   names of the ViT's weights; 5.x renamed them, so loading fails with hundreds of mismatched
+   keys (#68, #95). `transformers==4.57.6` works (it is what the June environment has).
+8. Install `hdf5plugin` too (#76): without it the HDF5 reader silently fails to register.
+9. Seed-to-seed spread of the evaluation (#82): the same model over 5 seeds × 50 episodes:
+   80, 84, 88, 92, 96%. So one 50-episode run is ±5-6 points.
 
 ## 9. Against our design (brief)
 | | LeWM | ours (Push-T bring-up) |
@@ -269,11 +290,24 @@ Rendering: pygame at 512, resized to 224, the fixed green goal T drawn underneat
 | predictor | causal transformer, history 3, AdaLN-zero actions | residual MLP, history 2, concatenated actions |
 | loss positions | 3 per clip (teacher forcing) | 1 per window |
 | SIGReg | per time position, 1024 directions, ×N, t in [0, 3] | pooled, 64 directions |
-| training | ~1.4 M steps, AdamW 5e-5, bf16 | 10-30 k steps, Adam 3e-4, fp32 |
+| training | ~140 k steps × 512 frames, AdamW 5e-5, bf16 | 10-30 k steps × 768 frames, Adam 3e-4, fp32 |
 | planning | plan 25, execute 25, 2 plans | plan 25, execute 5, 10 plans |
 | tasks | from the training episodes | from held-out exploration |
 
-## 10. Not checked yet
-- The warm-up and cosine lengths (library defaults) and how many epochs the released model ran.
+## 10. Known problems reported on GitHub (read 2026-11-26; issues are other users' reports)
+- README out of sync with the code (#103): paths, extensions, wandb block, checkpoint names.
+- Training crashes at start: the scheduler gets no warm-up / max steps (PR #16, open).
+- SIGReg as coded is single-GPU: multi-GPU training hurts planning (#24, owner).
+- Evaluation tasks come from the training set (#21 owner, #111); a DINO-WM author says DINO-WM
+  used a held-out set, contrary to the owner's reply. A held-out check on Two-Room: 82.5% vs
+  86-87% (#90).
+- Off-by-one in task sampling (#77); MUJOCO_GL=egl breaks Cube/Reacher on macOS (#81).
+- Reproductions: 90% on Apple MPS with transformers 4.57.6 (#80); 95-98% on CUDA (#13, #62);
+  re-training reached only 56-60% on Push-T for two users (#24): training is the fragile part.
+- The owner answered issues until about April; most since May are unanswered; fixes sit in open
+  community PRs.
+
+## 11. Not checked yet
+- The warm-up and cosine lengths (library defaults).
 - Whether the newest stable-worldmodel changes any of the above.
 - Whether the pretrained latent encodes the T angle (the paper says r 0.99): our next test.

@@ -142,7 +142,7 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
 ## 3. Open questions (most important first)
 
 1. **Why does our latent miss the T angle when LeWM's has it?** Differences left: purposeful
-   (expert) data, ~100x longer training (0.3-3M steps vs 10-30k), a transformer predictor with
+   (expert) data, longer training (~140k steps × 512 frames vs 30k × 768: about 3x the frames seen, not 100x; corrected 2026-11-26), a transformer predictor with
    AdaLN, a 224 px ViT. Candidate first step: reproduce LeWM, then bisect toward our setup.
    Other routes: masked or spatial objectives, a task signal into the encoder. — open, next
 2. **Temporal prediction and static attributes**: is a feature that rarely changes encoded only
