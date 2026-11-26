@@ -249,3 +249,14 @@ The point-mass worlds keep two frames. docs/ARCHITECTURE.md section 2; PLAYBOOK 
   the agent imagine one step ahead with the committed action before planning. Details:
   docs/worlds/PUSH-T.md section 12.5.
 
+
+## Emotion as meta-control (2026-11-26; from docs/MINDSET.md section 4)
+- Idea: an "emotion" = the planner's settings chosen from the appraisal, not a term in the cost.
+  Arousal -> search effort (samples, rounds); attention width -> horizon and sampling spread;
+  valence -> the sign of the change in predicted value (the TD error).
+- **Frustration rule** (candidate fix for stuck loops): Two-Room's far misses repeated the same
+  wrong plan push after push while the state stood still (MILESTONE-2 3.4). Rule: if the critic's
+  value has not improved for k pushes, widen the search (more spread, longer horizon) or switch to
+  exploring. Test as one change on the stuck cases; rule set before running.
+- **Uncertainty in the critic**: a critic that predicts a spread as well as a mean (e.g. an
+  ensemble), so plans can be charged for uncertainty, as the mind charges for anxiety.
