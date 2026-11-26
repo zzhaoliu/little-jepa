@@ -11,7 +11,7 @@ docs/PLAYBOOK.md (how we work). Then only what the task needs.
 
 | lifetime | file | rule |
 |---|---|---|
-| stable | GOALS.md (the learner's), docs/PLAYBOOK.md (methods), docs/ARCHITECTURE.md, docs/KNOBS.md, docs/worlds/*.md | keep current |
+| stable | GOALS.md (the learner's), docs/PLAYBOOK.md (methods), docs/MINDSET.md (methods for the person: motivation dips, pinned answers), docs/ARCHITECTURE.md, docs/KNOBS.md, docs/worlds/*.md | keep current |
 | current state | STATUS.md | overwrite, one page, never append |
 | knowledge | BOARD.md | conclusions with status words + evidence; refuted lines move to "Refuted" |
 | log | docs/experiments/<WORLD>.md | append only; old entries never edited (dated "Update:" pointer at most) |
