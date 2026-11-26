@@ -214,3 +214,33 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
    0.3M-3M steps; ours 10k-30k), a transformer predictor with AdaLN, a ViT at 224 px.
 5. **Method lesson:** check that a data intervention changed the property it targets before
    reading the result (C).
+
+## E50. Dead-end check: is the missing T angle a gap of our setup, or a limit of the method? (drafted 2026-11-26; time box: about 2 weeks; runs after the learner's study of LeWM)
+
+1. **Problem seen** (E46-E49, BOARD 1F): our JEPA latent never encodes the T angle (0-6%
+   planning success). The same CNN learns the angle supervised (R^2 0.97): not capacity. LeWM
+   (JEPA + SIGReg) does encode it (r 0.99). Worry (the learner, 2026-11-26): is the method only
+   working with task-specific help, so the path is a dead end?
+2. **Candidate causes**, the differences between LeWM and us:
+   - (D) data: purposeful (expert) rotation vs our explorer (3.5 degrees per moved step);
+   - (T) training length: about 100x longer;
+   - (A) architecture: 224 px ViT, transformer predictor with AdaLN;
+   - (O) objective: nothing in ours rewards features the actions change; an action-aware term
+     (inverse dynamics: predict the move from z_t, z_t+1) would.
+3. **Test, in order (each one change, seed 0 looks first, 5 seeds for any rule):**
+   1. Reproduce: LeWM's pretrained model on their protocol (target: their reported success
+      within a few points) and probe its latent for the angle (target r >= 0.95).
+   2. Bisect from LeWM toward our setup, one difference at a time, probing the angle each time:
+      their data -> our data (D); their length -> ours (T); their architecture -> ours (A).
+   3. On our setup: add an inverse-dynamics term (O), alone.
+4. **Decision rule, set before running** (angle "learned" = linear probe R^2 >= 0.9 on held-out
+   frames):
+   - **CONTINUE WITH CONFIDENCE** if at least one GENERAL change makes our model learn the
+     angle: different data collected without task knowledge (curious or purposeful-random
+     turning), longer training at an affordable cost (<= about 20 GPU-hours rented), or the
+     inverse-dynamics term. General = it would apply unchanged to another world and task.
+   - **RECONSIDER THE PATH** if only task-specific help works (e.g. angle-specific losses,
+     hand-made features, expert demonstrations as the only source).
+   - **COST CHECK** whatever the outcome: record the compute and data each fix needs, against
+     what the learner can afford.
+5-8. (to be filled when run)
