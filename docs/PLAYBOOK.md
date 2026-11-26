@@ -107,7 +107,10 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
    are enforced, what the camera shows and hides, hand numbers, coverage, task and success test
    in world units (MILESTONE-1 Part 4). Check every constraint by running it. *Why:* the
    Push-T pusher is kinematic and left the table in 3.6% of states with relative moves.
-2. **Reproduce the reference** if one exists, step by step. *Why:* our Push-T world matches
+2. **Reproduce the reference** if one exists, step by step, **from its source code, not its
+   paper**: protocol details live in code. *Why:* our "LeWM protocol" evaluation executed 5 moves
+   per plan and used held-out tasks; their code executes all 25 and draws tasks from the training
+   episodes; it also never clips actions (docs/explainers/LEWM.md, 2026-11-25). *Why:* our Push-T world matches
    gym-pusht to 1e-6 over 240 actions with contact (tests/test_push_t.py), which found the
    reset-order quirk.
 3. **Data coverage before training.** Share of moves that change the object, sides touched,

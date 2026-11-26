@@ -4,3 +4,5 @@ out/
 *.pt
 .DS_Store
 .venv/
+reading/
+docs/MINDSET.md

@@ -1,27 +1,25 @@
-# Status (overwritten, never appended; last update 2026-11-24)
+# Status (overwritten, never appended; last update 2026-11-25)
 
 **World:** Push-T (world 3; docs/worlds/PUSH-T.md). Point mass and Two-Room are closed
 (docs/milestones/).
 
 **Current question:** why does our JEPA latent not encode the T's angle, when LeWM's does?
-Without the angle no model can plan to a T pose.
+Without the angle no model can plan to a T pose (E46-E49: 0-6% success; BOARD 1F).
 
-**Last result (E49, 2026-11-23):** frameskip 5, a "turning" explorer, 5x data, and all three
-together: the angle is still absent (probe error about 88-90 degrees, i.e. none). Together they
-even lost the T position. The turning explorer did not make the T turn more, so purposeful
-rotation is untested. Planning: 0-6% success, 2-16% T only, every model so far.
-(docs/experiments/PUSH-T.md; conclusions in BOARD.md 1F)
+**Chosen path (learner, 2026-11-25):** understand LeWM completely, then reproduce its result from
+its PRETRAINED Push-T model (no training), learning from the fresh clone `~/Projects/le-wm`.
+- Step 1, done: their code read end to end (repo + stable-worldmodel + stable-pretraining) into
+  docs/explainers/LEWM.md: structure and conventions, data, model, training step, SIGReg,
+  planning, CEM, MPC, evaluation protocol, what the fresh repo needs on the M1 (section 8).
+- On this Mac (2026-11-25): their model, their 43 GB dataset (with true states), an old working
+  environment (`~/Projects/Archive/le-wm/.venv`), and a June run by the learner: 88% success.
 
 **Next, the learner's choice:**
-1. Recommended: reproduce LeWM (their code, their data, a cloud GPU); if its latent has the
-   angle, bisect toward our setup (data, resolution, encoder, predictor, length). Check first:
-   dataset size vs the connection; Modal account.
-2. Scripted expert data in our simulator (pushes and turns the T toward random goal poses),
-   one change.
-3. Much longer training (100k+ steps; about 4 h on the M1).
-4. Encoder-side: masked prediction, or a task signal into the encoder.
+1. An environment for the fresh clone (installing packages: the learner's OK), the `cuda` ->
+   `mps` changes, then rerun their evaluation (about 4 min; 3 seeds about 12 min).
+2. Probe the pretrained latent for the T angle on their frames (the paper says r 0.99).
 
-**Waiting on:** the learner's choice above; the Modal account (then: install the client, the
-learner runs `modal setup`, benchmark).
+**Waiting on:** the learner's read of docs/explainers/LEWM.md; the Modal account (not needed yet).
 
-**Housekeeping:** 2026-11-24 reorganisation of docs and code (PLAYBOOK section 9).
+**Free disk on request:** `~/.stable-wm/pusht_expert_train.h5.zst` (13 GB, the compressed
+download of the dataset already unpacked in `~/.stable_worldmodel/datasets/`).
