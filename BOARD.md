@@ -113,6 +113,8 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
 - **An MLP on TRUE states learns contact dynamics only slowly** (100k steps: 10-move T error 27
   u vs 51 for "T stays"; worse than "T stays" at 20k) (E47). — likely (one seed)
 - **No model plans**: 0-6% success, 2-16% T only, 50 tasks, LeWM's protocol (E48, E49). — settled
+- **LeWM's released Push-T model reproduces on the M1**: 87.6% (5 seeds: 82-92), their code and
+  protocol, 4 min per 50 tasks (E50 part 1). So a working reference runs locally. — settled
 - **Our planning evaluation is not exactly LeWM's** (found reading their code, 2026-11-25,
   docs/explainers/LEWM.md): they execute all 25 planned moves before replanning (2 plans per
   episode; we execute 5) and draw tasks from their TRAINING episodes (we use held-out

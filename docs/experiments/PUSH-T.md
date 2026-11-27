@@ -243,4 +243,18 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
      hand-made features, expert demonstrations as the only source).
    - **COST CHECK** whatever the outcome: record the compute and data each fix needs, against
      what the learner can afford.
-5-8. (to be filled when run)
+5. **What was done, part 1 (2026-11-27): reproduce LeWM's planning result.** Fresh clone of the
+   official repo (`~/Projects/le-wm`, branch `mac-local`; every local change and why in its
+   `LOCAL-CHANGES.md`: device cuda -> mps, data name .lance -> .h5, pinned environment with
+   transformers 4.57.6 and hdf5plugin). Released Push-T model, their `eval.py` unchanged
+   otherwise: CEM 300 x 30, plan 25 moves and execute 25, 50 tasks from the training episodes,
+   budget 50. Seeds 42, 1234, 3072, 7, 99 (those of GitHub issue #82). M1 GPU, about 4 min per
+   seed. Rule (set before running): reproduced if the 5-seed mean is within 88 +- 5 (issue #82's
+   mean on the same seeds); below 83: look first.
+6. **Result, part 1:** 92, 82, 90, 84, 90% -> **mean 87.6%** (issue #82, CUDA: 88, 84, 96, 92,
+   80 -> 88%; paper 96%; the learner's June run of seed 42: 88%, so MPS runs are not
+   bit-identical at a fixed seed).
+7. **Conclusion, part 1:** reproduced. Their model plans on this Mac. Correction to item 2 (T):
+   the released model trained 10 epochs, about 140k steps x 512 frames, about 3x the frames our
+   30k-step models saw, not 100x (owner, GitHub #52). Next: part 2, probe its latent for the angle.
+8. (when finished)

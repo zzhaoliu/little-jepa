@@ -231,7 +231,16 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
    *Why:* `brain.py` mixed encoders, predictors, SIGReg and the planner, while `push_t_data.py`
    and `plan_eval.py` were cut by world, so the same kind of part (two CEMs, two encoder
    families) sat in different places.
-5. **Move code without changing names**: a move then needs only import-line rewrites, checked
+5. **Changing someone else's repo: keep upstream untouched and write down why.** A local branch
+   (`main` = upstream), a `# LOCAL:` comment on every changed line, a `LOCAL-CHANGES.md` (what,
+   why, the issue that motivates it, and every run), and a lock file of the exact environment.
+   Git keeps WHAT changed; only the notes keep WHY. *Why:* the June copy of le-wm had four
+   unexplained edits that the learner could no longer reconstruct, so it was abandoned for a
+   fresh clone (2026-11-27). *How:* `~/Projects/le-wm/LOCAL-CHANGES.md`.
+6. **Read the issue tracker before debugging someone else's code.** *Why:* every failure of a
+   fresh le-wm install (transformers 5 renames, missing hdf5plugin, the .lance name, stale README)
+   was already diagnosed there, with fixes (2026-11-26).
+7. **Move code without changing names**: a move then needs only import-line rewrites, checked
    automatically (every imported name resolves; tests pass). Don't merge working code behind
    closed results that can't cheaply be rerun.
 
