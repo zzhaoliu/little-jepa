@@ -27,16 +27,17 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
   `push_t_data.windows`: training batches cut from trajectories (moves / 100).
 - **Compute benchmark** (`experiments/compute/profile_cnn.py`, `out/profile_cnn.txt`; batch 256):
 
-  | encoder | M1 CPU (1 / 4 threads) | M1 GPU | M1 GPU, half precision |
-  |---|---|---|---|
-  | width 16 (0.7M params) | 640 / 590 ms per step | 150 ms | 68 ms (48k steps: about 55 min) |
-  | width 32 (1.75M params) | 1,440 / 1,380 ms | 250 ms | 152 ms (about 2 h) |
+  | encoder                 | M1 CPU (1 / 4 threads) | M1 GPU | M1 GPU, half precision          |
+  | ----------------------- | ---------------------- | ------ | ------------------------------- |
+  | width 16 (0.7M params)  | 640 / 590 ms per step  | 150 ms | 68 ms (48k steps: about 55 min) |
+  | width 32 (1.75M params) | 1,440 / 1,380 ms       | 250 ms | 152 ms (about 2 h)              |
 
   The M1 CPU is no use for this network. The M1 GPU with half precision makes one world model
   in about an hour (width 16), one at a time. A 5-seed experiment: about 5 h before planning.
+
 - 2026-11-23: **bring-up baseline** (`jepa/models/world_model.py`, `experiments/push_t/pusht_bringup.py`; E46 diagnosis):
-  single-frame encoder z_t = E(o_t) (GroupNorm + SiLU conv blocks, no norm on z), residual
-  predictor z^_{t+1} = z_t + MLP(z_{t-1}, z_t, a_{t-1}, a_t), Adam 3e-4, clip 1, full precision,
+  single-frame encoder z*t = E(o_t) (GroupNorm + SiLU conv blocks, no norm on z), residual
+  predictor z^*{t+1} = z*t + MLP(z*{t-1}, z*t, a*{t-1}, a_t), Adam 3e-4, clip 1, full precision,
   lam 1, batch 256 windows (768 latents per SIGReg). New checks: `latent_shape` (dimensions used;
   SIGReg / noise floor), units never active per conv layer, gradient sizes, clip rate.
   - 3k steps (7.5 min): overfit one batch OK (x556); training healthy (clip only at the start;
@@ -56,7 +57,7 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
   protocol): 50 tasks from held-out exploration trajectories (seed 4242), goal 25 moves after the
   start, start not already a success (between start and goal the T moves a median 103 u and turns
   39 degrees); MPC + CEM (300 x 30 rounds, top 30, horizon 25, execute 5, budget 50), cost
-  ||z^_{t+25} - E(o_goal)||^2. 44 s per evaluation on the M1.
+  ||z^\_{t+25} - E(o_goal)||^2. 44 s per evaluation on the M1.
   - **Bring-up model (30k steps, D 16): 2% success (DINO-WM test), 16% T only**; the T ends a
     median 43 u and 26 degrees from its goal.
 
@@ -119,30 +120,30 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
 2. **One-change looks** (10k steps each, angle error from an MLP probe of (cos, sin); about 90
    degrees = no information):
 
-   | variant | angle error | T position R^2 | pusher position R^2 | e_10 | dimensions used |
-   |---|---|---|---|---|---|
-   | baseline lam 1 (30k run) | none at any checkpoint | 0.81-0.84 | 0.97-0.98 | 0.15 | 9.5 |
-   | lam 0.1 | 90 deg | 0.87-0.89 | 0.56-0.59 | 0.26 | 4.3 (at 5k: 3.0, e_10 112: collapse) |
-   | lam 10 | 74 deg | 0.88 | 0.34-0.43 | 1.16 | 11.1 |
-   | 90% pokes (T moves in 61% of moves, was 51%) | 88 deg | 0.84 | 0.99 | 0.20 | 8.6 |
-
+   | variant                                      | angle error            | T position R^2 | pusher position R^2 | e_10 | dimensions used                      |
+   | -------------------------------------------- | ---------------------- | -------------- | ------------------- | ---- | ------------------------------------ |
+   | baseline lam 1 (30k run)                     | none at any checkpoint | 0.81-0.84      | 0.97-0.98           | 0.15 | 9.5                                  |
+   | lam 0.1                                      | 90 deg                 | 0.87-0.89      | 0.56-0.59           | 0.26 | 4.3 (at 5k: 3.0, e_10 112: collapse) |
+   | lam 10                                       | 74 deg                 | 0.88           | 0.34-0.43           | 1.16 | 11.1                                 |
+   | 90% pokes (T moves in 61% of moves, was 51%) | 88 deg                 | 0.84           | 0.99                | 0.20 | 8.6                                  |
    - **Neither the SIGReg weight nor more contact data brings the angle in.**
    - lam 0.1 collapses early (as E1 on the point mass); lam 10 keeps more dimensions but loses the
      pusher and long-horizon prediction (e_10 1.16). lam 1 stays the best of the three.
    - More pokes raised T motion only from 51% to 61% of moves; a stronger contact share was not
      tested.
+
 3. **Predictor representability: the same residual MLP on TRUE states** (x = pusher xy, velocity,
    T xy, cos a, sin a; trained on the 30k moves; held-out 400 trajectories):
 
-   | training | T position, 10 moves, where the T moved | T angle, 10 moves | pusher, 10 moves |
-   |---|---|---|---|
-   | 20k steps, width 256 | 64 u (worse than "T stays", 51 u) | 25.7 deg ("T stays" 19.7) | 14 u |
-   | 100k steps, width 256 | 29 u | 11.1 deg | 9.7 u |
-   | 100k steps, width 1024 | 27 u | 10.7 deg | 5.2 u |
-
+   | training               | T position, 10 moves, where the T moved | T angle, 10 moves         | pusher, 10 moves |
+   | ---------------------- | --------------------------------------- | ------------------------- | ---------------- |
+   | 20k steps, width 256   | 64 u (worse than "T stays", 51 u)       | 25.7 deg ("T stays" 19.7) | 14 u             |
+   | 100k steps, width 256  | 29 u                                    | 11.1 deg                  | 9.7 u            |
+   | 100k steps, width 1024 | 27 u                                    | 10.7 deg                  | 5.2 u            |
    - An MLP CAN learn Push-T's contact dynamics from perfect states, but slowly (training length
      matters far more than width) and not precisely: after one step, on moves where the T moved,
      8 u error vs 14 u for "T stays"; after 10 moves 27 u, above the 20 u success tolerance.
+
 4. **Conclusion.**
    - The missing angle is not fixed by the regulariser's weight or by more contact data at this
      scale. The candidates left change what the encoder is asked to do: (c) masked prediction
@@ -169,15 +170,15 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
    25, execute 5, budget 50; cost on the last imagined latent vs E(goal frame)).
 4. **Results:**
 
-   | model | angle error (probe) | T position R^2 | pusher position R^2 | e_10 | dims used | success (DINO-WM test) | T only |
-   |---|---|---|---|---|---|---|---|
-   | bring-up, D 16, 30k steps | none | 0.81-0.82 | 0.97-0.98 | 0.15 | 9.5 of 16 | 2% | 16% |
-   | LeWM's latent, D 192, 10k steps | 88 deg (none) | 0.86-0.87 | 0.99 | 0.08 | 5.5 of 192 | 2% | 12% |
-
+   | model                           | angle error (probe) | T position R^2 | pusher position R^2 | e_10 | dims used  | success (DINO-WM test) | T only |
+   | ------------------------------- | ------------------- | -------------- | ------------------- | ---- | ---------- | ---------------------- | ------ |
+   | bring-up, D 16, 30k steps       | none                | 0.81-0.82      | 0.97-0.98           | 0.15 | 9.5 of 16  | 2%                     | 16%    |
+   | LeWM's latent, D 192, 10k steps | 88 deg (none)       | 0.86-0.87      | 0.99                | 0.08 | 5.5 of 192 | 2%                     | 12%    |
    - **The latent size is not the cause.** With D 192 the angle is still absent, and z uses only
      5.5 dimensions (SIGReg about 20x its floor): a bigger space was not filled.
    - Planning fails either way (the T ends a median 43-60 u and 26-31 degrees from the goal):
      without the angle, goals that need turning can't be planned.
+
 5. **LeWM differences still untested:** data (20,000 expert episodes, about 3.9M frames, the T
    pushed and turned on purpose, vs our 30k exploration moves where a moved T turns a median 3.5
    degrees), frameskip 5, a transformer predictor with AdaLN, ViT at 224 px, training length.
@@ -189,14 +190,14 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
 2. **Results** (angle error from an MLP probe of (cos, sin): about 90 degrees = no information;
    planning: the same 50 tasks for every model, LeWM's protocol, success latched / T only):
 
-   | variant | T turns when moved (median) | angle error | T position R^2 | pusher R^2 | e_10 | dims used | success | T only |
-   |---|---|---|---|---|---|---|---|---|
-   | bring-up (30k steps), re-evaluated | 3.5 deg | none | 0.81-0.82 | 0.97-0.98 | 0.15 | 9.5 | 2% | 16% |
-   | LeWM's latent (E48), re-evaluated | 3.5 deg | 88 deg | 0.86-0.87 | 0.99 | 0.08 | 5.5 of 192 | 0% | 12% |
-   | A: frameskip 5 | 3.5 deg | 87 deg | 0.84-0.85 | 0.98-0.99 | 0.57 (50 moves) | 8.2 | 2% | 16% |
-   | C: turning exploration | **3.7 deg** | 88 deg | 0.82-0.86 | 0.98 | 0.26 | 11.1 | 2% | 10% |
-   | B: 150k moves (5x) | 3.5 deg | 89 deg | 0.84-0.86 | 0.99 | 0.10 | 9.1 | 0% | 2% |
-   | all three, 20k steps | 3.7 deg | 90 deg | **-0.20 to 0.10** | 1.00 | 0.05 (50 moves) | 7.5 | 6% | 14% |
+   | variant                            | T turns when moved (median) | angle error | T position R^2    | pusher R^2 | e_10            | dims used  | success | T only |
+   | ---------------------------------- | --------------------------- | ----------- | ----------------- | ---------- | --------------- | ---------- | ------- | ------ |
+   | bring-up (30k steps), re-evaluated | 3.5 deg                     | none        | 0.81-0.82         | 0.97-0.98  | 0.15            | 9.5        | 2%      | 16%    |
+   | LeWM's latent (E48), re-evaluated  | 3.5 deg                     | 88 deg      | 0.86-0.87         | 0.99       | 0.08            | 5.5 of 192 | 0%      | 12%    |
+   | A: frameskip 5                     | 3.5 deg                     | 87 deg      | 0.84-0.85         | 0.98-0.99  | 0.57 (50 moves) | 8.2        | 2%      | 16%    |
+   | C: turning exploration             | **3.7 deg**                 | 88 deg      | 0.82-0.86         | 0.98       | 0.26            | 11.1       | 2%      | 10%    |
+   | B: 150k moves (5x)                 | 3.5 deg                     | 89 deg      | 0.84-0.86         | 0.99       | 0.10            | 9.1        | 0%      | 2%     |
+   | all three, 20k steps               | 3.7 deg                     | 90 deg      | **-0.20 to 0.10** | 1.00       | 0.05 (50 moves) | 7.5        | 6%      | 14%    |
 
 3. **What it shows:**
    - **None brings the angle in.** Together with E47-E48: not the SIGReg weight, not the contact
@@ -217,44 +218,73 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
 
 ## E50. Dead-end check: is the missing T angle a gap of our setup, or a limit of the method? (drafted 2026-11-26; time box: about 2 weeks; runs after the learner's study of LeWM)
 
-1. **Problem seen** (E46-E49, BOARD 1F): our JEPA latent never encodes the T angle (0-6%
-   planning success). The same CNN learns the angle supervised (R^2 0.97): not capacity. LeWM
-   (JEPA + SIGReg) does encode it (r 0.99). Worry (the learner, 2026-11-26): is the method only
-   working with task-specific help, so the path is a dead end?
-2. **Candidate causes**, the differences between LeWM and us:
-   - (D) data: purposeful (expert) rotation vs our explorer (3.5 degrees per moved step);
-   - (T) training length: about 100x longer;
-   - (A) architecture: 224 px ViT, transformer predictor with AdaLN;
-   - (O) objective: nothing in ours rewards features the actions change; an action-aware term
-     (inverse dynamics: predict the move from z_t, z_t+1) would.
-3. **Test, in order (each one change, seed 0 looks first, 5 seeds for any rule):**
-   1. Reproduce: LeWM's pretrained model on their protocol (target: their reported success
-      within a few points) and probe its latent for the angle (target r >= 0.95).
-   2. Bisect from LeWM toward our setup, one difference at a time, probing the angle each time:
-      their data -> our data (D); their length -> ours (T); their architecture -> ours (A).
-   3. On our setup: add an inverse-dynamics term (O), alone.
-4. **Decision rule, set before running** (angle "learned" = linear probe R^2 >= 0.9 on held-out
-   frames):
-   - **CONTINUE WITH CONFIDENCE** if at least one GENERAL change makes our model learn the
-     angle: different data collected without task knowledge (curious or purposeful-random
-     turning), longer training at an affordable cost (<= about 20 GPU-hours rented), or the
-     inverse-dynamics term. General = it would apply unchanged to another world and task.
-   - **RECONSIDER THE PATH** if only task-specific help works (e.g. angle-specific losses,
-     hand-made features, expert demonstrations as the only source).
-   - **COST CHECK** whatever the outcome: record the compute and data each fix needs, against
-     what the learner can afford.
-5. **What was done, part 1 (2026-11-27): reproduce LeWM's planning result.** Fresh clone of the
-   official repo (`~/Projects/le-wm`, branch `mac-local`; every local change and why in its
-   `LOCAL-CHANGES.md`: device cuda -> mps, data name .lance -> .h5, pinned environment with
-   transformers 4.57.6 and hdf5plugin). Released Push-T model, their `eval.py` unchanged
-   otherwise: CEM 300 x 30, plan 25 moves and execute 25, 50 tasks from the training episodes,
-   budget 50. Seeds 42, 1234, 3072, 7, 99 (those of GitHub issue #82). M1 GPU, about 4 min per
-   seed. Rule (set before running): reproduced if the 5-seed mean is within 88 +- 5 (issue #82's
-   mean on the same seeds); below 83: look first.
-6. **Result, part 1:** 92, 82, 90, 84, 90% -> **mean 87.6%** (issue #82, CUDA: 88, 84, 96, 92,
-   80 -> 88%; paper 96%; the learner's June run of seed 42: 88%, so MPS runs are not
-   bit-identical at a fixed seed).
-7. **Conclusion, part 1:** reproduced. Their model plans on this Mac. Correction to item 2 (T):
-   the released model trained 10 epochs, about 140k steps x 512 frames, about 3x the frames our
-   30k-step models saw, not 100x (owner, GitHub #52). Next: part 2, probe its latent for the angle.
-8. (when finished)
+1.  **Problem seen** (E46-E49, BOARD 1F): our JEPA latent never encodes the T angle (0-6%
+    planning success). The same CNN learns the angle supervised (R^2 0.97): not capacity. LeWM
+    (JEPA + SIGReg) does encode it (r 0.99). Worry (the learner, 2026-11-26): is the method only
+    working with task-specific help, so the path is a dead end?
+2.  **Candidate causes**, the differences between LeWM and us:
+    - (D) data: purposeful (expert) rotation vs our explorer (3.5 degrees per moved step);
+    - (T) training length: about 100x longer;
+    - (A) architecture: 224 px ViT, transformer predictor with AdaLN;
+    - (O) objective: nothing in ours rewards features the actions change; an action-aware term
+      (inverse dynamics: predict the move from z_t, z_t+1) would.
+3.  **Test, in order (each one change, seed 0 looks first, 5 seeds for any rule):**
+    1. Reproduce: LeWM's pretrained model on their protocol (target: their reported success
+       within a few points) and probe its latent for the angle (target r >= 0.95).
+    2. Bisect from LeWM toward our setup, one difference at a time, probing the angle each time:
+       their data -> our data (D); their length -> ours (T); their architecture -> ours (A).
+    3. On our setup: add an inverse-dynamics term (O), alone.
+4.  **Decision rule, set before running** (angle "learned" = linear probe R^2 >= 0.9 on held-out
+    frames):
+    - **CONTINUE WITH CONFIDENCE** if at least one GENERAL change makes our model learn the
+      angle: different data collected without task knowledge (curious or purposeful-random
+      turning), longer training at an affordable cost (<= about 20 GPU-hours rented), or the
+      inverse-dynamics term. General = it would apply unchanged to another world and task.
+    - **RECONSIDER THE PATH** if only task-specific help works (e.g. angle-specific losses,
+      hand-made features, expert demonstrations as the only source).
+    - **COST CHECK** whatever the outcome: record the compute and data each fix needs, against
+      what the learner can afford.
+5.  **What was done, part 1 (2026-11-27): reproduce LeWM's planning result.** Fresh clone of the
+    official repo (`~/Projects/le-wm`, branch `mac-local`; every local change and why in its
+    `LOCAL-CHANGES.md`: device cuda -> mps, data name .lance -> .h5, pinned environment with
+    transformers 4.57.6 and hdf5plugin). Released Push-T model, their `eval.py` unchanged
+    otherwise: CEM 300 x 30, plan 25 moves and execute 25, 50 tasks from the training episodes,
+    budget 50. Seeds 42, 1234, 3072, 7, 99 (those of GitHub issue #82). M1 GPU, about 4 min per
+    seed. Rule (set before running): reproduced if the 5-seed mean is within 88 +- 5 (issue #82's
+    mean on the same seeds); below 83: look first.
+6.  **Result, part 1:** 92, 82, 90, 84, 90% -> **mean 87.6%** (issue #82, CUDA: 88, 84, 96, 92,
+    80 -> 88%; paper 96%; the learner's June run of seed 42: 88%, so MPS runs are not
+    bit-identical at a fixed seed).
+7.  **Conclusion, part 1:** reproduced. Their model plans on this Mac. Correction to item 2 (T):
+    the released model trained 10 epochs, about 140k steps x 512 frames, about 3x the frames our
+    30k-step models saw, not 100x (owner, GitHub #52). Next: part 2, probe its latent for the angle.
+    5b. **What was done, part 2 (2026-11-27): probe the released latent for the T angle.**
+    `experiments/push_t/lewm_angle_probe.py` (run with LeWM's environment). 10,004 frames: every
+    5th frame of 400 random episodes of their training set; probes fit on 320 episodes, tested on
+    the other 80 (split by episode). Features: CLS and z = projector(CLS), both 192. Targets:
+    angle as (cos, sin), T x, y, pusher x, y. Ridge (penalty by cross-validation) and an MLP
+    (2 x 256). Control: the same architecture, random weights. 3.5 min.
+    6b. **Result, part 2** (test episodes; R^2 for the angle = mean over cos and sin):
+
+        | features | probe | angle R^2 | median angle error (90%) | T x, y | pusher x, y |
+        |---|---|---|---|---|---|
+        | trained CLS | linear | 0.961 | 3.8 deg (10.8) | 0.988, 0.988 | 0.968, 0.960 |
+        | trained CLS | MLP | 0.983 | 1.6 deg (6.2) | 0.991, 0.995 | 0.992, 0.993 |
+        | trained z | linear | **0.914** | 5.1 deg (18.3) | 0.978, 0.971 | 0.964, 0.953 |
+        | trained z | MLP | 0.970 | 1.9 deg (9.1) | 0.989, 0.988 | 0.981, 0.975 |
+        | random weights z | linear | 0.109 | 28.8 deg (117) | 0.149, 0.213 | 0.198, 0.103 |
+        | random weights z | MLP | 0.246 | 19.4 deg (103) | 0.254, 0.300 | 0.271, 0.038 |
+
+        (The random model's small median error with near-zero R^2: expert episodes end near the
+        fixed target pose, so angles cluster and even a weak guess is often close.)
+
+    7b. **Conclusion, part 2:** by the rule, **LeWM's latent has learned the angle** (z linear 0.914
+
+    > = 0.9; CLS 0.961), and training put it there (random weights: 0.11). Ours, for comparison:
+    > no angle at all (about 0 R^2, about 88-90 deg error, E46-E49). Caveat: the frames are from
+    > the model's own training episodes (held out from the PROBE, not from the encoder). So a JEPA
+    > with SIGReg can learn it: the gap is in our setup (data, architecture, training, or the
+    > objective details), which is what the bisection (E50 item 3.2) looks for. Next: the learner's
+    > choice of a held-out evaluation and the bisection order.
+
+8.  (when finished)

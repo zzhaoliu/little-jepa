@@ -113,6 +113,10 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
 - **An MLP on TRUE states learns contact dynamics only slowly** (100k steps: 10-move T error 27
   u vs 51 for "T stays"; worse than "T stays" at 20k) (E47). — likely (one seed)
 - **No model plans**: 0-6% success, 2-16% T only, 50 tasks, LeWM's protocol (E48, E49). — settled
+- **LeWM's released latent encodes the T angle; training put it there**: linear probe on z
+  R^2 0.914 (CLS 0.961; MLP 1.9 deg median error) on held-out episodes; random weights 0.11
+  (E50 part 2). So a JEPA + SIGReg CAN learn it: the gap is in our setup. Caveat: frames from
+  its training episodes. — settled
 - **LeWM's released Push-T model reproduces on the M1**: 87.6% (5 seeds: 82-92), their code and
   protocol, 4 min per 50 tasks (E50 part 1). So a working reference runs locally. — settled
 - **Our planning evaluation is not exactly LeWM's** (found reading their code, 2026-11-25,

@@ -307,7 +307,30 @@ Rendering: pygame at 512, resized to 224, the fixed green goal T drawn underneat
 - The owner answered issues until about April; most since May are unanswered; fixes sit in open
   community PRs.
 
-## 11. Not checked yet
+## 11. Where the 4 minutes of one evaluation go (measured on the M1, 2026-11-27)
+Pieces timed alone: one CEM round (`get_cost` on 300 plans) 132 ms, of which re-encoding the
+current and goal images is 51 ms (they are re-encoded in all 30 rounds, unchanged); one
+predictor pass on 300 sequences 34 ms; one move of all 50 worlds (physics + rendering) 73 ms.
+In order, for one seed:
+1. Setup: load the model, index the dataset, read its action/proprio/state columns (2.3 M
+   rows) to fit the normalisers, build 50 worlds.
+2. Pick 50 start rows (seeded). For each, read rows start..start+25: the start = row 0's STATE,
+   the goal = row 25's state (for the success test) AND row 25's stored IMAGE (the goal frame).
+   Nothing else from the episode is used; the stored actions in between are never used.
+3. Put each world into its start state. From now on frames are rendered live by the world.
+4. Move 0: every world needs a plan. Plans are made one world after another (solver batch 1);
+   inside one plan the 300 candidates run together on the GPU. One plan = 30 rounds x 132 ms =
+   about 4 s; 50 worlds = about 200 s. The worlds are frozen meanwhile (nothing moves until
+   all 50 have their action).
+5. Moves 0-24: each world executes its 25 planned moves, one per step, all 50 worlds stepped
+   together (73 ms per step). Success is checked after every move; a solved world stops.
+6. Move 25: only the unsolved worlds plan again (about 4 s each), then execute 25 more moves.
+7. Write one video per world and append the results.
+Total about 250 s: mostly step 4 (200 s), then step 6 (a few worlds x 4 s), then 50 x 73 ms of
+moves (4 s) and setup. Five seeds run one after another: about 21 min.
+
+## 12. Not checked yet
 - The warm-up and cosine lengths (library defaults).
 - Whether the newest stable-worldmodel changes any of the above.
-- Whether the pretrained latent encodes the T angle (the paper says r 0.99): our next test.
+- How many worlds replan at move 25 (the count of "CEM solve time" lines would say).
+- (Answered 2026-11-27, E50 part 2: yes, linear R^2 0.914 on z, 0.961 on CLS.)
