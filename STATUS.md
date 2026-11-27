@@ -22,7 +22,12 @@ Running as E50, the time-boxed dead-end check (docs/experiments/PUSH-T.md).
   own validation split (to check: does it exist, its size), or our own held-out start/goal pairs
   made in their world.
 
-**Next, the learner's choice:** the held-out evaluation; then the bisection from LeWM toward
-our setup (E50 item 3.2).
+**Held-out evaluation, option (a) (chosen 2026-11-27):** DINO-WM's Push-T data has separate
+`train/` and `val/` folders and DINO-WM plans on `val` (their code). It is one file,
+`pusht_noise.zip`, 2.79 GB on osf.io. Waiting on the learner's OK to download; then check whether
+LeWM's 18,685 training episodes include the val episodes, and evaluate on those not included.
+Fallback (b): our own start/goal pairs (design in the 2026-11-27 reply).
+
+**Then:** the bisection from LeWM toward our setup (E50 item 3.2).
 
 **Waiting on:** the learner; the Modal account (not needed yet).

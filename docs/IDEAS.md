@@ -260,3 +260,23 @@ The point-mass worlds keep two frames. docs/ARCHITECTURE.md section 2; PLAYBOOK 
   exploring. Test as one change on the stuck cases; rule set before running.
 - **Uncertainty in the critic**: a critic that predicts a spread as well as a mean (e.g. an
   ensemble), so plans can be charged for uncertainty, as the mind charges for anxiety.
+
+## Edge feasibility: what planning with a LeWM-size model costs (estimate, 2026-11-27)
+- Measured: one LeWM plan (300 plans × 30 CEM rounds × 5 predictor calls) = 2.7 TFLOP; the M1 GPU
+  does it in 4 s (0.67 TFLOP/s achieved). Encoding one 224 px frame: 2.8 GFLOP.
+- Estimated (peak numbers from spec sheets, utilisation guessed at 20-40%; to MEASURE when the
+  Jetson arrives): Jetson Orin Nano Super (about 17 TFLOP/s fp16 tensor peak) about 0.4-0.8 s per
+  plan in fp16, about 2-3 s in fp32; a desktop RTX 4090 about 0.05-0.1 s.
+- Real-time needs: executing 25-move chunks (2.5 s) as LeWM does: fits the Orin now. Replanning at
+  10 Hz (0.1 s): needs about 10-20x less search (warm start + 5 rounds instead of 30, 100 samples
+  instead of 300), which is ordinary engineering, plus TensorRT / fp16.
+- What does NOT scale: plan cost multiplies samples × rounds × horizon × predictor size × tokens
+  per frame. A spatial latent (256 patch tokens per frame, as V-JEPA 2-AC; reported about 16 s per
+  action on a large GPU) or a 10x larger predictor puts sampling-based planning out of reach at the
+  edge. The levers are architectural, not hardware: compact latents (one or a few tokens, object
+  slots), an amortised policy (a learned actor proposing plans; the planner only when needed:
+  LeCun's mode 1 / mode 2), hierarchical planning (slow coarse plan, fast short local one), fewer
+  samples via gradient-based or learned proposal distributions.
+- For the test beds: reflexes (obstacle stop, servo tracking) stay in fast classical loops (100+
+  Hz); the world-model planner decides at 1-2 Hz (where to reach, which route, when to turn). Open:
+  whether compact latents suffice for cluttered real scenes with several objects.

@@ -307,27 +307,70 @@ Rendering: pygame at 512, resized to 224, the fixed green goal T drawn underneat
 - The owner answered issues until about April; most since May are unanswered; fixes sit in open
   community PRs.
 
-## 11. Where the 4 minutes of one evaluation go (measured on the M1, 2026-11-27)
-Pieces timed alone: one CEM round (`get_cost` on 300 plans) 132 ms, of which re-encoding the
-current and goal images is 51 ms (they are re-encoded in all 30 rounds, unchanged); one
-predictor pass on 300 sequences 34 ms; one move of all 50 worlds (physics + rendering) 73 ms.
-In order, for one seed:
-1. Setup: load the model, index the dataset, read its action/proprio/state columns (2.3 M
-   rows) to fit the normalisers, build 50 worlds.
-2. Pick 50 start rows (seeded). For each, read rows start..start+25: the start = row 0's STATE,
-   the goal = row 25's state (for the success test) AND row 25's stored IMAGE (the goal frame).
-   Nothing else from the episode is used; the stored actions in between are never used.
-3. Put each world into its start state. From now on frames are rendered live by the world.
-4. Move 0: every world needs a plan. Plans are made one world after another (solver batch 1);
-   inside one plan the 300 candidates run together on the GPU. One plan = 30 rounds x 132 ms =
-   about 4 s; 50 worlds = about 200 s. The worlds are frozen meanwhile (nothing moves until
-   all 50 have their action).
-5. Moves 0-24: each world executes its 25 planned moves, one per step, all 50 worlds stepped
-   together (73 ms per step). Success is checked after every move; a solved world stops.
-6. Move 25: only the unsolved worlds plan again (about 4 s each), then execute 25 more moves.
-7. Write one video per world and append the results.
-Total about 250 s: mostly step 4 (200 s), then step 6 (a few worlds x 4 s), then 50 x 73 ms of
-moves (4 s) and setup. Five seeds run one after another: about 21 min.
+## 11. Time units, one planning step, and where the 4 minutes go (rewritten 2026-11-27)
+
+### 11.1 Three time units (the source of most confusion)
+| unit | symbol | what it is | real time |
+|---|---|---|---|
+| physics tick | | one pymunk step of 0.01 s | 0.01 s |
+| **move** | k | one environment step: one action a_k ∈ R² (relative move / 100), held for 10 ticks; one frame o_k after it | 0.1 s |
+| **block** | b | 5 consecutive moves (frameskip 5): moves 5b ... 5b+4 | 0.5 s |
+
+- Action block: A_b = (a_{5b}, a_{5b+1}, ..., a_{5b+4}) ∈ R^10 (5 moves × 2 numbers).
+- Latent: z_b = E(o_{5b}) ∈ R^192: one latent per block, from every 5th frame.
+- **The predictor works in blocks.** One call: ẑ_{b+1} = f(z_{b−2}, z_{b−1}, z_b ; A_{b−2}, A_{b−1}, A_b).
+  Between its newest input z_b and its output ẑ_{b+1} lie exactly 5 moves, A_b (10 numbers).
+  The two older latents come paired with their own blocks, so the window holds at most
+  3 latents and 3 blocks = 15 moves = 30 action numbers (1.5 s of history).
+- **Why 3:** `history_size: 3` in the config, a chosen setting (DINO-WM uses 3 for Push-T too), not
+  derived from anything. The predictor's learned position vectors have length 3, so 3 is also a
+  hard limit of the trained model. Three latents 0.5 s apart let it infer the speed and its change.
+  Never ablated by us.
+
+### 11.2 One training sample
+20 consecutive moves k = 0..19 → frames o_0, o_5, o_10, o_15 → z_0, z_1, z_2, z_3; blocks A_0..A_3.
+One pass of the causal predictor on (z_0, z_1, z_2; A_0, A_1, A_2) gives three outputs:
+ẑ_1 (from z_0, A_0), ẑ_2 (from z_0..z_1, A_0..A_1), ẑ_3 (from z_0..z_2, A_0..A_2); loss against z_1, z_2, z_3.
+
+### 11.3 One plan (made at move k₀; z_0 = E(o_{k₀}), z_g = E(goal image))
+A plan is 5 blocks P = (A_0, ..., A_4): 25 moves, 50 numbers. Imagining one plan = 5 calls:
+
+| call | latents in the window | blocks in the window | output | moves ahead of k₀ |
+|---|---|---|---|---|
+| 1 | z_0 | A_0 | ẑ_1 | 5 |
+| 2 | z_0, ẑ_1 | A_0, A_1 | ẑ_2 | 10 |
+| 3 | z_0, ẑ_1, ẑ_2 | A_0..A_2 | ẑ_3 | 15 |
+| 4 | ẑ_1, ẑ_2, ẑ_3 | A_1..A_3 | ẑ_4 | 20 |
+| 5 | ẑ_2, ẑ_3, ẑ_4 | A_2..A_4 | ẑ_5 | 25 |
+
+- Only ONE real frame enters (planning history = 1); the window fills with its own predictions.
+- Cost(P) = ‖ẑ_5 − z_g‖² (192 numbers). The goal image is from 25 moves after the start, so
+  ẑ_5 and z_g refer to the same moment.
+- CEM: 300 plans per round × 30 rounds = 9,000 imagined plans = 45,000 predictor calls.
+- The best plan's 25 moves are all executed (moves k₀ .. k₀+24), then a new plan is made.
+
+### 11.4 One evaluation (one seed), in order, with measured times (M1 GPU)
+Measured alone: one CEM round (300 plans) 132 ms, of which 51 ms re-encode the same two images
+(done in all 30 rounds); one move of all 50 worlds (physics + render) 73 ms.
+1. Setup: load the model; read the dataset's action/proprio/state columns (2.3 M rows) to fit
+   the normalisers; build 50 worlds.
+2. Pick 50 start rows. Per task, rows s..s+25 are read: start = state at s; goal = state at s+25
+   (success test) and the STORED image at s+25 (goal picture). The stored actions are unused.
+3. Set each world to its start state; from here frames are rendered live.
+4. Move 0: plan for world 1, then world 2, ... world 50 (each 30 × 132 ms ≈ 4 s; ≈ 200 s in all).
+   Nothing moves meanwhile.
+5. Moves 0-24: all 50 worlds step together, one move per step (25 × 73 ms ≈ 2 s). Success is
+   checked after every move; a solved world stops.
+6. Move 25: unsolved worlds plan again (≈ 4 s each); moves 25-49 (≈ 2 s).
+7. Write videos and results. Total ≈ 250 s per seed; 5 seeds one after another ≈ 21 min.
+
+### 11.5 Arithmetic (counted with PyTorch's FLOP counter)
+- Encoding one image: 2.8 GFLOP. One CEM round: 89 GFLOP (84 of it the predictor).
+- **One plan: 2.7 TFLOP** (2.5 without the redundant re-encoding). The M1 does it in 4 s:
+  about 0.67 TFLOP/s achieved.
+- Cost of a plan ∝ samples × rounds × calls per plan × predictor size × tokens per call:
+  300 × 30 × 5 × 10.8 M weights × ≤ 3 tokens. The single token per frame (a global vector) is
+  what keeps this small.
 
 ## 12. Not checked yet
 - The warm-up and cosine lengths (library defaults).
