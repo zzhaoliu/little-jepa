@@ -61,6 +61,11 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
 14. **Check that an intervention changed what it targets before reading its result.** *Why:* the
     "turning" explorer did not make the T turn more (3.7 vs 3.5 degrees per moved step), so it
     tested nothing about rotation (E49). *How:* the coverage report on the new data first.
+15a. **A held-out comparison must differ ONLY in being held out.** Same preprocessing (decoder,
+    resizing), same normalisation statistics (the training data's), same protocol. *Why:*
+    converting DINO-WM's videos with another decoder moved LeWM's latents by a quarter of one
+    move's change, and their eval.py fits its action normaliser on whatever it evaluates (E50
+    part 3). *How:* a control set of SEEN episodes through the same pipeline.
 15. **Every diagnosis needs a control.** *Why:* E14 concluded "the predictor fails at the wall"
     without comparing with open space; E15 withdrew it.
 16. **Test where the failure happens, including who picks the inputs.** A check under easier

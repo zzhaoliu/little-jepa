@@ -287,4 +287,25 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
     > objective details), which is what the bisection (E50 item 3.2) looks for. Next: the learner's
     > choice of a held-out evaluation and the bisection order.
 
+    5c. **Part 3, prepared (2026-11-28), not run: a held-out evaluation** (the learner: an
+    evaluation on training episodes is not trustworthy).
+    - Source: DINO-WM's `pusht_noise` (osf.io, 2.79 GB, checksum verified). Its train split IS
+      LeWM's training set (18,685 episodes, same order, identical first states); its val split has
+      21 episodes (76-167 moves), none in LeWM's data (no val start state matches any of LeWM's
+      2.3 M rows; nearest 4-20 u). Not twins either: each val episode's T path differs from its
+      nearest training episode by 15-51 u on average (median about 25; a random pair: about 100);
+      the success line is 20 u. Origin: human demonstrations (Diffusion Policy) replayed with noise.
+    - Conversion (`experiments/push_t/dinowm_to_h5.py`), checked on train episodes 0-1 against
+      LeWM's rows: actions exact, states within 1.5e-5, pixels differ by 0.28 / 255 (another video
+      decoder), which moves latents by a median 0.40, about a quarter of one move's change (1.49).
+      Hence a CONTROL: 21 random training episodes through the same converter, so seen vs unseen
+      is the only difference. Action normalisers from the training data in both (local eval.py
+      change, le-wm LOCAL-CHANGES.md).
+    - **Proposed rule (for the learner to set before running):** the same 5 seeds (42, 1234,
+      3072, 7, 99) x 50 tasks on val and on the control. One run varies +-5-6 points, so a 5-seed
+      mean +-2.5 and a difference of two means about +-3.5. Val mean >= control mean - 7: no sign
+      that the training-set score is inflated. Val mean < control mean - 10: inflated. In
+      between: 5 more seeds each. Caveat: 21 episodes only; tasks from one episode are
+      correlated. About 40 min.
+
 8.  (when finished)

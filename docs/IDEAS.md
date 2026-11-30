@@ -280,3 +280,44 @@ The point-mass worlds keep two frames. docs/ARCHITECTURE.md section 2; PLAYBOOK 
 - For the test beds: reflexes (obstacle stop, servo tracking) stay in fast classical loops (100+
   Hz); the world-model planner decides at 1-2 Hz (where to reach, which route, when to turn). Open:
   whether compact latents suffice for cluttered real scenes with several objects.
+
+## Hierarchy, mode 1 / mode 2, and the embodiment ladder (learner + Claude, 2026-11-28)
+- **Hierarchy lowers planning cost** (the learner's question). Flat: one search over the whole
+  horizon; its dimension grows with the horizon (LeWM: 25 moves = 50 numbers; 100 moves = 200),
+  and sampling search needs far more samples as the dimension grows, so long flat plans are both
+  expensive and unreliable. Hierarchical: the top level searches a few coarse steps in a small
+  latent (e.g. 4 subgoals); each lower level only searches up to its next subgoal (short, like
+  LeWM's 25 moves). Every search stays small; the top replans rarely, the bottom often but short.
+  Evidence: H-JEPA README (arXiv 2610.06805): Visual AntMaze 73.3% vs 18.0% for flat LeWM "with
+  a fraction of planner compute". Costs move elsewhere: training several levels, and the top
+  level's predictor must be right at its coarse time scale. Code: `~/Projects/H-JEPA` (the
+  learner's fork).
+- **Mode 1 / mode 2 interaction** (the learner's design): mode 2 (planning) runs the abstract
+  levels; the low levels run mode 1 (a learned policy proposing actions directly); a spike of
+  surprise (encoder's z_t vs the predicted ẑ_t, error above a threshold) hands low-level control
+  to mode 2 (short, local horizon) until it can be returned; the lowest layer is classic control
+  (PID, IK). Claude's additions:
+  1. Two different alarms: world surprise (the world did not do what was predicted: the MODEL is
+     wrong here) vs policy doubt (the world is as predicted but mode 1's proposal is poor). The
+     second is cheap to check continuously: imagine mode 1's proposal once with the world model
+     and score it (1 rollout instead of 45,000); escalate if the score is bad.
+  2. Hand back with hysteresis (enter above one threshold, leave below a lower one for N steps),
+     or when mode 2's plan and mode 1's proposal agree, so control does not flap.
+  3. Every mode-2 episode becomes training data for mode 1 (distillation, DAgger-style): practice
+     makes skills automatic, and mode 2 is needed less over time. Ties to open question 7 (BOARD).
+  4. Thresholds in meaningful units: surprise divided by the typical error at that kind of state.
+  5. A reflex/safety layer stays always on and can veto (obstacle stop), never waiting on mode 2.
+- **Embodiment ladder** (a table the learner found: 1 end-effector waypoints + IK + PID; 2 joint
+  targets + stiffness via PD; 3 raw torques at 500-1,000 Hz). Notes:
+  1. Stage 1's "same model drives any body" is overstated: reach, speed and what contact a body
+     can make differ, so plans need the body's limits even if the interface is shared.
+  2. Stage 2 is where the SO-101 naturally sits (its servos take position targets) and matches
+     the variable-stiffness idea (docs/worlds/PUSH-T.md 6b).
+  3. Stage 3: the learner's latency point is right. A kHz loop can only be a small fast network
+     next to the motor (trained in simulation), never the world model. Most learned legged
+     controllers actually output joint targets at about 50 Hz to a kHz PD loop, not raw torques.
+     Raw torque also needs different hardware: the SO-101's serial-bus servos run in position
+     mode; torque control needs e.g. brushless motors with field-oriented-control drivers.
+  4. The three stages are the hierarchy's levels at their own time scales: generalisation lives
+     at the top (slow, abstract), body performance at the bottom (fast, specific). So the ladder
+     is less a choice between stages than a stack of them.

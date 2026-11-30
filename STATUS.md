@@ -22,11 +22,12 @@ Running as E50, the time-boxed dead-end check (docs/experiments/PUSH-T.md).
   own validation split (to check: does it exist, its size), or our own held-out start/goal pairs
   made in their world.
 
-**Held-out evaluation, option (a) (chosen 2026-11-27):** DINO-WM's Push-T data has separate
-`train/` and `val/` folders and DINO-WM plans on `val` (their code). It is one file,
-`pusht_noise.zip`, 2.79 GB on osf.io. Waiting on the learner's OK to download; then check whether
-LeWM's 18,685 training episodes include the val episodes, and evaluate on those not included.
-Fallback (b): our own start/goal pairs (design in the 2026-11-27 reply).
+**Held-out evaluation (E50 part 3), prepared overnight 2026-11-28, not run:** DINO-WM's train
+split is LeWM's training set exactly; its 21 val episodes are unseen and not near-copies. Converted
+to LeWM's format with a control set (21 seen episodes, same converter); eval.py fixed to use the
+training data's normalisers (le-wm LOCAL-CHANGES.md). Pipeline smoke-tested. **Waiting on the
+learner to set the rule** (proposal in E50 5c: val within 7 points of the control = not inflated;
+worse by more than 10 = inflated), then about 40 min of runs.
 
 **Then:** the bisection from LeWM toward our setup (E50 item 3.2).
 
