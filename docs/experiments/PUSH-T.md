@@ -308,4 +308,25 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
       between: 5 more seeds each. Caveat: 21 episodes only; tasks from one episode are
       correlated. About 40 min.
 
+    **Update 2026-11-30 (corrections to parts 1-3, Claude's errors):**
+    - The 18,685 episodes are 185 demonstrations x 101 replays (consecutive blocks of 101 share
+      length and first state); val's 21 episodes fit 206 - 185 = 21 other demonstrations. So part
+      2's split BY EPISODE leaked: test episodes were replays of fitted demonstrations.
+      Rerun split by demonstration (`lewm_angle_probe_by_demo.py`), linear angle R^2:
+      z 0.875 on 37 demos unseen by the probe, 0.890 on val (unseen by encoder too); CLS 0.940,
+      0.949; MLP on z 0.918, 0.932 (val median error 2.8 deg); random weights about 0. By the rule
+      (linear >= 0.9; the rule did not name the feature) z narrowly FAILS, CLS passes. The
+      substance stands: the angle is in the latent, on unseen demonstrations too.
+    - Part 1: the seed changes BOTH the 50 tasks and the planner's noise (eval.py:123, cem.yaml).
+      Issue #82 does not say CUDA and its checkpoint is named `pusht/lewm-default`, maybe not
+      the released one: "same model, CUDA" was an assumption, so it is weak support for "reproduced".
+      88 (June) vs 92 (now) at seed 42 was blamed on MPS without a test; pymunk, gymnasium and
+      OpenCV versions also differ. The 5 runs overwrote June's 50 videos (text results intact).
+    - Part 3: ffmpeg and OpenCV give the SAME gap to LeWM's stored frames, so "another decoder" is not
+      shown; cause unknown. Gap 0.40 vs 1.49 / 6.78 / 17.28 for frames 1 / 5 / 25 moves apart, and
+      vs 0.66 for the live render the second plan already uses (upper bound: setting a state also
+      ticks physics once). The first plan uses the STORED frame, not a live one. Measured on one
+      episode. The rule's +-3.5 ignores clustering in 21 demonstrations. The 2-task smoke test was
+      a run on held-out tasks (2 of 2), though Claude had said none would be run.
+
 8.  (when finished)

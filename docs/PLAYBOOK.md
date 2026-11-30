@@ -66,6 +66,9 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
     converting DINO-WM's videos with another decoder moved LeWM's latents by a quarter of one
     move's change, and their eval.py fits its action normaliser on whatever it evaluates (E50
     part 3). *How:* a control set of SEEN episodes through the same pipeline.
+15b. **Find the independent unit before splitting or counting.** *Why:* E50 part 2 split LeWM's
+    "episodes" at random, but they are 185 demonstrations x 101 replays, so the test set was
+    leaked; R^2 fell 0.914 -> 0.875. *How:* count distinct start states and lengths first.
 15. **Every diagnosis needs a control.** *Why:* E14 concluded "the predictor fails at the wall"
     without comparing with open space; E15 withdrew it.
 16. **Test where the failure happens, including who picks the inputs.** A check under easier

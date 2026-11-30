@@ -11,8 +11,9 @@ Running as E50, the time-boxed dead-end check (docs/experiments/PUSH-T.md).
 - Part 1: LeWM reproduced on the M1 from the released model (fresh official clone
   `~/Projects/le-wm`, branch `mac-local`, changes and why in its LOCAL-CHANGES.md): **87.6%**
   over 5 seeds (82-92), about 4 min per seed (timeline: docs/explainers/LEWM.md section 11).
-- Part 2: its latent **does** encode the T angle (linear probe on z: R^2 0.914; on CLS 0.961;
-  random weights 0.11). So the method can learn it; the gap is in our setup.
+- Part 2, corrected 2026-11-30 (first split leaked): split by demonstration, the linear angle
+  R^2 is 0.875 on z (0.890 on 21 unseen demos), 0.940-0.949 on CLS, about 0 for random weights.
+  The angle is encoded; z narrowly misses the 0.9 line. See E50's update for all corrections.
 
 **Open points raised by the learner (2026-11-27):**
 
@@ -28,6 +29,9 @@ to LeWM's format with a control set (21 seen episodes, same converter); eval.py 
 training data's normalisers (le-wm LOCAL-CHANGES.md). Pipeline smoke-tested. **Waiting on the
 learner to set the rule** (proposal in E50 5c: val within 7 points of the control = not inflated;
 worse by more than 10 = inflated), then about 40 min of runs.
+
+**Before running it:** the rule needs revising (E50 update: the seed changes the tasks; 21
+demonstrations are the independent units).
 
 **Then:** the bisection from LeWM toward our setup (E50 item 3.2).
 
