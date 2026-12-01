@@ -329,4 +329,55 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
       episode. The rule's +-3.5 ignores clustering in 21 demonstrations. The 2-task smoke test was
       a run on held-out tasks (2 of 2), though Claude had said none would be run.
 
+    **Part 3, rule set before running (2026-11-30; learner: go ahead):**
+    - Two sets, 21 demonstrations each: val (unseen) and control (seen), same converter. 10 fixed
+      tasks per demonstration (evenly spaced starts, goal 25 moves later): 210 + 210. LeWM's
+      planner and success test unchanged; 3 planner seeds on identical tasks. Training-set action
+      statistics. Script `experiments/push_t/lewm_heldout_eval.py`.
+    - Gap = control - val success; 95% interval by resampling whole demonstrations (10,000 draws).
+      Inflated: interval entirely above 0. Not inflated: entirely below 10 points. Both: real but
+      small. Otherwise: inconclusive. Report task difficulty (T shift, turn) of both sets.
+    - Checks first: parity with eval.py's stored seed-42 successes; replaying the recorded moves.
+    - The comparison is with our own control, not the paper's 96%.
+    **Update 2026-11-30:** item 3.1's target was "their reported success within a few points". 87.6%
+    vs 96% is 8.4 short, so part 1 did NOT meet it; Claude had swapped in issue #82's 88 as the target.
+    Part 1's "reproduced" is withdrawn: it RUNS and plans well, below the paper's figure, cause unknown.
+
+    **Part 3, checks and rule addition (2026-11-30, before any score existed):** parity exact (seed 42:
+    92%, the same 50 outcomes as eval.py's stored run, and identical when run twice, so MPS is
+    repeatable here; June's 88% differs on 2 tasks, so the "MPS not bit-identical" explanation is
+    refuted; other library versions are the likely but untested cause). Recorded moves reach
+    100% of the goals in both sets. But the control is EASIER (T shift median 17 vs 25 u, turn 7 vs
+    12 deg, T still in 35 vs 26%). Addition: also the gap with the control reweighted to val's mix
+    of three strata (T shift < 5, 5-40, > 40 u); if raw and matched verdicts differ: inconclusive.
+
+    **Part 3, result (2026-11-30, 1,260 episodes, rule above): INCONCLUSIVE.**
+    | set | seed 0 | seed 1 | seed 2 | mean | same outcome in all 3 seeds |
+    |---|---|---|---|---|---|
+    | val (unseen demos) | 79.5 | 79.5 | 86.7 | 81.9 | 80% of tasks |
+    | control (seen demos) | 88.1 | 88.6 | 87.6 | 88.1 | 87% of tasks |
+    - Gap control - val: raw 6.2 points, 95% interval -0.3 to 13.2; difficulty-matched 5.9, -1.0 to
+      13.1. Both verdicts: inconclusive. Not shown: inflated (interval reaches 0); also not shown:
+      not inflated (interval passes 10). A large gap (above about 13) is unlikely.
+    - By T shift < 5 / 5-40 / > 40 u: val 78 / 84 / 82, control 91 / 89 / 83 (n 55/93/62, 73/80/57).
+      So matching on T shift does not remove the gap. (Post hoc; turn not matched.)
+    - Post hoc, not used for the verdict: one val demo is 50%, its spread across demos 14 points (control 8);
+      the gap per planner seed is 8.6, 9.0, 1.0.
+    - Why more of the same cannot settle it: half-width now about 7; with 9 planner seeds about 6.8; with 80
+      tasks per val demo and 100 control demos about 4.8 (estimates from this run's variance, and
+      noisy). The bar was set (0 and 10) without computing this; with a half-width of 7, any observed gap
+      between about 3 and 7 was inconclusive by construction. Claude's omission.
+    - The control's 88.1% agrees with part 1's 87.6% on other tasks, so the seen-data score is stable here.
+      It says nothing about the paper's 96%: cause of that gap still unknown.
+    - Meaning for us: LeWM plans at about 82% on unseen demonstrations with the same planner, so it is
+      no dead end; whether a part of the 88 is memorised is open.
+
+    **Check of the data itself (2026-11-30):** DINO-WM's train split = LeWM's training file on ALL 2,336,736
+    rows (actions within 6e-8, states and velocities within 3e-5; images compared on episodes 0-1 only).
+    Action mean/std: LeWM's training data (-0.0078, 0.0069)/(0.2085, 0.2068); DINO-WM hard-coded
+    (-0.0087, 0.0068)/(0.2019, 0.2002), origin unknown; val's own (-0.0168, 0.0062)/(0.2063, 0.2073). LeWM's
+    eval computes them over the whole file it evaluates (default = the training file, so its numbers are
+    right); not saved with the weights. The effect of using val's would be about 1 u per move: small, and
+    Claude had overstated it. Our run used the training ones.
+
 8.  (when finished)

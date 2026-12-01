@@ -120,8 +120,15 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
   R^2 0.914 (CLS 0.961; MLP 1.9 deg median error) on held-out episodes; random weights 0.11
   (E50 part 2). So a JEPA + SIGReg CAN learn it: the gap is in our setup. Caveat: frames from
   its training episodes. — settled
+- **Correction 2026-11-30 to the next line:** 87.6% is 8.4 points under the paper's 96%, so E50's own
+  target (within a few points) was missed: it runs and plans well, but is NOT reproduced.
 - **LeWM's released Push-T model reproduces on the M1**: 87.6% (5 seeds: 82-92), their code and
   protocol, 4 min per 50 tasks (E50 part 1). So a working reference runs locally. — settled
+- **LeWM on unseen demonstrations: 81.9% vs 88.1% on seen ones; gap 6.2 points, 95% interval -0.3 to
+  13.2 = inconclusive** (21 + 21 demos, 3 seeds, E50 part 3). It plans on unseen data; whether the seen score is
+  inflated is undecided, and more tasks would not settle it cheaply. — open
+- **LeWM's and DINO-WM's Push-T training data are the same rows** (all 2,336,736 checked; images only on
+  2 episodes); 185 demonstrations x 101 replays (E50). — settled
 - **Our planning evaluation is not exactly LeWM's** (found reading their code, 2026-11-25,
   docs/explainers/LEWM.md): they execute all 25 planned moves before replanning (2 plans per
   episode; we execute 5) and draw tasks from their TRAINING episodes (we use held-out
