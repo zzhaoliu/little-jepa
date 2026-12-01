@@ -19,6 +19,13 @@ Running as E50, the time-boxed dead-end check (docs/experiments/PUSH-T.md).
   95% interval -0.3 to 13.2: **inconclusive** (difficulty-matched 5.9, same verdict). It plans on
   unseen data, so it is no dead end; more of the same runs would not settle the inflation question.
 
+**Running: E51, why does LeWM fail?** (the learner's bottom-up order, docs/experiments/PUSH-T.md E51).
+- Step 1 done: all 1,260 runs recorded (out/e51_footprints). 18 outcomes differ from E50 part 3 (simulator start noise,
+  not the planner).
+- Step 2 done: probes (z reads the T angle to 2 deg, T position to 6-7 u, pusher to 11-13 u, medians), timing (300
+  simulated candidates about 2 s).
+- Next: step 3, module report cards, failures vs successes; thresholds set from successes of the seen set.
+
 **Then:** the bisection from LeWM toward our setup (E50 item 3.2).
 
-**Waiting on:** the learner (close part 3 or not; then the order of the bisection); the Modal account (not needed yet).
+**Waiting on:** the learner (review step 1-2, then step 3); the Modal account (not needed yet).

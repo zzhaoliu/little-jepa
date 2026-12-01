@@ -136,4 +136,5 @@ def summary():
         print(f'RES gap control - val, {nm}: {gaps(a, a)[j]:.1f} points, 95% interval {lo:.1f} to {hi:.1f} -> {" + ".join(v) or "inconclusive"}')
 
 
-{'check': check, 'run': run, 'summary': summary}[sys.argv[1] if len(sys.argv) > 1 else 'check']()
+if __name__ == '__main__':
+    {'check': check, 'run': run, 'summary': summary}[sys.argv[1] if len(sys.argv) > 1 else 'check']()

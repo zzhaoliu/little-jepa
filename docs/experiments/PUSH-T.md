@@ -381,3 +381,50 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
     Claude had overstated it. Our run used the training ones.
 
 8.  (when finished)
+
+## E51. Why does LeWM fail? Footprints of every module, on LeWM's released model (started 2026-12-01)
+
+1. **Question (the learner's):** LeWM reaches 88% on seen demonstrations and 82% on unseen ones, while
+   replaying the recorded moves reaches 100%. Which module causes the failures: encoder, predictor, cost,
+   planner, or the execution loop? Part 3 of E50 stays open until this is done.
+2. **Design (the learner's bottom-up order):** define each module's responsibility, record its footprint on every
+   run, compare failures with successes, then swap in a better part to prove the cause.
+   - Encoder: keeps the state (pusher xy, T xy, T angle). Reference: true state, probes fit on OTHER demonstrations.
+   - Predictor: its latent equals the encoding of what really happens. Reference: Enc(real frame) after each block;
+     also on candidates other than the executed plan (the executed one is biased: the planner picked it).
+   - Cost: orders end states by the remaining difficulty. Ideal: V*(s, g) = fewest moves to any state that succeeds.
+     Stand-in: simulate candidates, encode real end frames, compare the order with max(pos error / 20, angle error / 20 deg).
+   - Planner: finds the lowest J(A) = Cost(Pred(z, A), z_g) AS GIVEN; judged only inside the model (regret against the
+     lowest J found by any method; a large regret proves a miss, a small one proves nothing).
+   - Execution loop: replanning often enough; 25 moves are executed without feedback.
+   - Swaps: more search; simulator for the predictor; simulator + true-state cost; replanning more often.
+3. **Rules before looking:** thresholds for "good enough" come from SUCCESSFUL runs of the seen set (rule 17). Fixes are
+   designed on the seen set only; the 21 unseen demonstrations are looked at to explain, never tuned on, and a chosen
+   fix is tested on them once.
+4. **Run:** `experiments/push_t/lewm_record.py`, the same 1,260 runs as E50 part 3 with the same seeds and no extra
+   random numbers; the check is that every stored outcome is reproduced. Footprints: out/e51_footprints/.
+5. **Step 1, recording (2026-12-01):** 1,260 runs recorded (190 MB). The pre-set check (every stored outcome
+   reproduced) FAILED: 18 of 1,260 runs (1.4%) differ, 8 success -> fail and 10 fail -> success; means 82.1 (was
+   81.9) unseen, 88.3 (was 88.1) seen. Cause found (`lewm_repeat_check.py`, `lewm_physics_check.py`):
+   - Not the planner: in a chunk with 3 flips, plan 0 is bit-identical across two processes and the recorder
+     (70 of 70, all 30 rounds' costs, zhat). So neither GPU rounding nor the recorder; both of Claude's guesses were wrong.
+   - The simulator: `evaluate()` resets with seed None (a random start), then `_set_state` writes the
+     task's poses and ticks physics once. Something left over from the random start changes the result:
+     17-23 of 70 runs differ right after `_set_state` (up to 2 u in pose, sometimes spin and block speed), 4-10
+     end more than 1 u apart, 1 more than 5 u. With a fixed reset seed all 70 are identical (in the passes tried,
+     reset seeds 0-4). Which leftover quantity (cached contacts?) is not identified.
+   - So E50's "MPS is repeatable" (one repeat in one process) was too strong, and "library versions are the likely cause"
+     of June's 88 vs 92 is weakened: the same simulator leftover alone flips about 1 task in 70. Not tested on June.
+   - Consequence: the recorded runs are the reference from now on (each has its own measured outcome); the stored E50
+     outcomes are superseded for E51. Swaps must reset with a fixed seed, and a flip count must exceed the 1.4% noise.
+6. **Step 2, probes** (`lewm_probes.py`; fit on 164 other demonstrations, 16,568 stored frames). Median (90%) error:
+   MLP on z, live frames: seen demos angle 2.2 (9.0) deg, T position 6.8 (19.0) u, pusher 12.9 (36.9) u; unseen demos
+   2.3 (12.1), 6.0 (18.4), 10.5 (34.7). Linear: 4.4-5.4 deg, 10-14 u, 19-20 u. Stored and live frames give
+   about the same errors. Success needs a joint pusher + T position error under 20 u. All frames pooled: failures are
+   not yet compared with successes, so this names no cause. A probe error is an UPPER bound on what z lacks (the probe,
+   not z, may be the limit).
+   The 'stored' rows repeat each of 210 start frames three times (n = 630).
+7. **Step 2b, timing:** candidates regenerate exactly from stored mean, std and seed (relative cost difference 0).
+   Simulating 300 candidates x 25 moves takes about 2 s, rendering the end frames under 0.5 s. So simulated candidates are
+   cheap (encoding 300 frames adds about 0.84 TFLOP, not timed).
+8. (next: step 3, module report cards)

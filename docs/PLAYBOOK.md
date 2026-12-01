@@ -75,6 +75,10 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
     3 to 7 was inconclusive by construction; it came out at 6.2. *How:* estimate the spread across the
     independent units from a pilot or an earlier run; if the rule cannot decide, change the design
     or accept "inconclusive" beforehand.
+15d. **A determinism claim needs a fresh process, and the place of the FIRST difference.** *Why:* E50 called
+    the run repeatable after one repeat in one process; E51 found 1.4% flips, from the simulator's leftover start state,
+    not the planner (bit-identical). *How:* save intermediate products and compare stage by stage; the first stage that
+    differs is the cause.
 15. **Every diagnosis needs a control.** *Why:* E14 concluded "the predictor fails at the wall"
     without comparing with open space; E15 withdrew it.
 16. **Test where the failure happens, including who picks the inputs.** A check under easier
