@@ -102,6 +102,6 @@ knob has been checked with 5 seeds yet.
 | SIGReg weight λ | 1 | `WorldModel(lam=)` | **yes** (E47) | 0.1 collapses (3 dims), 10 loses the pusher |
 | SIGReg directions | 64 | `WorldModel(n_dirs=)` | never | LeWM: 1024 |
 | frameskip | 1 | `WorldModel(fs=)` | partly (E49) | 5: no angle |
-| data | 30k exploration moves, 50% pokes | `data/push_t.py` `explore` | partly (E47, E49) | 90% pokes, 5x data, turning pokes: no angle |
+| data | 30k exploration moves, 50% pokes | `data/push_t.py` `explore` | partly (E47, E49, E52) | 90% pokes, 5x data, turning pokes: no angle; LeWM's own frames (30k moves, `split_episodes`): no angle (E52) |
 | resolution | 64x64 RGB | `PushTWorld(res=)` | never | LeWM: 224 px ViT |
 | planner | CEM 300 x 30 rounds, top 30, horizon 25 moves, execute 5, budget 50 | `planning/cem.py` `cem_history`, `evaluation/push_t.py` | never | LeWM's protocol |

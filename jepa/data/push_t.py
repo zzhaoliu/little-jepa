@@ -128,6 +128,18 @@ def windows(data, batch_size, P=2, rng=None):
         yield (np.stack(frames).astype(np.float32) / 255.0, np.stack(moves).astype(np.float32) / MOVE_SCALE)
 
 
+def split_episodes(d):
+    """Flat episodes (E52: LeWM's data, variable length; out/cache/pusht/lewm_*.npz) -> a list of one-episode dicts that
+    windows() takes. d: frames uint8 (N, C, H, W), actions (N - E, 2) in world units, length (E,) frames per episode.
+    Episode i has length[i] frames and length[i] - 1 moves."""
+    out, f0, a0 = [], 0, 0
+    for n in np.asarray(d["length"]):
+        out.append(dict(frames=d["frames"][None, f0:f0 + n], actions=d["actions"][None, a0:a0 + n - 1]))
+        f0, a0 = f0 + n, a0 + n - 1
+    assert f0 == len(d["frames"]) and a0 == len(d["actions"])
+    return out
+
+
 def windows_fs(data, batch_size, fs=5, rng=None):
     """windows() with frameskip: frames o_{t-fs}, o_t, o_{t+fs} and moves as two blocks
     (a_{t-fs}..a_{t-1}), (a_t..a_{t+fs-1}), each block fs moves concatenated (2 fs numbers).

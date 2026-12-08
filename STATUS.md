@@ -1,4 +1,4 @@
-# Status (overwritten, never appended; last update 2026-11-30)
+# Status (overwritten, never appended; last update 2026-12-08)
 
 **World:** Push-T (world 3; docs/worlds/PUSH-T.md). Point mass and Two-Room are closed
 (docs/milestones/).
@@ -19,13 +19,11 @@ Running as E50, the time-boxed dead-end check (docs/experiments/PUSH-T.md).
   95% interval -0.3 to 13.2: **inconclusive** (difficulty-matched 5.9, same verdict). It plans on
   unseen data, so it is no dead end; more of the same runs would not settle the inflation question.
 
-**Running: E51, why does LeWM fail?** (the learner's bottom-up order, docs/experiments/PUSH-T.md E51).
-- Step 1 done: all 1,260 runs recorded (out/e51_footprints). 18 outcomes differ from E50 part 3 (simulator start noise,
-  not the planner).
-- Step 2 done: probes (z reads the T angle to 2 deg, T position to 6-7 u, pusher to 11-13 u, medians), timing (300
-  simulated candidates about 2 s).
-- Step 3 stage 0 done: failures are near misses; the predictor on planner-chosen moves (contact) is the suspect, encoder and
-  cost are not. Stage 1 (25 min) or the first swap: the learner's choice.
+**E51 paused (2026-12-08, the learner):** back to the main problem. Stage 0 results stand (E51 item 9).
+
+**E52 done (2026-12-08): the data is ruled out.** Our unchanged model on LeWM's frames: angle R^2 0.018 at 20k steps
+(guessing level), as on our data. Left of LeWM's recipe: architecture (ViT 224, transformer predictor) and training scale.
+Next: the learner's choice (E52 item 8). Option: speed up the training step (about 8% of the GPU used).
 
 **Then:** the bisection from LeWM toward our setup (E50 item 3.2).
 

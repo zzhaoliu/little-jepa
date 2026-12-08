@@ -127,6 +127,9 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
 - **LeWM on unseen demonstrations: 81.9% vs 88.1% on seen ones; gap 6.2 points, 95% interval -0.3 to
   13.2 = inconclusive** (21 + 21 demos, 3 seeds, E50 part 3). It plans on unseen data; whether the seen score is
   inflated is undecided, and more tasks would not settle it cheaply. — open
+- **The training data is not why our latent lacks the T angle**: our unchanged model on LeWM's frames (expert motion,
+  their rendering with the green goal T, 30k moves) reaches angle R^2 0.018 at 20k steps (guessing level), like our own data
+  (-0.02) (E52). Our data even turns the T more (136 vs 40 deg per 50 moves). — settled (one seed, this scale)
 - **LeWM's failures: the planner imagines reaching the goal equally well in failed and successful runs (sqrt J 1.4 vs 1.3);
   reality differs (latent error 9.0 vs 3.4 at block 5), and not on the recorded moves of the same tasks (2.5 in both)**.
   Suspect: the predictor on planner-chosen moves, above all during contact; encoder and cost are not flagged. Not

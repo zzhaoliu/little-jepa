@@ -474,3 +474,46 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
      farther from the goal than it started.
    - Verdict under the rule: suspects = predictor and execution gap (one thing seen twice), in plan 1.
 10. (next swap: the learner's choice)
+
+**E51 paused 2026-12-08 by the learner** (back to the main problem: the missing T angle in OUR encoder). Stage 0 stands.
+
+## E52. Is the training DATA why our Push-T latent does not encode the T's angle? (2026-12-08; run with the learner's OK, option A)
+
+1. **Hypothesis (the learner's):** the cause is the data. **Test:** train OUR WorldModel unchanged (bring-up settings: encoder
+   width 16, D 16, history-2 predictor, lam 1, lr 3e-4, frameskip 1, 64x64 RGB, batch 256, seed 0) on LeWM's Push-T training
+   frames instead of our explore() data. One seed, no planning evaluation.
+2. **Rule (the learner's, fixed before running):** linear probe of the angle (cos, sin; R^2 = mean of the two), split by
+   demonstration, held-out R^2 every 2k steps. "Data implicated": R^2 >= 0.5 by 10k steps (stop there). "Data ruled out":
+   R^2 < 0.2 at 20k steps (stop there). In between: report and wait. Compare with our baseline at the same steps.
+3. **Baseline curve:** none exists at these settings. The bring-up run (E47) probed with an MLP every 5k steps (angle R^2
+   -0.4 to -0.5), and a linear probe only at 30k (cos -0.05, sin -0.03); only the 30k checkpoint is saved. So the baseline must
+   be rerun with the same probe (seed 0, same code path).
+4. **Data** (`experiments/push_t/lewm_data_convert.py`, run with LeWM's environment; LeWM's repo untouched): 246 random training
+   episodes (seed 0) from 136 demonstrations, 30,011 moves (ours: 30,000), 224 -> 64 px by area averaging. Probe test set: DINO-WM's
+   21 val demonstrations (unseen by the model and the probe).
+5. **Look before training** (`experiments/push_t/e52_look.py`, out/e52/): same physics and conventions (our renderer on LeWM's states
+   matches positions and angles), but LeWM's frames also show the green goal T (fixed pose, every frame) and a grey right edge.
+   Angle: ours is uniform over 360 deg; LeWM's peaks at 40-50 deg (22% of frames in one 10-deg bin: demonstrations end at the goal
+   angle, 45 deg). Turning: ours turns MORE (angle changes > 1 deg in 41% of steps vs 25%; 136 vs 40 deg per 50 moves; median change
+   when turning 3.3 vs 1.7 deg). Moves: LeWM's are smaller (median 21 vs 63 u).
+6. **Baseline reused, not rerun (the learner: get the signal at the lowest cost):** E52's probe on the saved bring-up
+   checkpoints (our data): 3k steps R^2 -0.021 (median error 93 deg), 30k steps -0.020 (95 deg); E47's MLP probe: none at
+   5k-30k. Flat at zero, so a rerun would not change the comparison (saved about 50 min).
+7. **Result (2026-12-08; `experiments/push_t/e52_data.py train`; 3,242 s = 54 min; 0.16-0.17 s per step):**
+   | step | 2k | 4k | 6k | 8k | 10k | 12k | 14k | 16k | 18k | 20k |
+   |---|---|---|---|---|---|---|---|---|---|---|
+   | LeWM's data: angle R^2 | 0.009 | -0.015 | -0.003 | -0.009 | 0.016 | 0.037 | 0.036 | 0.009 | 0.010 | 0.018 |
+   | LeWM's data: median error (deg) | 21 | 19 | 17 | 17 | 14 | 15 | 16 | 17 | 19 | 18 |
+   | our data (baseline): R^2 | -0.021 at 3k | | | | | | | | | -0.020 at 30k |
+   **Verdict under the rule: DATA RULED OUT** (R^2 0.018 < 0.2 at 20k). Prediction loss fell normally (mse 0.0022 -> 0.0009).
+   - The 14-21 deg errors are NOT information: guessing the mean angle on LeWM's val frames gives 15 deg (52% of them lie
+     within 20 deg of the goal angle). Post hoc (`e52_check.py`): the same model, probe fitted and tested on our frames (angles
+     spread over 360 deg): R^2 -0.015, median error 91 deg (guessing: 81).
+   - So neither LeWM's motion nor its rendering (green goal T, border) makes OUR model encode the angle, at 30k moves and
+     20k steps. Not tested: LeWM's full amount (2.3M frames; but 5x our own data did nothing, E49).
+   - The confound (motion + rendering changed together) does not matter for a negative result: both parts are cleared.
+8. **What is left of LeWM's recipe:** the architecture (ViT 224 px encoder, transformer predictor with AdaLN, history 3,
+   frameskip 5 together), the training scale (about 140k steps x batch 128 x 4 frames), and LeWM's loss details. Next step: the
+   learner's choice.
+9. **Speed (measured during the run):** 34 GFLOP per step (encoder 33.8), data loading 0.021 s of 0.17 s, so about 0.2
+   TFLOP/s, about 8% of the M1 GPU's peak; LeWM's planning reached 0.7 TFLOP/s. A 2-3x faster step looks possible (not tested).

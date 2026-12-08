@@ -83,6 +83,9 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
     with equal low imagined cost, failing forces it; and a 90th-percentile threshold on a measure that is 0 for 98% of
     successes is 0. *How:* ask what value the flag must take if the module were innocent; add a same-task reference (recorded
     moves) whose outcome did not select it.
+15f. **Report an error next to the error of a constant guess on the same test set.** *Why:* E52's model had a median angle
+    error of 18 deg on LeWM's frames, which looked like information; guessing the mean gave 15 deg there (angles cluster at
+    the goal), and R^2 was 0.02. *How:* print both; prefer R^2 or a skill score when test sets differ.
 15. **Every diagnosis needs a control.** *Why:* E14 concluded "the predictor fails at the wall"
     without comparing with open space; E15 withdrew it.
 16. **Test where the failure happens, including who picks the inputs.** A check under easier
