@@ -134,7 +134,9 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
   statistic by the batch size, so weight 0.09 at batch 128 acts like our lam about 12 (E48's lam 0.1 was ~120x weaker).
   E48's model with LeWM's SIGReg: angle R^2 0.36 at 20k steps and still rising (controls about 0), z uses 72 of 192 dims
   (LeWM 61, E48 5.5); pusher R^2 drops to 0.77 (E53 item 7). Continued to 40k: angle R^2 0.657 (median error 17 deg, constant
-  guess 81), still rising slowly; pusher 0.74 (E53 item 8). — supported (one seed); open: the pusher cost, the rest of the gap to 0.875
+  guess 81), still rising slowly. Same-probe check: pusher MLP R^2 0.99 -> 0.86 vs E48, T position 0.88 -> 0.96, angle MLP
+  0.85 (E53 item 9). Planning still fails: 0% success, T only 6% (E53 item 9). — supported (one seed); open: the pusher cost,
+  the rest of the gap to 0.875, why planning does not improve
 - **LeWM's failures: the planner imagines reaching the goal equally well in failed and successful runs (sqrt J 1.4 vs 1.3);
   reality differs (latent error 9.0 vs 3.4 at block 5), and not on the recorded moves of the same tasks (2.5 in both)**.
   Suspect: the predictor on planner-chosen moves, above all during contact; encoder and cost are not flagged. Not

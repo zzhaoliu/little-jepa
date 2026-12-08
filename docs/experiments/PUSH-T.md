@@ -600,3 +600,23 @@ made it slower (0.22 s), so it was not used.
      (about +0.02 per 2k). LeWM's released z: 0.875 (more steps, its encoder and predictor).
    - **The cost stays:** pusher R^2 settled at 0.73-0.74 (E48 0.99). LeWM keeps both; what protects the pusher there is open.
    - Limits: one seed; strength and batch changed together; not planned with.
+9. **Same-probe check and planning (2026-12-08; the learner questioned the pusher comparison).**
+   - **The pusher numbers in items 7-8 compared different probes**: E48's 0.99 was an MLP probe, items 7-8 a linear one.
+     All four saved encoders on both probes (fit every 5th training frame, test the 400 held-out trajectories;
+     `jepa/tools/diagnostics.state_probe`, MLP 2 x 256, 2k steps):
+
+     | model | pusher x/y MLP | pusher x/y linear | T x/y MLP | T x/y linear | cos/sin MLP | cos/sin linear |
+     | ----- | -------------- | ----------------- | --------- | ------------ | ----------- | -------------- |
+     | bring-up 30k (D 16, lam 1) | 0.98/0.99 | 0.21/0.22 | 0.85/0.87 | -0.12/-0.02 | -0.27/-0.44 | -0.03/-0.02 |
+     | E48 10k (D 192, lam 0.1)   | 0.99/0.99 | 1.00/1.00 | 0.88/0.88 | 0.90/0.89 | -0.21/-0.32 | -0.13/-0.11 |
+     | E53 20k                    | 0.89/0.87 | 0.79/0.75 | 0.95/0.95 | 0.89/0.89 | 0.74/0.73 | 0.41/0.32 |
+     | E53 40k                    | 0.87/0.84 | 0.74/0.73 | **0.96/0.96** | 0.90/0.90 | **0.86/0.84** | 0.66/0.65 |
+
+     - Against its control (E48) on the same probe the pusher does drop: MLP 0.99 -> 0.86, linear 1.00 -> 0.74. Smaller on
+       the MLP probe than items 7-8 implied. The T position improves (MLP 0.88 -> 0.96).
+     - Inside this run the pusher does not rise with the angle: MLP 0.88 (20k) -> 0.86 (40k); linear peaked 0.84 at 10k.
+     - Linear vs MLP differ a lot for the bring-up (0.21 vs 0.98): a linear probe alone can call present information absent.
+   - **Planning** (`pusht_eval.py`, the same 50 tasks, LeWM's protocol, 69 s): success 0% (latched and end); T only 6% latched,
+     4% at the end; final T distance 81 u, final angle error 40 deg. E48: 0%, T only 12%, 76 u, 26 deg. Bring-up: 2%, 16%.
+     **The angle in the latent did not make planning work.** Not separated yet: the predictor (E47: an MLP learns contact
+     slowly even from true states; E51: LeWM's failures point at its predictor), the pusher loss, or the cost.
