@@ -620,3 +620,40 @@ made it slower (0.22 s), so it was not used.
      4% at the end; final T distance 81 u, final angle error 40 deg. E48: 0%, T only 12%, 76 u, 26 deg. Bring-up: 2%, 16%.
      **The angle in the latent did not make planning work.** Not separated yet: the predictor (E47: an MLP learns contact
      slowly even from true states; E51: LeWM's failures point at its predictor), the pusher loss, or the cost.
+10. **On to 80k, the predictor check, a learning-rate drop, planning (2026-12-08, the learner: run both, then the low-lr test).**
+    - **80k** (`e53_sigreg.py resume80`, from 40k, rng 2, 0.123 s/step, 81 min). Rule set before: linear angle R^2 >= 0.8 at
+      80k: length closes most of the gap; pusher MLP >= 0.95: "both rise"; < 0.8: trade-off.
+
+      | step | 50k | 60k | 70k | 80k |
+      | ---- | --- | --- | --- | --- |
+      | angle R^2 linear | 0.719 | 0.739 | 0.763 | **0.772** |
+      | median angle error | 15 | 15 | 13 | 13 deg |
+      | pusher x/y MLP | 0.85/0.84 | 0.86/0.83 | 0.85/0.83 | 0.83/0.82 |
+      | T x/y MLP | 0.96 | 0.96 | 0.96 | 0.96 |
+      | cos/sin MLP | 0.87/0.86 | 0.88/0.88 | 0.88/0.87 | 0.88/0.88 |
+      | pusher linear | 0.73 | 0.69 | 0.70 | 0.68 |
+
+      **Verdict: in between on both.** The angle levels off at about 0.77 linear / 0.88 MLP from about 60k; the pusher does not
+      rise with it (MLP 0.83, linear drifting down 0.73 -> 0.68). Length alone does not close the gap to LeWM's 0.875 (linear).
+    - **Predictor check** (`e53_predictor_check.py`, 80k model; MLP probe z -> state fit on training frames; 5-move imagination
+      vs the real frame, medians):
+
+      | moves | cases | T position: imagined / encoded (probe floor) | angle | pusher |
+      | ----- | ----- | --------------------------------------------- | ----- | ------ |
+      | recorded, T moved | 169 | 36.8 / 16.6 u | 18.3 / 6.8 deg | 46.1 / 21.9 u |
+      | recorded, T still | 231 | 25.5 / 21.9 u | 9.4 / 7.8 deg | 64.2 / 43.8 u |
+      | planner, T moved  | 174 | **31.8 / 17.1 u** | 14.2 / 6.0 deg | 41.5 / 26.9 u |
+      | planner, T still  | 326 | 24.6 / 22.0 u | 8.3 / 7.4 deg | 85.1 / 78.8 u |
+
+      Rule: implicated if planner/T-moved imagined >= 2x floor and >= 20 u: 31.8 / 17.1 = **1.86x: not implicated, by a hair**;
+      not planner-specific (recorded moves 36.8 u, worse). **The floor itself is coarse**: reading the real frame, the T is
+      placed 17-22 u off and the pusher 22-79 u off, against a success tolerance of 20 u. At 64 px one pixel is 8 u (20 u =
+      2.5 px); E46's supervised CNN at 64 px: T error 23 u. Unexplained: the pusher floor of 79 u on planner moves with the T
+      still (the planner may drive the pusher where the data is thin; not checked). Limit: the floor is partly the probe's.
+    - **Learning-rate drop** (`e53_sigreg.py lowlr`: 80k -> 85k at lr 3e-5, rng 3). Rule set before: angle R^2 at 85k >= 80k +
+      0.03: the schedule matters. Result: 0.772 -> 0.774, 0.776, 0.778, 0.780, **0.780 (+0.008): it does not**, at this scale.
+      The prediction loss fell (mse 0.0065 -> 0.0043): the drop helped the predictor, not the angle. MLP probe unchanged.
+    - **Planning** (same 50 tasks): 80k: success 2% latched, 0% end; T only 12% latched, 10% end; final T 68 u, 28 deg. 85k: 2%,
+      0%; 12%, 4%; 91 u, 31 deg. Bring-up: 2% / 16%. **No better than before.**
+    - Limits: one seed; the probe floor mixes the latent's precision with the probe's.
+

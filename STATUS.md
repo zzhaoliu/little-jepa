@@ -31,11 +31,13 @@ half (changes 2-7 together) was killed by the OS for memory (exit 137) and froze
 angle R^2 0.362 at 20k steps, rising steadily from -0.13 (controls stay at about 0); median angle error 33 deg (constant
 guess 81). By the rule: in between. Cost: pusher R^2 0.77 (was 0.99). LeWM's released z: 0.875. One seed, 40 min.
 
-**E53 items 8-9 (2026-12-08):** 40k passed its rule: angle R^2 0.657 linear, 0.85 MLP (median error 17 deg). Same-probe
-check vs E48: pusher MLP 0.99 -> 0.86, T position 0.88 -> 0.96. **Planning still fails: 0% success, T only 6%.**
+**E53 items 8-10 (2026-12-08):** at LeWM's SIGReg strength the angle appears and levels off at about 0.77 linear / 0.88 MLP
+by 80k; a learning-rate drop adds nothing (+0.008); the pusher stays lower (MLP 0.83 vs 0.99 in E48). Planning: 2% (unchanged).
+Predictor check: imagined T error 1.9x the probe floor (not implicated by its rule); the floor itself is coarse: the T is
+read to 17-22 u, the pusher to 22-79 u, against a 20 u tolerance (64 px = 8 u per pixel).
 
-**Next: the learner's choice.** Proposed: train on to 80k (the learner wants to see further training), then find why
-planning fails (predictor accuracy on the planner's moves first). Checkpoint: out/cache/pusht/e53_sigreg_40000_seed0.pt.
-Machine: free memory >= 30%, watchdog at 15%.
+**Next: the learner's choice.** Proposed: the same probe floor on LeWM's latent (CPU, minutes; E51's recorded z + states):
+is LeWM's latent much more precise? If yes, resolution/encoder is the next suspect. Checkpoints: out/cache/pusht/e53_sigreg_
+{20000,40000,...,85000}_seed0.pt. Machine: free memory >= 30%, watchdog at 15%.
 
 **Waiting on:** the learner.
