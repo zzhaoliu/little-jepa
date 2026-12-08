@@ -555,3 +555,33 @@ made it slower (0.22 s), so it was not used.
    - H-JEPA's flat Push-T config (`~/Projects/H-JEPA/h_jepa/config/train/base/pusht.yaml`) keeps the same SIGReg (x batch size,
      weight 0.09), encoder, lr, batch, history 3, frameskip 5; its predictor is smaller (depth 4, 8 heads, MLP 1024); it adds a
      1-step rollout loss; 9-10 epochs.
+7. **SIGReg strength at D 192 (2026-12-08, the learner: go)** `experiments/push_t/e53_sigreg.py`, log `out/e53_sigreg.log`.
+   - **Change (one, from E48's model):** our SIGReg at lam 0.1 -> LeWM's SIGReg (x batch size, per time step) at weight 0.09,
+     with batch 128 (LeWM's; the batch is part of its strength; acts like our lam about 12). Kept: CNN 64 px width 16, D 192,
+     BatchNorm projector 2048, 1024 directions, HistPredictor history 2, our data, Adam 3e-4, clip 1, frameskip 1, seed 0.
+   - **Rule (E52's):** linear angle R^2 >= 0.5 by 10k: implicated; < 0.2 at 20k: ruled out; in between: report and wait.
+   - Before it: `explore_s0.npz` was missing from the cache (folder changed 19:09, before a restart); regenerated from its
+     seed (45 s); the same call rebuilt `held_s777` bit-identical. Memory test, 50 steps at batch 64: 1.04 GB GPU, 0.114 s/step.
+     Gate changed by the learner: free memory >= 30% plus a watchdog at 15% (swap stays high after pressure ends).
+   - **Result** (0.125 s per step, 2,420 s = 40 min, watchdog never fired):
+
+     | step | angle R^2 | median angle error | pusher R^2 | dims used | mse | SIGReg (LeWM's scale) |
+     | ---- | --------- | ------------------ | ---------- | --------- | ------- | ----- |
+     | 2k   | -0.133    | 92 deg             | 0.76       | 46.1      | 0.0456  | 0.997 |
+     | 4k   | -0.082    | 83                 | 0.80       | 54.8      | 0.0261  | 0.937 |
+     | 6k   | -0.013    | 70                 | 0.81       | 59.2      | 0.0228  | 0.868 |
+     | 8k   | 0.030     | 62                 | 0.82       | 62.2      | 0.0196  | 0.795 |
+     | 10k  | 0.089     | 57                 | 0.84       | 64.2      | 0.0163  | 0.851 |
+     | 12k  | 0.152     | 49                 | 0.82       | 67.1      | 0.0160  | 0.806 |
+     | 14k  | 0.213     | 44                 | 0.82       | 68.3      | 0.0163  | 0.722 |
+     | 16k  | 0.263     | 39                 | 0.82       | 69.7      | 0.0125  | 0.734 |
+     | 18k  | 0.344     | 33                 | 0.79       | 70.6      | 0.0126  | 0.716 |
+     | 20k  | **0.362** | **33**             | 0.77       | 72.2      | 0.0096  | 0.684 |
+
+     Constant-guess median error on this test set: 81 deg (rule 15f), so 33 deg is real angle information.
+     Controls on the same probe: bring-up -0.02 (flat); E52 (LeWM's data) 0.018 at 20k.
+   - **Verdict by the rule: in between (0.362).** Not ruled out; not the 0.5 by 10k asked for. First variant in E46-E53 whose
+     angle R^2 rises steadily, and still rising at 20k (+0.02 over the last 2k, slowing). LeWM's released z: 0.875.
+   - Costs: pusher R^2 0.77 (E48: 0.99). z uses 72 dims (LeWM 61; E48 5.5).
+   - Limits: one seed; batch 128 vs the controls' 256 (half the windows seen, which works against the hypothesis);
+     strength and batch changed together; not planned with.

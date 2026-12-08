@@ -207,6 +207,12 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
    T angle was absent at every level of the encoder through 30k steps, while the same CNN learns
    it supervised. *How:* probe every task-relevant variable, at every level (conv features,
    hidden, z), to locate where it is missing.
+7. **When copying a loss term from a paper or codebase, compare its VALUE on the same input, not its weight.** The weight
+   only means something together with the term's normalisation. *Why:* LeWM's SIGReg multiplies by the batch size, so
+   its weight 0.09 equals our lam about 12; E48 copied "0.1" and tested a regulariser ~120x weaker, and its "latent size
+   is not the cause" was confounded for two weeks. At the real strength the angle started to appear (E53 item 7).
+   *How:* evaluate both implementations on one fixed z (a Gaussian, a squashed one, a low-dimensional one) and take
+   the ratio; numpy, seconds.
 
 ## 5. Planning and costs
 

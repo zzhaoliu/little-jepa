@@ -27,10 +27,11 @@ Running as E50, the time-boxed dead-end check (docs/experiments/PUSH-T.md).
 **E53 (2026-12-08): no result.** The predictor-only run was stopped at 2k steps (the learner chose bisection); the cheap
 half (changes 2-7 together) was killed by the OS for memory (exit 137) and froze the Mac. Swap must be freed before any run.
 
-**New lead (E53 item 6, desk checks, no training):** LeWM's SIGReg multiplies by the batch size, so its weight 0.09 acts like
-our lam about 12. E48's "LeWM's latent" (lam 0.1) was about 120x weaker. LeWM's released z spreads over about 61 of 192
-dimensions with std 0.99 per dimension; ours over 5.5 of 192 (E48). Untested: D 192 at LeWM's strength.
+**E53 item 7 done (2026-12-08): SIGReg strength is a lead.** E48's model with LeWM's SIGReg (about our lam 12, was 0.1):
+angle R^2 0.362 at 20k steps, rising steadily from -0.13 (controls stay at about 0); median angle error 33 deg (constant
+guess 81). By the rule: in between. Cost: pusher R^2 0.77 (was 0.99). LeWM's released z: 0.875. One seed, 40 min.
 
-**Next: the learner's choice.** Proposed: E48's model with LeWM's SIGReg (one change), after a restart to free swap.
+**Next: the learner's choice.** Options: continue this run's settings longer (does R^2 keep rising toward 0.875?), seeds,
+or add LeWM's predictor on top (the next bisection step). Machine: gate on free memory >= 30%, watchdog at 15%.
 
-**Waiting on:** the learner; the Modal account (only if the full recipe is needed).
+**Waiting on:** the learner.

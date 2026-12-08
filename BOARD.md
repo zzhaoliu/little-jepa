@@ -130,6 +130,10 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
 - **The training data is not why our latent lacks the T angle**: our unchanged model on LeWM's frames (expert motion,
   their rendering with the green goal T, 30k moves) reaches angle R^2 0.018 at 20k steps (guessing level), like our own data
   (-0.02) (E52). Our data even turns the T more (136 vs 40 deg per 50 moves). — settled (one seed, this scale)
+- **LeWM's SIGReg is about 12x ours, and at that strength our latent starts to encode the angle**: LeWM multiplies the
+  statistic by the batch size, so weight 0.09 at batch 128 acts like our lam about 12 (E48's lam 0.1 was ~120x weaker).
+  E48's model with LeWM's SIGReg: angle R^2 0.36 at 20k steps and still rising (controls about 0), z uses 72 of 192 dims
+  (LeWM 61, E48 5.5); pusher R^2 drops to 0.77 (E53 item 7). — supported (one seed; partial: LeWM reaches 0.875)
 - **LeWM's failures: the planner imagines reaching the goal equally well in failed and successful runs (sqrt J 1.4 vs 1.3);
   reality differs (latent error 9.0 vs 3.4 at block 5), and not on the recorded moves of the same tasks (2.5 in both)**.
   Suspect: the predictor on planner-chosen moves, above all during contact; encoder and cost are not flagged. Not
@@ -164,10 +168,9 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
 
 ## 3. Open questions (most important first)
 
-1. **Why does our latent miss the T angle when LeWM's has it?** Differences left: purposeful
-   (expert) data, longer training (~140k steps × 512 frames vs 30k × 768: about 3x the frames seen, not 100x; corrected 2026-11-26), a transformer predictor with
-   AdaLN, a 224 px ViT. Candidate first step: reproduce LeWM, then bisect toward our setup.
-   Other routes: masked or spatial objectives, a task signal into the encoder. — open, next
+1. **Why does our latent miss the T angle when LeWM's has it?** Data ruled out (E52). SIGReg strength found as a
+   lead: at LeWM's real strength, angle R^2 0.36 at 20k and rising (E53 item 7). Open: does it reach LeWM's 0.875 with
+   longer training, and what closes the rest (predictor, encoder, length)? — open, next
 2. **Temporal prediction and static attributes**: is a feature that rarely changes encoded only
    where it changes what happens next? (PLAYBOOK 4.6) — open
 3. **The search exploits imagination errors at contact** (Two-Room wall misses; Push-T will

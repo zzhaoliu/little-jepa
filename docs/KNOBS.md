@@ -99,7 +99,7 @@ knob has been checked with 5 seeds yet.
 | encoder head | "ln" (LayerNorm + SiLU) or "bn" (LeWM's BatchNorm + GELU) | `FrameEncoder(head=)` | partly (E48) | no change for the angle |
 | encoder width | 16 (channels 16-32-64-128) | `WorldModel(width=)` | never | supervised, the same CNN learns the angle (R^2 0.97) |
 | predictor | residual MLP, history 2, 2 x 256 | `HistPredictor` | partly (E47: on true states) | learns contact only slowly |
-| SIGReg weight λ | 1 | `WorldModel(lam=)` | **yes** (E47) | 0.1 collapses (3 dims), 10 loses the pusher |
+| SIGReg weight λ | 1 | `WorldModel(lam=)` | **yes** (E47, E53) | 0.1 collapses (3 dims), 10 loses the pusher (D 16). LeWM's form (`sigreg_kind="lewm"`, x batch size) at 0.09, batch 128, D 192 = our lam ~12: angle R^2 0.36 at 20k, rising; pusher 0.77 (E53 item 7) |
 | SIGReg directions | 64 | `WorldModel(n_dirs=)` | never | LeWM: 1024 |
 | frameskip | 1 | `WorldModel(fs=)` | partly (E49) | 5: no angle |
 | data | 30k exploration moves, 50% pokes | `data/push_t.py` `explore` | partly (E47, E49, E52) | 90% pokes, 5x data, turning pokes: no angle; LeWM's own frames (30k moves, `split_episodes`): no angle (E52) |
