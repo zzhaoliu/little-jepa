@@ -32,12 +32,15 @@ angle R^2 0.362 at 20k steps, rising steadily from -0.13 (controls stay at about
 guess 81). By the rule: in between. Cost: pusher R^2 0.77 (was 0.99). LeWM's released z: 0.875. One seed, 40 min.
 
 **E53 items 8-10 (2026-12-08):** at LeWM's SIGReg strength the angle appears and levels off at about 0.77 linear / 0.88 MLP
-by 80k; a learning-rate drop adds nothing (+0.008); the pusher stays lower (MLP 0.83 vs 0.99 in E48). Planning: 2% (unchanged).
+by 80k; a learning-rate drop gives no jump (+0.008 in 5k; a slow gain not ruled out); the pusher stays lower (MLP 0.83 vs 0.99 in E48). Planning: 2% (unchanged).
 Predictor check: imagined T error 1.9x the probe floor (not implicated by its rule); the floor itself is coarse: the T is
 read to 17-22 u, the pusher to 22-79 u, against a 20 u tolerance (64 px = 8 u per pixel).
 
-**Next: the learner's choice.** Proposed: the same probe floor on LeWM's latent (CPU, minutes; E51's recorded z + states):
-is LeWM's latent much more precise? If yes, resolution/encoder is the next suspect. Checkpoints: out/cache/pusht/e53_sigreg_
-{20000,40000,...,85000}_seed0.pt. Machine: free memory >= 30%, watchdog at 15%.
+**E53 item 11:** same probe recipe as E51: our best latent places the T 4x worse than LeWM's (median 28 vs 6-7 u; angle
+8.9 vs 2.2 deg). Not a 64 px limit: E48 read the pusher to 3.6 u. Precision follows what the training rewards.
+
+**Next: the learner's choice.** Open: what makes LeWM's training reward a precise T (frameskip 5: the T moves more per
+prediction; its predictor; 3 targets). Checkpoints: out/cache/pusht/e53_sigreg_{20000,...,85000}_seed0.pt.
+Machine: free memory >= 30%, watchdog at 15%.
 
 **Waiting on:** the learner.

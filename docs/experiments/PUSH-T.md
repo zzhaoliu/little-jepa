@@ -651,9 +651,31 @@ made it slower (0.22 s), so it was not used.
       2.5 px); E46's supervised CNN at 64 px: T error 23 u. Unexplained: the pusher floor of 79 u on planner moves with the T
       still (the planner may drive the pusher where the data is thin; not checked). Limit: the floor is partly the probe's.
     - **Learning-rate drop** (`e53_sigreg.py lowlr`: 80k -> 85k at lr 3e-5, rng 3). Rule set before: angle R^2 at 85k >= 80k +
-      0.03: the schedule matters. Result: 0.772 -> 0.774, 0.776, 0.778, 0.780, **0.780 (+0.008): it does not**, at this scale.
-      The prediction loss fell (mse 0.0065 -> 0.0043): the drop helped the predictor, not the angle. MLP probe unchanged.
+      0.03: the schedule matters. Result: 0.772 -> 0.774, 0.776, 0.778, 0.780, 0.780 (+0.008): **no immediate jump** (the plateau
+      is not lr jitter). Corrected scope (the learner, same day): a SLOW gain is not ruled out: the slope rose from about
+      +0.001 per 1k (70k-80k, lr 3e-4) to about +0.0016 per 1k; held for 50k steps that is +0.08 (about 0.86). 5k steps cannot
+      separate that from noise (last 1k flat). The prediction loss fell 34% (mse 0.0065 -> 0.0043). MLP probe unchanged.
     - **Planning** (same 50 tasks): 80k: success 2% latched, 0% end; T only 12% latched, 10% end; final T 68 u, 28 deg. 85k: 2%,
       0%; 12%, 4%; 91 u, 31 deg. Bring-up: 2% / 16%. **No better than before.**
     - Limits: one seed; the probe floor mixes the latent's precision with the probe's.
+11. **Precision against LeWM's latent, same probe recipe (2026-12-08, the learner: yes).** LeWM's numbers are E51 step 2
+    (sklearn MLP 2 x 256 with early stopping, and ridge; fit on 16,568 frames of 164 demos, tested on demos it never saw,
+    live frames). Ours: the same recipe on our z, fit on 6,600 training frames (every 5th), tested on the 4,800 held-out frames.
+    Median (90th percentile) error:
+
+    | latent | probe | T position (u) | T angle (deg) | pusher (u) |
+    | ------ | ----- | -------------- | ------------- | ---------- |
+    | LeWM (released), seen / unseen demos | MLP | **6.8 (19.0) / 6.0 (18.4)** | **2.2 (9.0) / 2.3 (12.1)** | 12.9 (36.9) / 10.5 (34.7) |
+    | LeWM | linear | 10-14 | 4.4-5.4 | 19-20 |
+    | ours E48 10k (lam 0.1) | linear | 41.0 (56.8) | 84 (161): none | **3.6 (8.8)** |
+    | ours E48 10k | MLP | 42.3 (61.0) | 90 (161) | 11.7 (24.2) |
+    | ours E53 80k (LeWM's strength) | linear | 34.3 (65.0) | 12.9 (37.5) | 45.2 (140) |
+    | ours E53 80k | MLP | **27.8 (58.1)** | **8.9 (29.8)** | **43.5 (119)** |
+
+    - **The precision gap is real and large:** our best latent places the T about 4x worse than LeWM's (28 vs 6-7 u median;
+      the success tolerance is 20 u) and the angle 4x worse (8.9 vs 2.2 deg).
+    - **64 px is not a hard limit:** E48's latent reads the pusher to 3.6 u, under half a pixel (8 u). So our CNN at 64 px can
+      be precise; it is precise about what its training rewards. At LeWM's strength the pusher drops to 44 u.
+    - Limits: different test data (their expert demos with the goal T drawn; our exploration frames), fewer fit frames (6,600 vs
+      16,568), and the sklearn MLP is not reliably better than ridge here (E48 pusher 11.7 vs 3.6 u): probe errors are upper bounds.
 
