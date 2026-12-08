@@ -427,4 +427,50 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
 7. **Step 2b, timing:** candidates regenerate exactly from stored mean, std and seed (relative cost difference 0).
    Simulating 300 candidates x 25 moves takes about 2 s, rendering the end frames under 0.5 s. So simulated candidates are
    cheap (encoding 300 frames adds about 0.84 TFLOP, not timed).
-8. (next: step 3, module report cards)
+8. **Step 3, measurement plan, fixed before looking at any failure (2026-12-01).** Decision it serves: which swap to try first
+   (search, predictor, cost, replanning). Counts: 630 runs per set; seen 556 successes / 74 failures (38 tasks failing at
+   least once, 13 in all three seeds), unseen 517 / 113; second plans 159 seen, 213 unseen.
+   - D(s) = max(|| (pusher, T position) - goal || / 20 u, angle error / 20 deg); D < 1 is LeWM's success test. s-hat(z) = state read
+     by the MLP probe. Plan p = 1, 2 starts at t = 25(p-1); block k ends at t = 25(p-1) + 5k.
+   - Encoder E_t = max(position error / 20, angle error / 20 deg) of s-hat(z_t) against s_t. Per run: mean of E at the plan's start frame and
+     E of the goal frame.
+   - Predictor rho = ||zhat_k - z_t|| / ||z_start - z_t|| at the last valid block of the plan (secondary: every k).
+   - Planner (plan 1): regret = J(executed) - min(J(executed), J(recorded moves)); convergence: spread (std) at round 30 / round 1.
+   - Execution: gap = D-style error between s-hat(zhat_5) and the true state after a completed plan; closest approach (min D over the run),
+     its time and which part fails there; contacts.
+   - Rule: threshold = 90th percentile among SUCCESSFUL SEEN runs (plan 2: the 85 successes that used two plans). Flagged = worse.
+     A module is a SUSPECT if >= 30% of failed seen runs are flagged and the 95% interval (resampling demos) lies above 10%. Repeated in
+     the easier and harder half by D at the start. Unseen is reported, changes no threshold. A suspect is not a proven cause.
+   - Stage 0: cards from recorded data. Stage 1 (about 25 min): seen only, 38 failed runs (one per failed task) + 100 random successes, 600 simulated
+     candidates per plan (CEM rounds 1 and 30): D, C = ||Enc(real end) - z_g||^2, C-hat = ||zhat_5 - z_g||^2; losses
+     D_C - D_min (cost), D_Chat - D_C (predictor). Stage 2 (only if the search looks suspicious): 5 CEM restarts. Stop when the
+     first swap is clear. The earlier overnight plan (1,632 plans, a 10x search) was dropped as redundant.
+9. **Stage 0 results (2026-12-01; `lewm_cards.py`, post hoc checks `lewm_cards_posthoc.py`).** Seen set, flagged share of failures
+   (successes are 10% by construction) [95% interval]:
+   | card | plan 1 | plan 2 |
+   |---|---|---|
+   | encoder E | 14% [4, 24] | 1% [0, 4] |
+   | predictor rho | **65% [52, 79] SUSPECT** | 12% [5, 20] |
+   | execution gap (predictor read in state) | **36% [20, 54] SUSPECT** | 26% [10, 40] |
+   | CEM spread at round 30 / round 1 | 11% [3, 22] | 4% [0, 8] |
+   | planner regret against recorded moves | 22% [4, 43] (see below) | - |
+   - Predictor flag holds in the easier (71%) and harder (63%) halves and on unseen (74% of fails; 16% of successes).
+   - Planner regret: the rule broke (threshold = 0, since 98% of successes have none): recorded moves are cheaper than CEM's plan
+     in 22% of failures and 2% of successes. Interval reaches 4, so not a suspect; a search miss is still possible in a
+     minority (28% of runs on the 13 always-failing tasks).
+   - Plan 2's rho ratio is unreliable: its denominator is small when the start is already near the goal (medians about 0.8
+     in successes and failures). Encoder E is not flagged.
+   - Post hoc, plan 1 block 5, ||zhat_5 - z|| on the EXECUTED plan: full-length successes 3.4, failures 9.0; on the RECORDED moves
+     of the same tasks (zhat_rec against z_g): 2.5 in both. The imagined distance to the goal is equal too (sqrt J 1.3 vs
+     1.4). So the planner believed it would reach the goal in both cases; failures are where reality differed. Unseen: 5.2 vs
+     10.1 executed; recorded 3.9 vs 5.6. By block: failures 1.4, 2.1, 3.1, 5.3, 9.0; successes 1.3, 1.7, 2.1, 2.6, 3.4. In a
+     block with T contact the error grows 2-5 times more than without (failures 2.7 vs 0.6 at block 5).
+   - Caution: the flag is partly automatic. With J equally low everywhere, a failed end MUST be far from the goal in z.
+     What it adds: encoder and cost did see the failure (they were not fooled), and the error sits in the imagination of the
+     chosen plan, and not in that of the recorded moves, on the same tasks (seen). It does not say whether the predictor is
+     wrong in general, or the planner picked its errors.
+   - Failures are near misses: closest approach D median 1.45 seen (1.52 unseen), under 2 in 72%; not mostly stuck or
+     wandering. T moved 43 u when it should move 24 (seen medians). Never touched T: 14%. In 58% (unseen 61%) plan 2 ended
+     farther from the goal than it started.
+   - Verdict under the rule: suspects = predictor and execution gap (one thing seen twice), in plan 1.
+10. (next swap: the learner's choice)

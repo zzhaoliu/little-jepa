@@ -28,6 +28,10 @@ STATUS.md.
 ## Working rules
 - The learner decides what to test and why. Claude proposes with a recommendation, writes the
   code, runs, explains slowly: numbered steps, one idea each, maths with every symbol defined.
+- Before asking for a go-ahead on a measurement, give in one message: exact counts, a symbol table,
+  each quantity's formula with one real worked example and how to read it, the rule, the limits, the
+  time, and which decision it changes. Nothing undefined. Run the smallest evidence that can change the
+  decision first, in stages with a stop rule.
 - Rules (pass/fail, in meaningful units) are set BEFORE running. One change at a time, with a
   control; 5 seeds for rule experiments. No score-chasing.
 - Ask before: installing packages, uploading anywhere, pushing or publishing. Accounts and

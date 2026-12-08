@@ -24,7 +24,8 @@ Running as E50, the time-boxed dead-end check (docs/experiments/PUSH-T.md).
   not the planner).
 - Step 2 done: probes (z reads the T angle to 2 deg, T position to 6-7 u, pusher to 11-13 u, medians), timing (300
   simulated candidates about 2 s).
-- Next: step 3, module report cards, failures vs successes; thresholds set from successes of the seen set.
+- Step 3 stage 0 done: failures are near misses; the predictor on planner-chosen moves (contact) is the suspect, encoder and
+  cost are not. Stage 1 (25 min) or the first swap: the learner's choice.
 
 **Then:** the bisection from LeWM toward our setup (E50 item 3.2).
 

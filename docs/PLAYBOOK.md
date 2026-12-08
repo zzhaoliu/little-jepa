@@ -79,6 +79,10 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
     the run repeatable after one repeat in one process; E51 found 1.4% flips, from the simulator's leftover start state,
     not the planner (bit-identical). *How:* save intermediate products and compare stage by stage; the first stage that
     differs is the cause.
+15e. **Check a flag is not automatic, and its rule is not degenerate.** *Why:* E51 flagged prediction error in failures, but
+    with equal low imagined cost, failing forces it; and a 90th-percentile threshold on a measure that is 0 for 98% of
+    successes is 0. *How:* ask what value the flag must take if the module were innocent; add a same-task reference (recorded
+    moves) whose outcome did not select it.
 15. **Every diagnosis needs a control.** *Why:* E14 concluded "the predictor fails at the wall"
     without comparing with open space; E15 withdrew it.
 16. **Test where the failure happens, including who picks the inputs.** A check under easier
