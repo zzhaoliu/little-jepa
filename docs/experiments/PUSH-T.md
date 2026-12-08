@@ -585,3 +585,18 @@ made it slower (0.22 s), so it was not used.
    - Costs: pusher R^2 0.77 (E48: 0.99). z uses 72 dims (LeWM 61; E48 5.5).
    - Limits: one seed; batch 128 vs the controls' 256 (half the windows seen, which works against the hypothesis);
      strength and batch changed together; not planned with.
+8. **Continued to 40k (2026-12-08, the learner: A)** `e53_sigreg.py resume`, log `out/e53_sigreg_40k.log`. From the 20k
+   weights (Adam restarted its moments; new data order, rng 1). Rule set before: R^2 >= 0.6 at 40k: strength + length
+   enough; < 0.45: plateau; between: report. 0.119 s per step, 2,408 s; watchdog never fired.
+
+   | step | 22k | 24k | 26k | 28k | 30k | 32k | 34k | 36k | 38k | 40k |
+   | ---- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+   | angle R^2 | 0.411 | 0.457 | 0.501 | 0.525 | 0.565 | 0.579 | 0.603 | 0.610 | 0.633 | **0.657** |
+   | median error (deg) | 29 | 27 | 25 | 23 | 22 | 20 | 19 | 20 | 19 | **17** |
+   | pusher R^2 | 0.78 | 0.76 | 0.76 | 0.76 | 0.75 | 0.74 | 0.73 | 0.74 | 0.73 | 0.74 |
+   | dims used | 74.0 | 74.5 | 75.0 | 77.2 | 77.1 | 77.5 | 79.1 | 80.1 | 80.4 | 82.0 |
+
+   - **Verdict by the rule: strength + length enough (0.657 >= 0.6).** No dip after the restart. Still rising, slowly
+     (about +0.02 per 2k). LeWM's released z: 0.875 (more steps, its encoder and predictor).
+   - **The cost stays:** pusher R^2 settled at 0.73-0.74 (E48 0.99). LeWM keeps both; what protects the pusher there is open.
+   - Limits: one seed; strength and batch changed together; not planned with.

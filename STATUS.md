@@ -31,7 +31,10 @@ half (changes 2-7 together) was killed by the OS for memory (exit 137) and froze
 angle R^2 0.362 at 20k steps, rising steadily from -0.13 (controls stay at about 0); median angle error 33 deg (constant
 guess 81). By the rule: in between. Cost: pusher R^2 0.77 (was 0.99). LeWM's released z: 0.875. One seed, 40 min.
 
-**Next: the learner's choice.** Options: continue this run's settings longer (does R^2 keep rising toward 0.875?), seeds,
-or add LeWM's predictor on top (the next bisection step). Machine: gate on free memory >= 30%, watchdog at 15%.
+**E53 item 8 (40k): passed its rule.** Angle R^2 0.657 at 40k (median error 17 deg), still rising slowly; pusher R^2 0.74.
+SIGReg strength (with D 192) + training length bring the angle into our own setup. Cost: the pusher (0.99 -> 0.74).
+
+**Next: the learner's choice.** Open: what keeps LeWM's pusher while ours slips (its predictor? its ViT?); seeds; planning
+with this model. Checkpoint: out/cache/pusht/e53_sigreg_40000_seed0.pt. Machine: free memory >= 30%, watchdog at 15%.
 
 **Waiting on:** the learner.
