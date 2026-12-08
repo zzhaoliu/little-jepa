@@ -43,25 +43,30 @@ def lewm_sets():
     return tr, (tr["frames"][::5], tr["states"][::5, 6], va["frames"], va["states"][:, 6])
 
 
-if sys.argv[1] == "baseline":
-    _, P = ours_sets()
-    for ck in ("bringup_seed0.pt", "bringup_30000_seed0.pt"):
-        wm = WorldModel(device=dev); s = torch.load(C + ck, map_location=dev); wm.enc.load_state_dict(s["enc"])
-        r2, e = probe(wm, *P); print(f"RES baseline {ck}: angle R2 {r2:.3f}, median error {e:.0f} deg", flush=True)
-    sys.exit()
+def main():
+    if sys.argv[1] == "baseline":
+        _, P = ours_sets()
+        for ck in ("bringup_seed0.pt", "bringup_30000_seed0.pt"):
+            wm = WorldModel(device=dev); s = torch.load(C + ck, map_location=dev); wm.enc.load_state_dict(s["enc"])
+            r2, e = probe(wm, *P); print(f"RES baseline {ck}: angle R2 {r2:.3f}, median error {e:.0f} deg", flush=True)
+        return
 
-tr, P = lewm_sets(); out, t0 = [], time.time()
-torch.manual_seed(0); wm = WorldModel(device=dev)
-it = windows(split_episodes(tr), 256, rng=np.random.default_rng(0))
-for s in range(1, 20001):
-    f, m = (T(x) for x in next(it)); L = wm.step(f, m)
-    if s == 200:
-        print(f"RES speed: {(time.time() - t0) / 200:.3f} s per step", flush=True)
-    if s % 2000 == 0:
-        r2, e = probe(wm, *P); out.append(dict(step=s, r2=r2, err=e, mse=L["mse"], sigreg=L["sigreg"], t=time.time() - t0))
-        print(f"RES step {s}: angle R2 {r2:.3f}, median error {e:.0f} deg | mse {L['mse']:.5f} sigreg {L['sigreg']:.4f} | {time.time() - t0:.0f} s", flush=True)
-        json.dump(out, open("out/e52/curve_lewm_data.json", "w"))
-        verdict = "DATA IMPLICATED" if r2 >= 0.5 and s <= 10000 else "DATA RULED OUT" if s == 20000 and r2 < 0.2 else None
-        if verdict or s == 20000:
-            print(f"RES stop at {s}: {verdict or 'in between: report and wait'}", flush=True)
-            torch.save(dict(enc=wm.enc.state_dict(), pred=wm.pred.state_dict()), f"{C}e52_lewm_data_{s}_seed0.pt"); break
+    tr, P = lewm_sets(); out, t0 = [], time.time()
+    torch.manual_seed(0); wm = WorldModel(device=dev)
+    it = windows(split_episodes(tr), 256, rng=np.random.default_rng(0))
+    for s in range(1, 20001):
+        f, m = (T(x) for x in next(it)); L = wm.step(f, m)
+        if s == 200:
+            print(f"RES speed: {(time.time() - t0) / 200:.3f} s per step", flush=True)
+        if s % 2000 == 0:
+            r2, e = probe(wm, *P); out.append(dict(step=s, r2=r2, err=e, mse=L["mse"], sigreg=L["sigreg"], t=time.time() - t0))
+            print(f"RES step {s}: angle R2 {r2:.3f}, median error {e:.0f} deg | mse {L['mse']:.5f} sigreg {L['sigreg']:.4f} | {time.time() - t0:.0f} s", flush=True)
+            json.dump(out, open("out/e52/curve_lewm_data.json", "w"))
+            verdict = "DATA IMPLICATED" if r2 >= 0.5 and s <= 10000 else "DATA RULED OUT" if s == 20000 and r2 < 0.2 else None
+            if verdict or s == 20000:
+                print(f"RES stop at {s}: {verdict or 'in between: report and wait'}", flush=True)
+                torch.save(dict(enc=wm.enc.state_dict(), pred=wm.pred.state_dict()), f"{C}e52_lewm_data_{s}_seed0.pt"); break
+
+
+if __name__ == "__main__":
+    main()

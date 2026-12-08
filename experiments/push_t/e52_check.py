@@ -2,10 +2,8 @@
 LeWM-data model read the angle on test frames with angles spread over 360 deg (our held-out set)?"""
 import numpy as np, torch
 from jepa.models.world_model import WorldModel
-import importlib.util, sys
-sys.argv = ["x", "none"]; spec = importlib.util.spec_from_file_location("e52", "experiments/push_t/e52_data.py")
-E = importlib.util.module_from_spec(spec)
-src = open("experiments/push_t/e52_data.py").read().split('if sys.argv[1] == "baseline":')[0]; exec(src, E.__dict__)
+import sys; sys.path.insert(0, "experiments/push_t")
+import e52_data as E
 _, PL = E.lewm_sets(); _, PO = E.ours_sets()
 for nm, P in (("LeWM val (21 demos)", PL), ("our held-out", PO)):
     a = P[3]; m = np.angle(np.mean(np.exp(1j * a))); g = np.degrees(np.abs(np.angle(np.exp(1j * (a - m)))))

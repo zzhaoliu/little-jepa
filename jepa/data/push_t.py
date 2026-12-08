@@ -128,6 +128,33 @@ def windows(data, batch_size, P=2, rng=None):
         yield (np.stack(frames).astype(np.float32) / 255.0, np.stack(moves).astype(np.float32) / MOVE_SCALE)
 
 
+def windows_seq(data, batch_size, n_frames=4, fs=5, rng=None):
+    """LeWM's windows (E53 cheap half): n_frames frames fs moves apart, o_t, o_{t+fs}, ..., and n_frames - 1 move blocks, block i
+    = the fs moves after frame i, concatenated (2 fs numbers). -> (frames float32 (B, n_frames, C, H, W) in [0, 1],
+    moves (B, n_frames - 1, 2 fs) / MOVE_SCALE). data: one dict or a list, as windows()."""
+    rng = rng if rng is not None else np.random.default_rng(0)
+    parts = data if isinstance(data, list) else [data]
+    span = (n_frames - 1) * fs
+    sizes = np.array([d["actions"].shape[0] * max(d["actions"].shape[1] - span + 1, 0) for d in parts], float)
+    while True:
+        frames, moves = [], []
+        for k in rng.choice(len(parts), batch_size, p=sizes / sizes.sum()):
+            d = parts[k]
+            e = rng.integers(d["actions"].shape[0]); t = rng.integers(d["actions"].shape[1] - span + 1)
+            frames.append(d["frames"][e, t:t + span + 1:fs]); moves.append(d["actions"][e, t:t + span].reshape(n_frames - 1, 2 * fs))
+        yield (np.stack(frames).astype(np.float32) / 255.0, np.stack(moves).astype(np.float32) / MOVE_SCALE)
+
+
+def prefetch(batches, depth=2):
+    """Run a batch generator in a background thread (2026-12-08, speed): the next batch is cut while the GPU trains on
+    this one. Same batches in the same order."""
+    import queue, threading
+    q = queue.Queue(depth)
+    threading.Thread(target=lambda: [q.put(b) for b in batches], daemon=True).start()
+    while True:
+        yield q.get()
+
+
 def split_episodes(d):
     """Flat episodes (E52: LeWM's data, variable length; out/cache/pusht/lewm_*.npz) -> a list of one-episode dicts that
     windows() takes. d: frames uint8 (N, C, H, W), actions (N - E, 2) in world units, length (E,) frames per episode.

@@ -517,3 +517,41 @@ Template: README.md. World: docs/worlds/PUSH-T.md.
    learner's choice.
 9. **Speed (measured during the run):** 34 GFLOP per step (encoder 33.8), data loading 0.021 s of 0.17 s, so about 0.2
    TFLOP/s, about 8% of the M1 GPU's peak; LeWM's planning reached 0.7 TFLOP/s. A 2-3x faster step looks possible (not tested).
+
+**Training speed-up (2026-12-08, between E52 and E53; the learner's option C):** `WorldModel.step(stats=False)` skips the
+per-step readbacks of logging numbers to the CPU, and `prefetch()` cuts the next batch in a background thread. Weights after 200
+GPU steps are bit-identical to the old path (`tests/test_speed_identical.py` checks the same on CPU). Measured: about 0.12 s per
+step (E52's run averaged 0.16). The rest is the convolutions' backward pass on the M1 GPU (about 0.09 s); a channels-last layout
+made it slower (0.22 s), so it was not used.
+
+## E53. Does LeWM's PREDICTOR make our latent encode the T angle? (2026-12-08; the learner's option A) `experiments/push_t/e53_predictor.py`
+
+1. **Change (one, from the bring-up baseline):** our HistPredictor (residual MLP, history 2) -> LeWM's predictor, ported from
+   their code (MIT; `jepa/models/lewm_predictor.py`): moves through their action Embedder; a causal transformer of 6 AdaLN-zero
+   blocks (the action shifts, scales and gates each block's computation instead of being concatenated), 16 heads of 64, MLP
+   2048, dropout 0.1; then pred_proj (MLP with BatchNorm). It comes with its own window: history 3, a 4-frame window, the loss on
+   all 3 next-frame targets. Kept: our data, 64 px CNN encoder, D 16 (their predictor's width = D), SIGReg lam 1 with 64
+   directions, Adam 3e-4, clip 1, batch 256, seed 0, frameskip 1.
+2. **Rule (E52's, the learner's, reused):** linear angle probe R^2 on our held-out trajectories every 2k steps; >= 0.5 by 10k:
+   predictor implicated (stop); < 0.2 at 20k: ruled out (stop); in between: report and wait. Baseline: flat at -0.02 (E52 item 6).
+3. **Stopped at 2k steps (the learner: bisect instead):** R^2 -0.034 at 2k (0.34 s per step). Not a result.
+4. **Revised: the cheap half of a bisection** (the learner, 2026-12-08). Differences left between our setup and LeWM's:
+   1 encoder (64 px CNN vs 224 px ViT), 2 predictor, 3 history 3 + loss on 3 targets, 4 D 192 + BatchNorm projector, 5 LeWM's
+   SIGReg (1024 directions, weight 0.09, knots 0-3, x batch size, per time step), 6 AdamW 5e-5 + weight decay 1e-3, 7 frameskip 5,
+   8 training length (about 140k steps). This run changes 2-7 together (`experiments/push_t/e53_cheap_half.py`); keeps the
+   encoder, our data, batch 256, clip 1, the 20k budget. Same rule. If the angle appears: split {2, 3} vs {4-7}. If not: the cause
+   is in 1 or 8 (or needs both halves), and the next run is LeWM's full recipe at our budget (needs a rented GPU).
+   Caveat: lr 5e-5 is LeWM's, set for about 140k steps; at 20k it may learn too slowly (6 interacts with 8).
+5. **Not run: killed by the OS for memory (exit 137)**, with swap 13 of 14 GB already used; relaunched twice by mistake and the
+   Mac froze. No result. Memory rule since then: check swap before any GPU run; 137 = stop and report.
+6. **Desk checks (2026-12-08, numpy on CPU, no training) for the ours-vs-LeWM comparison:**
+   - **SIGReg strength.** Both statistics on the same z (B 128, T 4, D 192, 1024 directions). LeWM's value / ours: 130 (z at
+     half scale), 141 (z on a random 5-dim sheet). LeWM multiplies by the batch size (128); its knots and weights differ a little.
+     So LeWM's weight 0.09 acts like **our lam about 12**; E48's "LeWM's latent" (lam 0.1) was about **120x weaker** than LeWM's.
+     (On a true Gaussian the ratio is 523, but there both values are only sampling noise, which ours averages over 512 latents.)
+   - **How much of z LeWM's released model uses**: 38,544 latents recorded in E51 (planning episodes): participation ratio
+     60.6 of 192, 64 dims for 90% of the variance, mean std per dimension 0.99 (SIGReg's target is 1). Ours: 9.5 of 16
+     (bring-up), 5.5 of 192 (E48). LeWM's regulariser is obeyed; ours at lam 0.1 was not (SIGReg about 20x its floor, E48).
+   - H-JEPA's flat Push-T config (`~/Projects/H-JEPA/h_jepa/config/train/base/pusht.yaml`) keeps the same SIGReg (x batch size,
+     weight 0.09), encoder, lr, batch, history 3, frameskip 5; its predictor is smaller (depth 4, 8 heads, MLP 1024); it adds a
+     1-step rollout loss; 9-10 epochs.

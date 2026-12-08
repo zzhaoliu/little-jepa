@@ -31,14 +31,24 @@ H = 2                                                       # history length of 
 
 class WorldModel:
     def __init__(self, C=3, D=16, width=16, hidden=256, lam=1.0, n_dirs=64, lr=3e-4, clip=1.0, device="cpu",
-                 head="ln", head_hidden=None, fs=1):
+                 head="ln", head_hidden=None, fs=1, predictor="hist", sigreg_kind="ours", optim="adam", wd=0.0):
         """fs: frameskip (2026-11-23, LeWM uses 5). One predictor step spans fs moves; its action is
         the fs moves concatenated (2 fs numbers), and frames are fs moves apart."""
         self.fs = fs
         self.enc = FrameEncoder(C, D, width, head_hidden or hidden, head=head).to(device)
-        self.pred = HistPredictor(D, hidden, action_dim=2 * fs).to(device)
+        self.kind = predictor                                     # "hist" (ours) or "lewm" (E53: LeWM's transformer predictor)
+        if predictor == "lewm":                                   # windows of 4 frames, 3 moves; predicts frames 1..3 from 0..2
+            from jepa.models.lewm_predictor import LeWMPredictor
+            self.pred = LeWMPredictor(D, num_frames=3, action_dim=2 * fs).to(device)
+        else:
+            self.pred = HistPredictor(D, hidden, action_dim=2 * fs).to(device)
         self.D, self.lam, self.n_dirs, self.clip, self.device = D, lam, n_dirs, clip, device
-        self.opt = torch.optim.Adam(list(self.enc.parameters()) + list(self.pred.parameters()), lr=lr)
+        params = list(self.enc.parameters()) + list(self.pred.parameters())
+        self.opt = torch.optim.AdamW(params, lr=lr, weight_decay=wd) if optim == "adamw" else torch.optim.Adam(params, lr=lr)
+        self.sigreg_kind = sigreg_kind                            # "ours" or "lewm" (E53 cheap half: LeWM's SIGReg, over (T, B, D))
+        if sigreg_kind == "lewm":
+            from jepa.models.lewm_predictor import LeWMSIGReg
+            self.lewm_sigreg = LeWMSIGReg(num_proj=n_dirs).to(device)
 
     def encode(self, frames):
         """frames (B, T, C, H, W) -> z (B, T, D), each frame encoded alone."""
@@ -48,6 +58,7 @@ class WorldModel:
     def rollout(self, z_prev, z, moves):
         """Chain the predictor on its own outputs. z_prev, z: (B, D); moves (B, K+1, 2) =
         a_{t-1}, a_t, ..., a_{t+K-1}. -> (B, K, D): z^_{t+1} .. z^_{t+K}."""
+        assert self.kind == "hist", "rollout is written for HistPredictor"
         out = []
         for k in range(1, moves.shape[1]):
             z_prev, z = z, self.pred(z_prev, z, moves[:, k - 1], moves[:, k])
@@ -57,17 +68,27 @@ class WorldModel:
     def train_mode(self, on=True):
         self.enc.train(on); self.pred.train(on)
 
-    def step(self, frames, moves):
+    def step(self, frames, moves, stats=True):
         """One training step on windows: frames (B, 3, C, H, W) = o_{t-1}, o_t, o_{t+1};
-        moves (B, 2, 2) = a_{t-1}, a_t. -> dict of floats."""
+        moves (B, 2, 2) = a_{t-1}, a_t. -> dict of floats. stats=False (2026-12-08, speed): the same update, but no
+        logging numbers are read back from the GPU (each read makes the CPU wait); returns None. About 20% faster."""
         self.train_mode(True)
         z = self.encode(frames)
-        pred = self.pred(z[:, 0], z[:, 1], moves[:, 0], moves[:, 1])
-        mse = ((pred - z[:, 2]) ** 2).mean()
-        dirs = torch.nn.functional.normalize(torch.randn(self.D, self.n_dirs, device=self.device), dim=0)
-        sr = sigreg(z.flatten(0, 1), dirs)
+        if self.kind == "lewm":                                   # frames (B, 4, ...), moves (B, 3, 2): LeWM's loss on all 3 targets
+            mse = ((self.pred(z[:, :3], moves) - z[:, 1:]) ** 2).mean()
+        else:
+            pred = self.pred(z[:, 0], z[:, 1], moves[:, 0], moves[:, 1])
+            mse = ((pred - z[:, 2]) ** 2).mean()
+        if self.sigreg_kind == "lewm":
+            sr = self.lewm_sigreg(z.transpose(0, 1))
+        else:
+            dirs = torch.nn.functional.normalize(torch.randn(self.D, self.n_dirs, device=self.device), dim=0)
+            sr = sigreg(z.flatten(0, 1), dirs)
         loss = mse + self.lam * sr
         self.opt.zero_grad(); loss.backward()
+        if not stats:
+            torch.nn.utils.clip_grad_norm_(list(self.enc.parameters()) + list(self.pred.parameters()), self.clip)
+            self.opt.step(); return None
         gn = {name: float(torch.sqrt(sum((p.grad ** 2).sum() for p in m.parameters() if p.grad is not None)))
               for name, m in [("enc", self.enc), ("pred", self.pred)]}
         total = torch.nn.utils.clip_grad_norm_(list(self.enc.parameters()) + list(self.pred.parameters()), self.clip)

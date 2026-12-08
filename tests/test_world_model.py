@@ -85,3 +85,15 @@ def test_frameskip_model_windows_and_planning():
     assert 0 <= r["success_latched"] <= 1
     dt = explore_turning(PushTWorld(seed=1), 3, length=8, seed=1)
     assert dt["frames"].shape[1] == 9
+
+
+def test_lewm_predictor_is_causal_and_trains():
+    import numpy as np
+    from jepa.models.world_model import WorldModel
+    torch.manual_seed(0); wm = WorldModel(device="cpu", predictor="lewm"); wm.pred.eval()
+    z, a = torch.randn(4, 3, 16), torch.randn(4, 3, 2)
+    out = wm.pred(z, a); z2, a2 = z.clone(), a.clone(); z2[:, 2] += torch.randn(4, 16); a2[:, 2] += torch.randn(4, 2)   # random: a constant shift is removed by LayerNorm
+    out2 = wm.pred(z2, a2)
+    assert out.shape == (4, 3, 16) and torch.allclose(out[:, :2], out2[:, :2], atol=1e-6) and not torch.allclose(out[:, 2], out2[:, 2])
+    f, m = torch.rand(8, 4, 3, 64, 64), torch.rand(8, 3, 2)
+    assert wm.step(f, m)["mse"] > 0

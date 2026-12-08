@@ -22,9 +22,15 @@ Running as E50, the time-boxed dead-end check (docs/experiments/PUSH-T.md).
 **E51 paused (2026-12-08, the learner):** back to the main problem. Stage 0 results stand (E51 item 9).
 
 **E52 done (2026-12-08): the data is ruled out.** Our unchanged model on LeWM's frames: angle R^2 0.018 at 20k steps
-(guessing level), as on our data. Left of LeWM's recipe: architecture (ViT 224, transformer predictor) and training scale.
-Next: the learner's choice (E52 item 8). Option: speed up the training step (about 8% of the GPU used).
+(guessing level), as on our data.
 
-**Then:** the bisection from LeWM toward our setup (E50 item 3.2).
+**E53 (2026-12-08): no result.** The predictor-only run was stopped at 2k steps (the learner chose bisection); the cheap
+half (changes 2-7 together) was killed by the OS for memory (exit 137) and froze the Mac. Swap must be freed before any run.
 
-**Waiting on:** the learner (review step 1-2, then step 3); the Modal account (not needed yet).
+**New lead (E53 item 6, desk checks, no training):** LeWM's SIGReg multiplies by the batch size, so its weight 0.09 acts like
+our lam about 12. E48's "LeWM's latent" (lam 0.1) was about 120x weaker. LeWM's released z spreads over about 61 of 192
+dimensions with std 0.99 per dimension; ours over 5.5 of 192 (E48). Untested: D 192 at LeWM's strength.
+
+**Next: the learner's choice.** Proposed: E48's model with LeWM's SIGReg (one change), after a restart to free swap.
+
+**Waiting on:** the learner; the Modal account (only if the full recipe is needed).
