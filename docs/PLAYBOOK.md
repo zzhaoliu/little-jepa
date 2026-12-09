@@ -256,12 +256,19 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
    arithmetic) and 4-6x for the CNN; parallel runs slowed each other 2.5x (shared memory).
    *How:* experiments/compute/profile_compute.py, profile_cnn.py.
 2. **Cache what a seed has computed** (world models, critics).
-3. **Cloud:** free credits first to get the workflow running (Modal), then rent for sweeps.
-   Upload working files only, never the git history.
-
+3. **Cloud: script the setup, smoke-test, then rent by the hour; keep nothing on the machine.** *Why:* the first RunPod
+   session (2026-12-09, RTX 4090) rebuilt code, packages, data and tests in ~5 min from a 193 KB upload, so a persistent
+   volume or a stopped Pod saved ~3 min for a monthly fee; a 200-step smoke test (7.7x the M1, under $0.50 all in)
+   gave the price per step before any long run. Free credits were not worth the setup time (the learner's call).
+   *How:* `docs/CLOUD-GPU.md`, `experiments/compute/cloud_setup.sh`, `cloud_smoke.py`. Upload working files only
+   (never `.git`, `reading/`, `papers/`, `out/`); results home, then Terminate.
 4. **Save and probe on the last step of a run, not only on multiples of the probe interval.** *Why:* E53's lowlr2 ran
    85k -> 105k with a probe every 2k; 105k is not a multiple, so the final probe and checkpoint were skipped and the planning
    step failed on a missing file. *How:* `if s % every == 0 or s == last`.
+5. **A tiny model cannot fill a big GPU.** *Why:* our E53 model (62 GFLOP per step) ran at 0.0357 s per step on an RTX
+   4090: about 1.7 TFLOPS, 2% of the card; launching small GPU steps and cutting batches in Python cost more than the
+   maths. *How:* compute s per step x arithmetic per step before expecting a card's headline speed-up; the GPU usage
+   log (`nvidia-smi ... -l 2`) shows the waiting on runs longer than a few seconds.
 
 ## 8. Organising a project worked on with an agent (2026-11-24)
 

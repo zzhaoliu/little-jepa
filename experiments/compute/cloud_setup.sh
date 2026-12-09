@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Rebuild everything on a FRESH rented GPU machine, in a few minutes (docs/CLOUD-GPU.md, step 3).
+# Run it ON THE CLOUD MACHINE, from the unpacked code folder (the one holding jepa/, experiments/, tests/):
+#   bash experiments/compute/cloud_setup.sh            -> checks, installs, data, tests, 200-step smoke test
+#   bash experiments/compute/cloud_setup.sh RUN_ARGS   -> the same, then starts that run in the background, e.g.
+#   bash experiments/compute/cloud_setup.sh experiments/push_t/e53_sigreg.py pred
+# Everything it writes stays in this folder (.venv/, out/). It never uploads anything anywhere.
+# Assumes a PyTorch image (CUDA and torch already installed): it does NOT install torch, so the GPU build matches the drivers.
+set -euo pipefail
+cd "$(dirname "$0")/../.."                         # the code folder
+say() { printf '\n== %s ==\n' "$*"; }
+
+say "1/6 the machine"
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || { echo "no NVIDIA GPU visible: stop here"; exit 1; }
+python3 --version
+python3 -c "import torch, sys; print('torch', torch.__version__, '| cuda', torch.version.cuda, '| GPU ok:', torch.cuda.is_available()); sys.exit(0 if torch.cuda.is_available() else 1)" \
+  || { echo "torch cannot see the GPU: pick a PyTorch template/image and start again"; exit 1; }
+
+say "2/6 Python packages (a venv that reuses the image's torch)"
+if [ ! -x .venv/bin/python ]; then python3 -m venv --system-site-packages .venv; fi
+.venv/bin/python -m pip install -q --upgrade pip
+# pymunk is pinned exactly: it is the physics engine, so another version could make different data (the fingerprint
+# printed in step 3 must match the Mac's). The rest only need to be recent.
+.venv/bin/python -m pip install -q "pymunk==6.11.1" "numpy>=2" scipy scikit-learn shapely matplotlib pytest
+.venv/bin/python -c "import pymunk, numpy, sklearn, shapely; print('pymunk', pymunk.version, '| numpy', numpy.__version__, '| sklearn', sklearn.__version__)"
+
+say "3/6 Push-T data from its seeds (no upload: about a minute)"
+mkdir -p out/cache/pusht out/logs out/e52            # out/e52: where the e5x scripts write their curves
+PYTHONPATH=. .venv/bin/python experiments/compute/pusht_data.py
+
+say "4/6 tests"
+.venv/bin/python -m pytest -q
+
+# GPU usage log for everything from here on: every 2 s, % of time the GPU was busy and its memory in use.
+# Low "utilization.gpu" during training = the GPU waits (usually on Python cutting batches). Started once per machine.
+# (2026-12-09: every 10 s caught one reading of the 7 s smoke test; 2 s = 1,800 short lines an hour.)
+if ! pgrep -f "nvidia-smi --query-gpu=timestamp" > /dev/null; then
+  nohup nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,memory.total --format=csv -l 2 \
+    > "out/logs/gpu_$(date +%Y%m%d_%H%M).csv" 2>&1 &
+  echo "GPU usage log started: out/logs/gpu_*.csv"
+fi
+
+say "5/6 smoke test: 200 training steps, seconds per step vs the Mac's 0.275"
+PYTHONPATH=. .venv/bin/python experiments/compute/cloud_smoke.py --steps 200 --setting pred
+
+say "6/6 the run"
+if [ "$#" -eq 0 ]; then
+  echo "no run given: setup done. Copy results back and STOP/TERMINATE the machine if you are finished (docs/CLOUD-GPU.md step 4)."
+  exit 0
+fi
+log="out/logs/$(basename "$1" .py)_${2:-run}_$(date +%Y%m%d_%H%M).log"
+# nohup: the run keeps going if your connection drops; the log file is where to look.
+PYTHONPATH=. nohup .venv/bin/python "$@" > "$log" 2>&1 &
+echo "started (process $!), log: $log"
+echo "watch it:  tail -f $log      (Ctrl-C stops watching, not the run)"
