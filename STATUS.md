@@ -39,8 +39,11 @@ read to 17-22 u, the pusher to 22-79 u, against a 20 u tolerance (64 px = 8 u pe
 **E53 item 11:** same probe recipe as E51: our best latent places the T 4x worse than LeWM's (median 28 vs 6-7 u; angle
 8.9 vs 2.2 deg). Not a 64 px limit: E48 read the pusher to 3.6 u. Precision follows what the training rewards.
 
-**Next: the learner's choice.** Open: what makes LeWM's training reward a precise T (frameskip 5: the T moves more per
-prediction; its predictor; 3 targets). Checkpoints: out/cache/pusht/e53_sigreg_{20000,...,85000}_seed0.pt.
+**E53 item 12 (overnight):** A, frameskip 5: worse on every readout (T 39 vs 28 u, angle 18 vs 10 deg at 40k): not
+implicated. B, low learning rate 85k -> 105k: +0.006 angle R^2, T still 28 u: no slow gain. Planning 0-2% throughout.
+
+**Next: the learner's choice.** Left of LeWM's recipe: its predictor (transformer with AdaLN, 3 targets, history 3) and its
+encoder (ViT, 224 px). Latest checkpoints: out/cache/pusht/e53_sigreg_100000_seed0.pt, e53_fs5_40000_seed0.pt.
 Machine: free memory >= 30%, watchdog at 15%.
 
 **Waiting on:** the learner.

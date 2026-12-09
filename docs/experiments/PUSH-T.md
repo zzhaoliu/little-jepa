@@ -678,4 +678,32 @@ made it slower (0.22 s), so it was not used.
       be precise; it is precise about what its training rewards. At LeWM's strength the pusher drops to 44 u.
     - Limits: different test data (their expert demos with the goal T drawn; our exploration frames), fewer fit frames (6,600 vs
       16,568), and the sklearn MLP is not reliably better than ridge here (E48 pusher 11.7 vs 3.6 u): probe errors are upper bounds.
+12. **Overnight (2026-12-08/09, the learner: run A then B).** Chain `out/e53_chain2.log`, memory gate + watchdog, no incidents.
+    - **A: frameskip 5 at the E53 setting** (`e53_sigreg.py fs5`; from scratch, frames 5 moves apart, moves in blocks of 5;
+      40k steps, 0.118 s/step, 81 min). Rule set before: at 40k, precision probe (E51's recipe) T median <= 15 u AND angle
+      <= 5 deg: frameskip implicated. Control: the frameskip-1 run at 40k on the same probe (measured before the run).
+
+      | step | 10k | 20k | 30k | 40k | control (fs 1) 40k |
+      | ---- | --- | --- | --- | --- | ------------------ |
+      | angle R^2 linear | 0.254 | 0.450 | 0.512 | 0.561 | 0.657 |
+      | MLP probe pusher x/y | 0.89/0.85 | 0.83/0.81 | 0.80/0.75 | 0.78/0.70 | 0.87/0.84 |
+      | MLP probe T x/y | 0.91/0.93 | 0.91/0.92 | 0.90/0.91 | 0.89/0.90 | 0.96/0.96 |
+      | MLP probe cos/sin | 0.48/0.40 | 0.56/0.53 | 0.61/0.60 | 0.64/0.63 | 0.86/0.84 |
+      | precision MLP: T position (median u) | 34.2 | 36.3 | 36.1 | **38.6** | 27.7 |
+      | precision MLP: angle (median deg) | 27.7 | 20.3 | 19.3 | **18.3** | 9.8 |
+      | precision MLP: pusher (median u) | 37.5 | 45.1 | 50.0 | 53.2 | 38.6 |
+
+      **Verdict: not implicated; frameskip 5 makes every readout worse** after a faster start (angle R^2 0.25 vs 0.09 at 10k).
+      Planning (fs-5 planner, same 50 tasks): 0% success, T only 4%, final T 103 u, 34 deg. Not checked: why (fewer distinct
+      windows per episode; a 10-number move block into the same MLP predictor).
+    - **B: low learning rate for longer** (`lowlr2`: 85k -> 105k at lr 3e-5, rng 4, 0.123 s/step). Rule set before: linear angle
+      R^2 >= 0.82 at 105k: the slow gain is real. Linear R^2: 0.780 (85k), 0.784 (90k), 0.787 (100k), 0.786 (104k). Precision
+      MLP at 100k: T 28.0 u, angle 8.6 deg, pusher 44 u (80k: 27.8, 8.9, 43.5). **Verdict: no slow gain** (+0.006 in 19k
+      steps; the rule needed +0.04). The prediction loss kept falling (mse 0.0043 -> 0.0036).
+      Bug: 105k is not a multiple of the 2k probe interval, so the final probe and checkpoint were skipped; the 104k probe is
+      the last, the 100k checkpoint the latest saved (fixed in the script). Planning at 100k: success 2% / 0%, T only 10%,
+      final T 83 u, 29 deg.
+    - **Where this leaves the angle question:** at our resolution, encoder, predictor and data, the angle settles at about 0.78
+      linear / 0.88 MLP and the T at about 28 u, whatever the schedule; frameskip 5 makes it worse. Left of LeWM's recipe:
+      its predictor (transformer, 3 targets) and its encoder (ViT, 224 px).
 

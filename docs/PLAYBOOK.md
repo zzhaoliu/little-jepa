@@ -242,6 +242,10 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
 3. **Cloud:** free credits first to get the workflow running (Modal), then rent for sweeps.
    Upload working files only, never the git history.
 
+4. **Save and probe on the last step of a run, not only on multiples of the probe interval.** *Why:* E53's lowlr2 ran
+   85k -> 105k with a probe every 2k; 105k is not a multiple, so the final probe and checkpoint were skipped and the planning
+   step failed on a missing file. *How:* `if s % every == 0 or s == last`.
+
 ## 8. Organising a project worked on with an agent (2026-11-24)
 
 1. **Sort information by how long it stays true, and give each fact one home.** Stable

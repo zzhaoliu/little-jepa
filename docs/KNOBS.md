@@ -101,7 +101,7 @@ knob has been checked with 5 seeds yet.
 | predictor | residual MLP, history 2, 2 x 256 | `HistPredictor` | partly (E47: on true states) | learns contact only slowly |
 | SIGReg weight λ | 1 | `WorldModel(lam=)` | **yes** (E47, E53) | 0.1 collapses (3 dims), 10 loses the pusher (D 16). LeWM's form (`sigreg_kind="lewm"`, x batch size) at 0.09, batch 128, D 192 = our lam ~12: angle R^2 0.36 at 20k, 0.66 at 40k, 0.77 at 80k (levels off); pusher MLP 0.83 (E53 items 7-10) |
 | SIGReg directions | 64 | `WorldModel(n_dirs=)` | never | LeWM: 1024 |
-| frameskip | 1 | `WorldModel(fs=)` | partly (E49) | 5: no angle |
+| frameskip | 1 | `WorldModel(fs=)` | **yes** (E49, E53 item 12) | 5: no angle (E49, lam 1); at LeWM's SIGReg strength, 5 is worse on every readout (T 39 vs 28 u, angle 18 vs 10 deg at 40k) |
 | data | 30k exploration moves, 50% pokes | `data/push_t.py` `explore` | partly (E47, E49, E52) | 90% pokes, 5x data, turning pokes: no angle; LeWM's own frames (30k moves, `split_episodes`): no angle (E52) |
 | resolution | 64x64 RGB | `PushTWorld(res=)` | never | LeWM: 224 px ViT |
 | planner | CEM 300 x 30 rounds, top 30, horizon 25 moves, execute 5, budget 50 | `planning/cem.py` `cem_history`, `evaluation/push_t.py` | never | LeWM's protocol |
