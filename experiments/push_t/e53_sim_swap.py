@@ -13,6 +13,10 @@ cost is the cause; between -> both.
 true21 (2026-12-09, E53 item 19, the learner: run it): S-true with LeWM's move size: the starting spread of each move is
 0.21 (x 100 u = 21 u, LeWM's: it samples N(0, 1) in the data's standardised units, std 0.21 of its 100 u scale) instead of 1.
 Rule (set before): >= 70% success -> move size is the main cause of S-true's 35%; <= 45% -> not (look for a bug); between: partly.
+lewm21 (2026-12-09, E53 item 20, the learner: run it): S-true with LeWM's move size on LeWM's OWN tasks: 20 of its 630
+recorded runs (seed-0 runs, tasks 0, 10, ..., 190; start = its recorded first state, goal = the expert's state 25 steps later,
+both converted to our order; out/e53_viz_lewm.npz). Rule (set before): >= 80% no bug, our tasks are harder; <= 50% something
+in our simulator or planner is wrong; between: partly.
 Run: PYTHONPATH=. .venv/bin/python experiments/push_t/e53_sim_swap.py true|latent [n_tasks] [workers] -> out/e53_sim_swap_<arm>.npz"""
 import sys, time
 import numpy as np
@@ -28,13 +32,20 @@ def D(s, g):
     return np.maximum(pos / 20, ang / 20)
 
 
+def load_tasks(arm):
+    if arm == "lewm21":
+        V = np.load("out/e53_viz_lewm.npz"); idx = np.arange(0, 200, 10)                # seed-0 runs are the first 210
+        return dict(start=V["state"][idx, 0], goal=V["goal"][idx])
+    return dict(np.load(C + "eval_tasks.npz"))
+
+
 def task(args):
     k, arm = args
     if arm == "latent":
         import torch
         torch.set_num_threads(1)
     from jepa.worlds.push_t import PushTWorld, _space, _set, _ticks, _get, TICKS, dino_wm_success
-    tasks = dict(np.load(C + "eval_tasks.npz")); g = tasks["goal"][k]
+    tasks = load_tasks(arm); g = tasks["goal"][k]
     world = PushTWorld(seed=0)
     if arm == "latent":
         from jepa.models.world_model import WorldModel
@@ -60,11 +71,11 @@ def task(args):
     _set(world._bodies[0][1], world._bodies[0][2], tasks["start"][k])
     traj, hit = [world.true_state()[0]], False
     for _ in range(0, BUDGET, EXEC):
-        mu, sd = np.zeros((H, 2)), np.full((H, 2), 0.21 if arm == "true21" else 1.0)
+        mu, sd = np.zeros((H, 2)), np.full((H, 2), 0.21 if arm in ("true21", "lewm21") else 1.0)
         for _ in range(R):
             acts = np.clip(mu + sd * rng.standard_normal((S, H, 2)), -1, 1)
             end = simulate(acts)
-            if arm in ("true", "true21"):
+            if arm in ("true", "true21", "lewm21"):
                 cost = D(end, g)
             else:
                 with torch.no_grad():
@@ -83,7 +94,7 @@ if __name__ == "__main__":
     t0 = time.time(); res = []
     with Pool(w) as pool:
         for k, hit, traj in pool.imap_unordered(task, [(k, arm) for k in range(n)]):
-            g = np.load(C + "eval_tasks.npz")["goal"][k]; d = D(traj, g)
+            g = load_tasks(arm)["goal"][k]; d = D(traj, g)
             res.append((k, hit, traj))
             print(f"RES task {k:2d}: success {hit} | start D {d[0]:.1f} -> closest {d.min():.2f}, end {d[-1]:.2f} | "
                   f"{time.time() - t0:.0f} s", flush=True)

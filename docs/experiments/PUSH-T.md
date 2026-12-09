@@ -825,4 +825,15 @@ made it slower (0.22 s), so it was not used.
       but reaches the goal on about as many tasks; the tasks it wins differ (4 both, 3 only old, 4 only new): small moves
       lose the far-start tasks (10, 11: start D 21-22).
     - Next, by the rule: look for a bug. The decisive check is S-true on LeWM's own tasks.
+20. **S-true on LeWM's own tasks (2026-12-09, the learner: run it).** `e53_sim_swap.py lewm21`: 20 of LeWM's recorded
+    runs (seed 0, tasks 0, 10, ..., 190; its start state, its expert goal 25 steps later), true futures, true D, LeWM's
+    move size; CPU 3 workers, 20 min. Rule (set before): >= 80% no bug, our tasks harder; <= 50% something in our
+    simulator or planner is wrong. Caveat found during the run: these 20 are harder than LeWM's average (start D median
+    10.6 vs 6.4); LeWM itself succeeded on 14/20 (70%) of them.
+    - **Result: 30% (6/20), against LeWM's 70% on the same tasks.** By the rule: something is wrong.
+    - **Not the simulator**: replaying LeWM's recorded moves (42 runs) through our simulator reproduces its record
+      (pusher after 1 move 0.09 u; T after 25 moves 0.25 u, at the end 0.33 u median, 90% 2.7 u).
+    - So our planner, given the TRUE physics, loses to LeWM's planner with a learned model on the same tasks; it fails
+      even from start D 3.9 (task 18: closest 2.5). Lead: the score D = max(pos / 20, angle / 20) is flat for every
+      candidate that improves only the smaller part; LeWM's latent cost is a smooth sum. Untested.
 

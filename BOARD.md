@@ -164,6 +164,9 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
 - **Our planner matches LeWM's except in move size** (LeWM 21 u per move, ours 72 u); with true futures and cost, LeWM's
   move size stops the drift (end D 2.4 vs 5.0) but not the failures (40% vs 35%) (E53 item 19). Why S-true fails 60% of
   our tasks is open: our tasks or a bug. — supported (20 tasks)
+- **Our planner with TRUE physics loses to LeWM's planner with its learned model on LeWM's own tasks**: 30% vs 70% on
+  the same 20 tasks (10 LeWM-only wins, 2 ours-only). Our simulator reproduces LeWM's recorded runs (T 0.3 u median), so
+  the fault is in our planning loop or its score; the max-based score D is the lead (E53 item 20). — supported (20 tasks)
 - **LeWM's failures: the planner imagines reaching the goal equally well in failed and successful runs (sqrt J 1.4 vs 1.3);
   reality differs (latent error 9.0 vs 3.4 at block 5), and not on the recorded moves of the same tasks (2.5 in both)**.
   Suspect: the predictor on planner-chosen moves, above all during contact; encoder and cost are not flagged. Not

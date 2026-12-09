@@ -61,6 +61,10 @@ plan ranking vs true futures rho 0.35 at 5 moves, 0.12 at 25. Wrong at short ran
 **E53 item 19 (planner comparison):** our planner = LeWM's except move size (72 vs 21 u); S-true with LeWM's move size
 40% (was 35%): not the main cause; stops the drift. Next by the rule: S-true on LeWM's own tasks (bug or task difficulty).
 
+**E53 item 20 (S-true on LeWM's tasks):** 30% vs LeWM's 70% on the same 20 tasks: our planning loop is at fault, not
+the simulator (replay matches LeWM's record to 0.3 u). Lead: the max-based score D. Our planner results (items 13-19)
+all sit on this loop.
+
 **Running (2026-12-09):** E53 item 18 `pred2`: LeWM's predictor with LeWM's optimiser (AdamW 5e-5, wd 1e-3, warm-up 400,
 cosine to 0), 40k steps, about 3.3 h, log out/e53_chain5.log. Rule as item 14 (T <= 15 u and angle <= 5 deg at 40k).
 
