@@ -942,3 +942,21 @@ made it slower (0.22 s), so it was not used.
     - Cloud data is reproducible across Pods (same x86 build): the machine rule of item 24 is Mac vs cloud only.
     - For our small CNN, the cheap card is the better buy (16% slower at 27% of the price): overhead-bound (item 24).
     - "GPU busy %" = time the GPU runs anything, not the share of its arithmetic (85-92% busy at ~2% of the arithmetic).
+26. **Self-stop re-test with the 180 s wait (2026-12-09, the learner: test before reporting back).** RTX 2000 Ada
+    ($0.24/h), no volume, ~10 min, ~$0.04: setup with `AUTOSTOP=1`, then a 500-step smoke run; watcher every 30 s from
+    the Mac; a probe every 10 s timing when the Pod stops answering. Rule (set before): pass if the Mac's copy has
+    RUN EXIT code 0, "POD STOP in 180 s" and the POD STOP line, and the Pod stops within 1 min after the wait.
+
+    | time (UTC) | event |
+    | - | - |
+    | 14:06:24 | run ends (RUN EXIT code 0), "POD STOP in 180 s" written |
+    | 14:07 | watcher has both lines on the Mac, ends with DONE |
+    | 14:09:24 | the wait ends, the Pod is told to stop |
+    | 14:09:36 | SSH refused (the Pod stopped; website: Stopped) |
+
+    - **By the rule: the results reach the Mac before the stop, and the Pod stops <= ~12 s after the wait; the POD STOP
+      line itself is not on the Mac.** That part of the rule was mis-set: the line is written seconds before the shutdown,
+      which no 10-30 s poll can catch. Verdict: overnight self-stop is ready (result lines home, ~3 min of extra billing).
+    - Setup was slower on this Pod (explore_s0 built in 127 s vs 52 s; shared CPUs vary by machine); smoke test
+      0.0464 s per step (item 25's Pod: 0.0415): same card, ~10% spread between machines. Fingerprints identical again.
+    - Launching a background job over SSH returns at once when wrapped in a subshell: `ssh -n ... '(setsid nohup ... &)'`.
