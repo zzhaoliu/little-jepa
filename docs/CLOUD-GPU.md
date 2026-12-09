@@ -60,12 +60,12 @@ Move to an A100 only if a measurement says the 4090 is too small (GPU memory ful
 - **Never up:** `.git/`, `reading/`, `papers/`, `out/`, `.venv/`, `docs/` (not needed to run).
 - **Training data: no upload; evaluation data: upload (see below).** Our data is rebuilt on the machine from its seed by `experiments/compute/pusht_data.py`. It prints
   a **fingerprint** (an md5 checksum of the frames, states and actions arrays: a short string that changes if any number
-  changes). **The first session's fingerprints did not match the Mac's** (2026-12-09): the Mac rebuilds its own files
-  bit-identical, so it is a machine difference (x86 cloud vs ARM Mac, or numpy 2.5.4 vs 2.5.1), size unknown. Until the
-  cause is known: rebuild **training** data on the Pod (same kind of data), but **upload the evaluation files**
-  (`held_s777.npz`, 59 MB; any fixed task file a run uses) so cloud and Mac numbers are measured on the same examples.
-  Next session's one-change test: pin numpy to the Mac's version in `cloud_setup.sh`; if the fingerprints then match,
-  the version was the cause.
+  changes). **The first session's fingerprints did not match the Mac's** (2026-12-09). Not a stale cache (the Mac rebuilds
+  its own files bit-identical) and **not the numpy version** (the Mac with the cloud's numpy 2.5.4 still gives the Mac's
+  fingerprint, every element equal): it is the machine itself (x86 cloud vs ARM Mac: compiled maths and physics round
+  differently in the last digit, and Push-T's contacts amplify it). Size on the cloud side unknown. **Rule:** rebuild
+  **training** data on the Pod (same kind of data); **upload the evaluation files** (`held_s777.npz`, 59 MB; any fixed
+  task file a run uses) so cloud and Mac numbers are measured on the same examples.
 - **LeWM's dataset, if ever needed:** download it on the cloud machine from its original source (the LeWM / DINO-WM
   release), not from the Mac; our converters are `experiments/push_t/lewm_data_convert.py` and `dinowm_to_h5.py`.
   It is several GB, so that is when a network volume pays: download once, keep it on the volume.
