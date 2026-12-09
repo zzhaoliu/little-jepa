@@ -65,6 +65,9 @@ plan ranking vs true futures rho 0.35 at 5 moves, 0.12 at 25. Wrong at short ran
 the simulator (replay matches LeWM's record to 0.3 u). Lead: the max-based score D. Our planner results (items 13-19)
 all sit on this loop.
 
+**E53 item 21 (LeWM's solver + our simulator + D):** 90% vs our loop's 30% on the same tasks: our planning loop is
+broken; all our planning numbers so far are understated. Next: bisect the loop (B: execute 25 then replan; C: CEM details).
+
 **Running (2026-12-09):** E53 item 18 `pred2`: LeWM's predictor with LeWM's optimiser (AdamW 5e-5, wd 1e-3, warm-up 400,
 cosine to 0), 40k steps, about 3.3 h, log out/e53_chain5.log. Rule as item 14 (T <= 15 u and angle <= 5 deg at 40k).
 

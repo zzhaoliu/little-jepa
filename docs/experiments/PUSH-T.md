@@ -836,4 +836,18 @@ made it slower (0.22 s), so it was not used.
     - So our planner, given the TRUE physics, loses to LeWM's planner with a learned model on the same tasks; it fails
       even from start D 3.9 (task 18: closest 2.5). Lead: the score D = max(pos / 20, angle / 20) is flat for every
       candidate that improves only the smaller part; LeWM's latent cost is a smooth sum. Untested.
+21. **LeWM's own solver on our simulator with D (2026-12-09, the learner).** `experiments/push_t/e53_lewm_solver.py`,
+    run with the le-wm venv: stable_worldmodel's CEMSolver, unmodified, with LeWM's eval config (horizon 5 blocks x 5
+    moves, receding horizon 5 blocks = all 25 moves executed, 2 plans in 50 moves; 300 samples, var_scale 1, 30 steps,
+    top 30, seed 42; moves in standardised units -> LeWM's expert stats -> x 100 u). Model = our simulator, score = D.
+    Same 20 LeWM tasks as item 20. CPU 3 workers, 4 min.
+    Rule (set before): >= 60% our loop is at fault; <= 40% the score D is at fault.
+    - **Result: 90% (18/20)**, landing almost on the goal (closest D 0.01-0.1); LeWM's own system 70%, our loop with
+      the same simulator and D 30%. **By the rule: our planning loop is at fault**, not D, not the simulator.
+    - Every planner result in items 13-20 ran on our loop design (replan every 5 moves of a 25-move end-scored plan),
+      and so does our real planner (`evaluate` + `cem_history`): all understated.
+    - LeWM's learned model costs it about 20 points (90% perfect physics vs 70%).
+    - Differences left: execution (all 25 moves then replan vs 5 then replan), plan end aligned with the budget end,
+      unclipped standardised moves with the data's mean, no spread floor, current mean kept as candidate 0. Lead:
+      execution (elite-mean first moves of an end-scored plan are barely constrained). Untested.
 

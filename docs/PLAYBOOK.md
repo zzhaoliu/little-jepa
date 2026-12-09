@@ -225,6 +225,11 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
    vs 1.53). The planner compares candidates from ONE start, so only the local order matters. *How:* the simulator
    swap (`experiments/push_t/e53_sim_swap.py`): futures from the simulator, score true or latent; read the closest
    approach as well as success.
+10. **Validate each module against the reference implementation with an oracle, before blaming the learned parts.**
+   *Why:* for weeks every planning failure was read as a model failure; E53 item 21 ran LeWM's own solver on our
+   simulator with the true score and got 90% where our loop got 30%: our planner itself was the first bottleneck.
+   *How:* oracle world model (the simulator) + true score in our loop AND in the reference loop
+   (`experiments/push_t/e53_sim_swap.py`, `e53_lewm_solver.py`); they must agree before model work is judged by planning.
 
 ## 5. Planning and costs
 
