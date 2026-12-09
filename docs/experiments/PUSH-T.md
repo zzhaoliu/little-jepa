@@ -761,4 +761,25 @@ made it slower (0.22 s), so it was not used.
     - The bring-up's cost orders states best, through the pusher; it also plans closer (item 13: closest D 3.3 vs 6.3).
     - Limits: different state sets for ours and LeWM; rank only, not the cost's local slope; the D 0-2 bin has too few
       pairs for ours (0-1 goals).
+16. **Simulator swap: search, predictor or cost? (2026-12-09, the learner: run it).** `experiments/push_t/e53_sim_swap.py`,
+    CPU, 4 workers; S-true 13 min, S-latent 35 min. Our planner's settings unchanged (300 x 25-move candidates, 30 rounds,
+    30 elites, end state scored, 5 moves executed per plan, 50 moves); first 20 eval tasks. Candidates simulated in fresh
+    physics spaces from the live poses and velocities. Control: item 13's records of the same 20 tasks.
+    Rule (set before): S-true >= 70% search adequate, < 30% stop; S-latent >= 50% predictor, <= 10% cost, between both.
+
+    | arm (futures / score) | success | closest D, median | closest D < 2 | end D, median |
+    | - | - | - | - | - |
+    | control (our predictor / latent cost) | 0% (0/20) | 7.93 | 5% | 15.1 |
+    | S-true (simulator / true D) | 35% (7/20) | 1.53 | 60% | 5.0 |
+    | S-latent (simulator / latent cost, E53 100k) | 20% (4/20) | **1.40** | 70% | 7.5 |
+
+    - **By the rule: stage 1 in the middle band (search partly limiting); stage 2 'both'.**
+    - The closest-approach readout is sharper than success: with true futures, our latent cost brings the T as close
+      as the true distance does (median 1.40 vs 1.53). Swapping the predictor for the simulator moves us from 7.9 to
+      1.4; swapping the cost changes little. **The predictor is the main cause of being far off.**
+    - The last step is lost by everyone: S-latent misses 5 tasks at D 1.01-1.07 (our latent's precision, T 28 u, item
+      11); S-true also fails 13/20 and ends far from where it was closest (end 5.0 vs closest 1.5). The planner scores
+      only the end state 25 moves ahead, so near the goal it still plans a 25-move path and drifts away. Untested.
+    - Item 15's far-range rank test said the cost barely orders far states; this swap shows that does not stop it
+      from steering when futures are true (CEM compares candidates from one start, a local comparison).
 

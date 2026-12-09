@@ -219,6 +219,12 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
    but the failure cannot be pinned on the predictor, so the run answered a narrower question than intended. *How:*
    list the component's own optimiser settings next to ours in the proposal; if they differ, either copy them or state
    the confound and its follow-up test in the rule.
+9. **To find which module fails, swap a module for the truth; don't infer it from a global statistic.** *Why:* E53
+   item 15 found the latent cost barely ranks far states (rank correlation 0.06), which suggested the cost; item 16
+   swapped the simulator in for the predictor and the same cost steered as well as the true distance (closest D 1.40
+   vs 1.53). The planner compares candidates from ONE start, so only the local order matters. *How:* the simulator
+   swap (`experiments/push_t/e53_sim_swap.py`): futures from the simulator, score true or latent; read the closest
+   approach as well as success.
 
 ## 5. Planning and costs
 

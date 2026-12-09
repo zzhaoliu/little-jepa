@@ -51,6 +51,10 @@ implicated. B, low learning rate 85k -> 105k: +0.006 angle R^2, T still 28 u: no
 **E53 item 15 (cost geometry, C):** by its rule not implicated: far-range cost ordering is near zero for E53 (0.06) and LeWM
 (0.11) alike; near the goal LeWM's is better (0.47 vs 0.29). Our tasks start twice as far as LeWM's (D 12 vs 6).
 
+**E53 item 16 (simulator swap):** the predictor is the main cause: with true futures our latent cost gets as close as
+the true distance (closest D 1.40 vs 1.53; our planner 7.93). Success: S-true 35%, S-latent 20%, ours 0%. The search
+also drifts away near the goal (end-state-only scoring suspected).
+
 **Next: the learner's choice.** Left of LeWM's recipe: its predictor (transformer with AdaLN, 3 targets, history 3) and its
 encoder (ViT, 224 px). Latest checkpoints: out/cache/pusht/e53_sigreg_100000_seed0.pt, e53_fs5_40000_seed0.pt.
 Machine: free memory >= 30%, watchdog at 15%.

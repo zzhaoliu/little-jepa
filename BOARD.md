@@ -154,6 +154,10 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
 - **The latent cost orders far states (D 5-15) poorly for everyone**: rank correlation with the true distance, per goal,
   E53 0.06, LeWM 0.11, bring-up 0.36. Near the goal (D 2-5) LeWM 0.47, E53 0.29, bring-up 0.58. LeWM's success does not
   come from long-range cost ordering (E53 item 15). — supported (one checkpoint each)
+- **Our predictor is the main reason our planner is far off**: with the simulator's futures, our own latent cost (E53
+  100k) gets as close as the true distance does (closest D median 1.40 vs 1.53; our planner 7.93). The search also
+  loses the last step: with perfect futures and cost it succeeds 35%, then drifts away (end-state-only scoring is the
+  untested suspect) (E53 item 16, 20 tasks). — supported
 - **LeWM's failures: the planner imagines reaching the goal equally well in failed and successful runs (sqrt J 1.4 vs 1.3);
   reality differs (latent error 9.0 vs 3.4 at block 5), and not on the recorded moves of the same tasks (2.5 in both)**.
   Suspect: the predictor on planner-chosen moves, above all during contact; encoder and cost are not flagged. Not
