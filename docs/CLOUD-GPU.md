@@ -241,7 +241,7 @@ probe phase); `unreachable` = your Wi-Fi or the Pod stopped. Tested 2026-12-09 o
 then on a real Pod (RTX 2000 Ada): `runpodctl` and the Pod id found; the watcher over SSH (log copied home byte-identical,
 GPU busy % read); the early stop of a real `e53_sigreg.py run`; the Pod stopped itself after an `AUTOSTOP=1` run. The
 self-stop was faster than the watcher, so the short run's last lines were lost: `cloud_run.sh` now waits
-`AUTOSTOP_DELAY` (180 s) before stopping the Pod (not yet re-tested). "GPU busy %" counts the time the GPU runs
+`AUTOSTOP_DELAY` (180 s) before stopping the Pod; re-tested OK (PUSH-T E53 item 26: the results reach the Mac first, the Pod stops ~12 s after the wait). "GPU busy %" counts the time the GPU runs
 anything, not how much of its arithmetic is used (85-92% busy here while ~2% of the arithmetic).
 
 Overnight: `AUTOSTOP=1` and a `MAX_HOURS` ceiling, plus a volume disk at `/workspace` if the checkpoints must survive
