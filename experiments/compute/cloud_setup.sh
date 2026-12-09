@@ -15,6 +15,9 @@ nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader ||
 python3 --version
 python3 -c "import torch, sys; print('torch', torch.__version__, '| cuda', torch.version.cuda, '| GPU ok:', torch.cuda.is_available()); sys.exit(0 if torch.cuda.is_available() else 1)" \
   || { echo "torch cannot see the GPU: pick a PyTorch template/image and start again"; exit 1; }
+# Can this Pod stop itself (needed for AUTOSTOP and cloud_stop.sh)? Checked, not used here.
+pod_id=${RUNPOD_POD_ID:-$(tr '\0' '\n' < /proc/1/environ 2> /dev/null | sed -n 's/^RUNPOD_POD_ID=//p' || true)}
+echo "self-stop: runpodctl $(command -v runpodctl > /dev/null && echo found || echo MISSING) | Pod id ${pod_id:-MISSING}"
 
 say "2/6 Python packages (a venv that reuses the image's torch)"
 if [ ! -x .venv/bin/python ]; then python3 -m venv --system-site-packages .venv; fi
@@ -48,8 +51,11 @@ if [ "$#" -eq 0 ]; then
   echo "no run given: setup done. Copy results back and STOP/TERMINATE the machine if you are finished (docs/CLOUD-GPU.md step 4)."
   exit 0
 fi
-log="out/logs/$(basename "$1" .py)_${2:-run}_$(date +%Y%m%d_%H%M).log"
-# nohup: the run keeps going if your connection drops; the log file is where to look.
-PYTHONPATH=. nohup .venv/bin/python "$@" > "$log" 2>&1 &
-echo "started (process $!), log: $log"
-echo "watch it:  tail -f $log      (Ctrl-C stops watching, not the run)"
+run="$(basename "$1" .py)_${2:-run}_$(date +%Y%m%d_%H%M)"
+log="out/logs/$run.log"
+echo "$run" > out/logs/CURRENT                     # the watcher (cloud_watch.sh, on the Mac) reads this
+# nohup: the run keeps going if your connection drops. cloud_run.sh adds the guards (nan, stall, time ceiling,
+# AUTOSTOP); its settings come from the environment: STALL_MIN, MAX_HOURS, AUTOSTOP (see that file).
+nohup bash experiments/compute/cloud_run.sh "$log" "$@" > /dev/null 2>&1 &
+echo "started: $run (log $log)"
+echo "watch it from the Mac:  bash experiments/compute/cloud_watch.sh IP PORT"

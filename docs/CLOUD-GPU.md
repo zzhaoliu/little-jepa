@@ -213,6 +213,45 @@ A rule to set before running (proposal, yours to change): speed-up >= 5: the clo
 the ViT runs with the measured price per step; speed-up < 5: stop and find out why (CPU-bound batches, GPU not used)
 before paying for anything long. Time: about 5 minutes of setup plus under a minute of timing. Cost: under $0.50.
 
+## 6. Watching and stopping a run
+
+Four scripts in `experiments/compute/`; two run on the Pod, two on the Mac. Only small text crosses the network.
+
+| script | where | what it does |
+|---|---|---|
+| `cloud_run.sh` | Pod (started by `cloud_setup.sh` step 6) | runs the training script with **guards**: stops it on `nan`/`inf` in a RES line, on no new log line for `STALL_MIN` (20) minutes, or at `MAX_HOURS`; with `AUTOSTOP=1`, stops the Pod when the run ends for any reason. Every event is a line in the log (`RUN START`, `GUARD: why`, `RUN EXIT code n`, `POD STOP`) |
+| `cloud_podstop.sh` | Pod | stops this Pod from inside (`runpodctl pod stop`); used by the two above and below |
+| `cloud_watch.sh` | Mac | every 2 min: copies the **new** log lines home (`out/cloud/<run>/`), prints one status line (step, GPU busy %, minutes, cost, finish estimate) and `ALERT` lines (nan, guard stop, error, stall, GPU idle, over budget, Pod unreachable); ends by itself when the run ends |
+| `cloud_stop.sh` | Mac | stops the run early: marks the log `USER STOP`, stops the process, copies the rest of the log home, stops the Pod (`--keep-pod` to keep it) |
+
+Start a run (on the Pod; the settings go before the command):
+
+```bash
+MAX_HOURS=1.5 AUTOSTOP=1 bash experiments/compute/cloud_setup.sh experiments/push_t/e53_sigreg.py pred
+```
+
+Watch it (on the Mac; `TOTAL` = the run's last step, for the finish estimate; `BUDGET` in $):
+
+```bash
+TOTAL=40000 BUDGET=2 bash experiments/compute/cloud_watch.sh IP PORT
+```
+
+Stop it early (on the Mac):
+
+```bash
+bash experiments/compute/cloud_stop.sh IP PORT "why I stopped it"
+```
+
+How to read an ALERT: `nan` = the model diverged (the guard has already stopped it); `stall` = no progress line for
+20 min (a hang, or a long probe: look at the last line); `GPU idle` = below 5% busy for 30 s (hung, or a CPU-only
+probe phase); `unreachable` = your Wi-Fi or the Pod stopped. Tested 2026-12-09 on the Mac with a fake run (clean finish,
+nan, stall, early stop; the local copy byte-identical to the Pod's log); not yet on a real Pod: the first Pod session
+checks `runpodctl`, the Pod id (setup step 1 prints both) and one real stop.
+
+Overnight: `AUTOSTOP=1` and a `MAX_HOURS` ceiling, plus a volume disk at `/workspace` if the checkpoints must survive
+the stop (without one, a stopped Pod's files are wiped; the watcher's copy of the log is on the Mac). The watcher needs
+the Mac awake and online; the guards do not.
+
 ## What the first session taught (2026-12-09, RunPod, RTX 4090)
 
 The numbers are logged in `docs/experiments/PUSH-T.md` (smoke-test entry); this is only what changes the how-to.
