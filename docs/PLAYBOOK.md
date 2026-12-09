@@ -213,6 +213,12 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
    is not the cause" was confounded for two weeks. At the real strength the angle started to appear (E53 item 7).
    *How:* evaluate both implementations on one fixed z (a Gaussian, a squashed one, a low-dimensional one) and take
    the ratio; numpy, seconds.
+8. **When swapping in a component from another codebase, bring its training recipe with it, or name the gap as a
+   confound before the run.** A component's settings (learning rate, warm-up, optimiser) are tuned to it. *Why:* E53
+   item 14 ran LeWM's transformer predictor with our Adam 3e-4 and no warm-up (LeWM: AdamW 5e-5, warm-up); it failed,
+   but the failure cannot be pinned on the predictor, so the run answered a narrower question than intended. *How:*
+   list the component's own optimiser settings next to ours in the proposal; if they differ, either copy them or state
+   the confound and its follow-up test in the rule.
 
 ## 5. Planning and costs
 

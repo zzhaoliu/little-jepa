@@ -50,8 +50,9 @@ def t_only_success(state, goal):
 
 
 @torch.no_grad()
-def evaluate(wm, tasks, seed=0, verbose=True):
-    """Run MPC + CEM on all tasks at once. -> dict(success_latched, success_end, t_only_latched, ...)."""
+def evaluate(wm, tasks, seed=0, verbose=True, states=False):
+    """Run MPC + CEM on all tasks at once. -> dict(success_latched, success_end, t_only_latched, ...).
+    states=True (2026-12-09, for pictures): also 'states', the true state after every move (n, BUDGET + 1, 7)."""
     torch.manual_seed(seed)
     wm.enc.eval(); wm.pred.eval()
     fs = getattr(wm, "fs", 1)
@@ -67,6 +68,7 @@ def evaluate(wm, tasks, seed=0, verbose=True):
     z_prev = wm.enc(T(tasks["start_frames"][:, -1 - fs] / 255.0))          # the frame fs moves back
     a_prev = T(tasks["prev_moves"][:, -fs:].reshape(n, 2 * fs) / MOVE_SCALE)
     hit, hit_t = np.zeros(n, bool), np.zeros(n, bool)
+    traj = [world.true_state()]
     for k in range(0, BUDGET, EXEC):
         plan = cem_history(wm, z_prev, wm.enc(frame), a_prev, z_goal)
         for b in range(max(EXEC // fs, 1)):
@@ -74,7 +76,7 @@ def evaluate(wm, tasks, seed=0, verbose=True):
             for j in range(fs):
                 frames = world.respond(block[:, 2 * j:2 * j + 2].cpu().numpy() * MOVE_SCALE)
                 frame = T(frames[:, 1])
-                s = world.true_state()
+                s = world.true_state(); traj.append(s)
                 hit |= dino_wm_success(s, tasks["goal"]); hit_t |= t_only_success(s, tasks["goal"])
             z_prev, a_prev = wm.enc(f0), block
         if verbose:
@@ -85,4 +87,5 @@ def evaluate(wm, tasks, seed=0, verbose=True):
     da = np.degrees(np.abs(np.angle(np.exp(1j * (s[:, 6] - g[:, 6])))))
     return dict(success_latched=float(hit.mean()), success_end=float(dino_wm_success(s, g).mean()),
                 t_only_latched=float(hit_t.mean()), t_only_end=float(t_only_success(s, g).mean()),
-                final_T_dist=float(np.median(dT)), final_angle_err=float(np.median(da)))
+                final_T_dist=float(np.median(dT)), final_angle_err=float(np.median(da)),
+                **({"states": np.stack(traj, 1)} if states else {}))

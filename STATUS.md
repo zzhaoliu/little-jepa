@@ -42,6 +42,12 @@ read to 17-22 u, the pusher to 22-79 u, against a 20 u tolerance (64 px = 8 u pe
 **E53 item 12 (overnight):** A, frameskip 5: worse on every readout (T 39 vs 28 u, angle 18 vs 10 deg at 40k): not
 implicated. B, low learning rate 85k -> 105k: +0.006 angle R^2, T still 28 u: no slow gain. Planning 0-2% throughout.
 
+**E53 item 13 (pictures, out/e53_viz_*.png):** our planner is far off, not close: closest approach median 126 u / 23 deg
+(LeWM 17 u / 2 deg); the bring-up gets closer than E53. Resolution is not the binding limit yet.
+
+**E53 item 14 (LeWM's predictor, our optimiser, 40k):** fails its rule: angle 28.9 deg, T 35.0 u (control 9.8 deg,
+27.7 u); linear angle R2 about 0 throughout. Confound: our Adam 3e-4 vs LeWM's AdamW 5e-5 + warm-up.
+
 **Next: the learner's choice.** Left of LeWM's recipe: its predictor (transformer with AdaLN, 3 targets, history 3) and its
 encoder (ViT, 224 px). Latest checkpoints: out/cache/pusht/e53_sigreg_100000_seed0.pt, e53_fs5_40000_seed0.pt.
 Machine: free memory >= 30%, watchdog at 15%.

@@ -145,6 +145,12 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
 - **Neither frameskip 5 nor a longer low learning rate closes the precision gap**: frameskip 5 at LeWM's strength is worse
   on every readout at 40k (T 39 vs 28 u, angle 18 vs 10 deg, pusher 53 vs 39 u); 20k more steps at lr 3e-5 add +0.006 angle R^2
   and leave the T at 28 u (E53 item 12). Planning stays at 0-2%. — supported (one seed each)
+- **Our planning is far off, not nearly right**: at the closest moment of each run, the median position error is 126 u and
+  the angle 23 deg (LeWM 17 u, 2 deg; tolerance 20 u, 20 deg); difficulty-matched, LeWM succeeds 85% and we 0%. The 64 px
+  margin is not the binding limit yet. The bring-up (no angle) gets closer than E53 (D 3.3 vs 6.3) (E53 item 13). — settled
+- **LeWM's predictor, trained with our optimiser (Adam 3e-4), does not bring the angle in**: angle 29 deg, T 35 u at 40k
+  vs 10 deg, 28 u with our predictor; linear angle R2 about 0 throughout (E53 item 14). Not yet tested with LeWM's own
+  optimiser (AdamW 5e-5, warm-up). — supported (one seed)
 - **LeWM's failures: the planner imagines reaching the goal equally well in failed and successful runs (sqrt J 1.4 vs 1.3);
   reality differs (latent error 9.0 vs 3.4 at block 5), and not on the recorded moves of the same tasks (2.5 in both)**.
   Suspect: the predictor on planner-chosen moves, above all during contact; encoder and cost are not flagged. Not

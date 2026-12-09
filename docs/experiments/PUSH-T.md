@@ -706,4 +706,40 @@ made it slower (0.22 s), so it was not used.
     - **Where this leaves the angle question:** at our resolution, encoder, predictor and data, the angle settles at about 0.78
       linear / 0.88 MLP and the T at about 28 u, whatever the schedule; frameskip 5 makes it worse. Left of LeWM's recipe:
       its predictor (transformer, 3 targets) and its encoder (ViT, 224 px).
+13. **Pictures: what success looks like, and how far off we are (2026-12-09, the learner).** `experiments/push_t/e53_viz.py`
+    -> out/e53_viz_1_success.png, _2_runs.png, _3_closeness.png. Our planner re-run with states recorded after every move
+    (`evaluate(..., states=True)`; same 50 tasks; bring-up 30k and E53 100k, same success as before: 2% / 2%); LeWM: the 630
+    recorded E51 runs (control set, 210 tasks x 3 seeds). D = max(|(pusher, T) - goal| / 20 u, angle error / 20 deg).
+
+    | | start D (median) | closest D (median) | closest: position / angle (median) | reach D < 1 | D < 2 |
+    | - | - | - | - | - | - |
+    | LeWM | 6.4 | **0.85** | 17 u / 2 deg | 88% | 97% |
+    | ours E53 100k | 12.3 | **6.3** | 126 u / 23 deg | 2% | 8% |
+    | ours bring-up | 12.3 | 3.3 | | 2% | 18% |
+
+    Difficulty-matched (start D 5-10): LeWM 85% success, median closest D 0.86 (n 336); ours 0%, median closest D 5.0 (n 15).
+    - **We are far off, not close**: at its best moment our median run is still 6x outside the success box (126 u), so the
+      64 px margin (20 u = 2.5 px, figure 1) is not what blocks us now. The planner hardly moves toward the goal (closest D
+      ~ half the start D); the pusher wanders (figure 2).
+    - Our tasks start about twice as far as LeWM's (D 12.3 vs 6.4): a confound for any rate comparison, not for "far off".
+    - The bring-up gets closer than E53 (3.3 vs 6.3) despite having no angle: a better latent did not make the planner better.
+14. **LeWM's predictor on the E53 setting (2026-12-09, the learner: run the LeWM predictor test).** `e53_sigreg.py pred`:
+    the E53 setting (LeWM's SIGReg 0.09, batch 128, D 192, frameskip 1, our CNN at 64 px, Adam 3e-4 constant) with LeWM's
+    predictor (causal transformer, 6 AdaLN-zero blocks, history 3, 4-frame windows, loss on the 3 next frames), from
+    scratch, 40k steps, seed 0. 62 GFLOP per step (ours 27), 0.275 s per step on the M1 (about 0.23 TFLOPS, ~9% of peak).
+    Rule (set before): precision probe at 40k, T median <= 15 u AND angle <= 5 deg -> the predictor is implicated.
+
+    | precision probe (MLP), median | 10k | 20k | 30k | 40k | control (our predictor) 20k / 40k |
+    | - | - | - | - | - | - |
+    | T position | 38.3 u | 38.0 | 38.1 | **35.0** | 28.8 / 27.7 |
+    | angle | 45.5 deg | 38.3 | 35.9 | **28.9** | 14.4 / 9.8 |
+    | pusher | 30.0 u | 27.8 | 30.9 | 31.1 | 36.6 / 38.6 |
+
+    Linear angle R2 stayed at or below 0 for all 40k steps (-0.010 at 40k; control 0.657); MLP cos/sin R2 0.36/0.38.
+    - **Fails its rule**, by far: worse than the control on T and angle, slightly better on the pusher.
+    - Confound (flagged during the run, should have been flagged before): the optimiser was ours (Adam 3e-4, no warm-up);
+      LeWM trains this predictor with AdamW 5e-5 and warm-up. So the verdict is "LeWM's predictor under our optimiser
+      does not help", not "LeWM's predictor does not help". Untested guesses for the slowness: lr too high for a
+      transformer; AdaLN-zero starts as a copy of the input, which rewards slow features; 3-frame history.
+    - SIGReg was LeWM's at 0.09 as in the control (code checked; logged SIGReg 0.71-0.90, same range).
 
