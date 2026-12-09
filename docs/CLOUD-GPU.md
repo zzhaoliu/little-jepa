@@ -22,7 +22,7 @@ No. Five ideas, one at a time:
    when you start one. It is not a server; it is just a disk.
 4. **We do not need it.** What would be lost on terminate is cheap to rebuild: the code is 1.6 MB (upload in seconds),
    the packages install in about a minute, and our Push-T data regenerates from its seed (`explore()` is deterministic;
-   `explore_s0.npz` was rebuilt in 45 s on the M1, `held_s777` bit-identical on the same Mac; on another machine the numbers can differ slightly, so evaluation files are uploaded: section 2). `cloud_setup.sh` does the rest.
+   `explore_s0.npz` was rebuilt in 45 s on the M1, `held_s777` bit-identical on the same Mac; on another machine the numbers differ slightly: section 2). `cloud_setup.sh` does the rest.
    The only thing that must not be lost is the **results** (checkpoints, logs): copy them to the Mac before terminating.
 5. **So the plan:** rent a GPU only for the hours a run takes; set up with the script (~5 min); copy results home;
    terminate. Add a network volume later only if a run needs a big dataset (for example LeWM's, section 2) or
@@ -58,14 +58,14 @@ Move to an A100 only if a measurement says the 4090 is too small (GPU memory ful
 - **Up (each upload needs your OK, every time):** `jepa/`, `experiments/`, `tests/`, `pytest.ini`. That is all the
   code. There is no `requirements.txt`; the package list lives in `cloud_setup.sh` (step 2 of the script).
 - **Never up:** `.git/`, `reading/`, `papers/`, `out/`, `.venv/`, `docs/` (not needed to run).
-- **Training data: no upload; evaluation data: upload (see below).** Our data is rebuilt on the machine from its seed by `experiments/compute/pusht_data.py`. It prints
+- **No data upload or download (slow home network): data is built where it is used.** Our data is rebuilt on the machine from its seed by `experiments/compute/pusht_data.py`. It prints
   a **fingerprint** (an md5 checksum of the frames, states and actions arrays: a short string that changes if any number
   changes). **The first session's fingerprints did not match the Mac's** (2026-12-09). Not a stale cache (the Mac rebuilds
   its own files bit-identical) and **not the numpy version** (the Mac with the cloud's numpy 2.5.4 still gives the Mac's
   fingerprint, every element equal): it is the machine itself (x86 cloud vs ARM Mac: compiled maths and physics round
-  differently in the last digit, and Push-T's contacts amplify it). Size on the cloud side unknown. **Rule:** rebuild
-  **training** data on the Pod (same kind of data); **upload the evaluation files** (`held_s777.npz`, 59 MB; any fixed
-  task file a run uses) so cloud and Mac numbers are measured on the same examples.
+  differently in the last digit, and Push-T's contacts amplify it). Size on the cloud side unknown. **Rule (the learner, 2026-12-09: the home network is too slow to move data
+  files):** build all data on the machine that uses it, and treat cloud numbers like **another seed**: compare a cloud
+  run with a control **rerun on the cloud**, not with a Mac number, whenever the effect sought is near seed-to-seed spread.
 - **LeWM's dataset, if ever needed:** download it on the cloud machine from its original source (the LeWM / DINO-WM
   release), not from the Mac; our converters are `experiments/push_t/lewm_data_convert.py` and `dinowm_to_h5.py`.
   It is several GB, so that is when a network volume pays: download once, keep it on the volume.

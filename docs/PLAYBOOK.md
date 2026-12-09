@@ -249,11 +249,12 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
    object (Push-T).
 3. **Play pays while the world model is the bottleneck**, not after. *Why:* +13 points on the
    under-trained base (E32), about +2 on the trained one (E45).
-4. **Same seed, same code is not the same data on another machine: ship evaluation sets as files.** *Why:* Push-T
+4. **Same seed, same code is not the same data on another machine: compare runs made on the same machine.** *Why:* Push-T
    rebuilt from seed 777 on an x86 cloud GPU machine gave a different fingerprint from the ARM Mac, while the Mac rebuilt
    its own cache bit-identical, also with the cloud's numpy (2026-12-09); last-digit rounding differs by machine and
    contact physics amplifies it. *How:* `experiments/compute/pusht_data.py` prints an md5 fingerprint per file; compare
-   before trusting a rebuild; copy held-out and task files rather than rebuilding them; training data may be rebuilt.
+   before trusting a rebuild; where moving files is too costly (slow network), keep compared runs on one machine:
+   rerun the control there.
 
 ## 7. Compute
 
