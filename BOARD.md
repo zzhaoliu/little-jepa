@@ -180,8 +180,10 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
   encoder (20k) plans at 90%, the same as the true distance; with our predictor the same encoder plans at 5% (E53 item
   28). — supported (20 tasks, one seed; the gap is far beyond 20-task noise)
 - **224 px frames make a much more precise encoder** (angle 3.7 vs 12.7 deg, pusher 20 vs 36 u, T 17 vs 29 u at 20k; the
-  angle appears by 4k), but this does not reach planning while the predictor fails (full arm 0% vs 5%) (E53 item 28).
-  — supported (one seed)
+  angle appears by 4k), but this does not reach planning while the predictor fails (full arm 5% vs 5% at 40k) (E53
+  items 28, 30). — supported (one seed)
+- **The encoder-only planning test discriminates**: an untrained encoder steers in ~1/15 tasks where the trained one
+  steers in 18/20 (E53 item 30). — supported
 - **LeWM's failures: the planner imagines reaching the goal equally well in failed and successful runs (sqrt J 1.4 vs 1.3);
   reality differs (latent error 9.0 vs 3.4 at block 5), and not on the recorded moves of the same tasks (2.5 in both)**.
   Suspect: the predictor on planner-chosen moves, above all during contact; encoder and cost are not flagged. Not

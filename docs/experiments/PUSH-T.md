@@ -1019,4 +1019,19 @@ made it slower (0.22 s), so it was not used.
     stable_pretraining needed. `experiments/push_t/e53_cem_port_check.py`: two consecutive plans with the same seed are
     identical to the original (max diff 0.0). Reproduces item 22's encoder-only success on task 0 (E53 40k: closest D 0.01).
     `experiments/push_t/e53_res_planning.py` uses it (full / enc_only arms, any encoder checkpoint, cuda or DEV=cpu).
+30. **Resolution test, 40k verdict, and two checks of the encoder-only test (2026-12-10, the learner).**
+    - r224 40k precision (MLP, median): T 19.5 u, angle 3.9 deg, pusher 21.3 u (20k: 17.0 / 3.7 / 19.9: a plateau).
+      Linear angle R2 0.974 from 10k on; prediction mse 0.0137 (10k) -> 0.0075 (40k).
+    - Full arm at 40k (LeWM's planner, our encoder + predictor): **r64 5%, r224 5%** (closest D median 2.68 / 2.87).
+    - **Verdict by item 28's rule: resolution NOT shown as a planning culprit** (full within 10 points; enc_only r64
+      already at the 90% ceiling; probe T 1.4x better, not halved). It is a large win for encoder precision (angle).
+    - **Random-encoder control** (the learner: "is the encoder-only test too easy?"): the untrained r64 encoder (seed-0
+      init) in the enc_only arm: 1/15 tasks before it was stopped (max 30% even if all remaining had succeeded; rule set
+      before: <= 30% -> the trained encoder's 90% is evidence). The T barely moves (e.g. start D 15.1 -> closest 15.04).
+      **The encoder-only test discriminates; our trained 64 px latent is a good compass.**
+    - **Item 17's predictor test on the 20k checkpoints** (`e53_horizon.py CKPT RES`, now any checkpoint and size):
+      r64: imagined T error 28.0 u (k 5) / 104.8 u (k 25) vs "nothing moves" 31.7 / 119.2, plan-ranking rho 0.39 (H 5),
+      0.09 (H 25); r224: 37.0 / 109.0 vs 41.5 / 123.2 (its part B hit the 15-min timeout; its probe used 2,000 fit
+      frames, so its floor reads 21-30 u). **Our predictor barely imagines the T moving at either size.**
+    - Logs: out/cloud/e53_res/ (copied home); checkpoints r64/r224 at 20k home (out/cache/pusht/), 40k on the Pod only.
 
