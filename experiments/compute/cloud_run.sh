@@ -32,4 +32,10 @@ while kill -0 "$py" 2> /dev/null; do
 done
 wait "$py"; code=$?
 echo "RUN EXIT code $code $(date -u +%FT%TZ) after $(( ($(date +%s) - t0) / 60 )) min" >> "$log"
-if [ "${AUTOSTOP:-0}" = 1 ]; then bash "$here/experiments/compute/cloud_podstop.sh" "run ended (code $code)" "$log"; fi
+if [ "${AUTOSTOP:-0}" = 1 ]; then
+  # wait first: a stopped Pod without a volume loses its files, so the watcher (every 2 min) must copy the last lines
+  # (2026-12-09 test: an immediate stop beat the watcher, the short run's log was lost)
+  echo "POD STOP in ${AUTOSTOP_DELAY:-180} s (time for the watcher to copy these last lines)" >> "$log"
+  sleep "${AUTOSTOP_DELAY:-180}"
+  bash "$here/experiments/compute/cloud_podstop.sh" "run ended (code $code)" "$log"
+fi

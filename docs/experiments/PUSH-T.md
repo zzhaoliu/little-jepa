@@ -921,3 +921,24 @@ made it slower (0.22 s), so it was not used.
       calls would crash); run guards (nan, stall, time ceiling, Pod self-stop) and a watcher from the Mac, tested only
       locally with a fake run so far (`docs/CLOUD-GPU.md` section 6). Next: the first real cloud run verifies the
       self-stop and the watcher over SSH.
+25. **Cloud run tools verified on a real Pod (2026-12-09, the learner: "spin up a new pod to verify").** RunPod RTX 2000
+    Ada 16 GB ($0.24/h; the 4090 was out of capacity; same GPU generation), same template, no volume; ~10 min, ~$0.03.
+    Rule (set before): passes if the watcher's local copy is byte-identical to the Pod's log after an early stop, the run
+    ends with a USER STOP line, and the Pod stops itself within 1 min of an AUTOSTOP=1 run's end.
+
+    | check | result |
+    | - | - |
+    | runpodctl and the Pod id present (setup step 1) | yes |
+    | smoke test (item 24's setting), RTX 2000 Ada | 0.0415 s per step (4090: 0.0357; M1: 0.275), 6.6x |
+    | `e53_sigreg.py run` on cuda via `jepa/tools/device.py` | 0.018 s per step (M1 0.125); step 2k: pusher R2 0.76, dims 45.3 (Mac E53: 0.76, 46.1) |
+    | data fingerprints | identical to the first Pod's (724209a3..., 2dfb1913...) |
+    | watcher over SSH | log copied home, md5 identical to the Pod's; GPU 85-92% busy, 604 MiB |
+    | early stop (`cloud_stop.sh --keep-pod`) | USER STOP line, run ended (code 143), log home |
+    | self-stop after `AUTOSTOP=1` (500-step smoke run) | the Pod stopped itself (website: Stopped; SSH refused); not immediate, delay not measured |
+
+    - **By the rule: the watcher and early stop pass; the self-stop works but its timing is unmeasured,** and it beat the
+      watcher: the short run's log was wiped with the stopped Pod (no volume). Fix: `cloud_run.sh` waits AUTOSTOP_DELAY
+      (180 s) before the stop, and logs "POD STOP in 180 s" (not yet re-tested; the next AUTOSTOP run shows both times).
+    - Cloud data is reproducible across Pods (same x86 build): the machine rule of item 24 is Mac vs cloud only.
+    - For our small CNN, the cheap card is the better buy (16% slower at 27% of the price): overhead-bound (item 24).
+    - "GPU busy %" = time the GPU runs anything, not the share of its arithmetic (85-92% busy at ~2% of the arithmetic).

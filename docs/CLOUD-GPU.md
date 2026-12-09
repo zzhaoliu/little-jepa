@@ -237,9 +237,12 @@ bash experiments/compute/cloud_stop.sh IP PORT "why I stopped it"
 
 How to read an ALERT: `nan` = the model diverged (the guard has already stopped it); `stall` = no progress line for
 20 min (a hang, or a long probe: look at the last line); `GPU idle` = below 5% busy for 30 s (hung, or a CPU-only
-probe phase); `unreachable` = your Wi-Fi or the Pod stopped. Tested 2026-12-09 on the Mac with a fake run (clean finish,
-nan, stall, early stop; the local copy byte-identical to the Pod's log); not yet on a real Pod: the first Pod session
-checks `runpodctl`, the Pod id (setup step 1 prints both) and one real stop.
+probe phase); `unreachable` = your Wi-Fi or the Pod stopped. Tested 2026-12-09 on the Mac with a fake run (clean finish, nan, stall, early stop),
+then on a real Pod (RTX 2000 Ada): `runpodctl` and the Pod id found; the watcher over SSH (log copied home byte-identical,
+GPU busy % read); the early stop of a real `e53_sigreg.py run`; the Pod stopped itself after an `AUTOSTOP=1` run. The
+self-stop was faster than the watcher, so the short run's last lines were lost: `cloud_run.sh` now waits
+`AUTOSTOP_DELAY` (180 s) before stopping the Pod (not yet re-tested). "GPU busy %" counts the time the GPU runs
+anything, not how much of its arithmetic is used (85-92% busy here while ~2% of the arithmetic).
 
 Overnight: `AUTOSTOP=1` and a `MAX_HOURS` ceiling, plus a volume disk at `/workspace` if the checkpoints must survive
 the stop (without one, a stopped Pod's files are wiped; the watcher's copy of the log is on the Mac). The watcher needs

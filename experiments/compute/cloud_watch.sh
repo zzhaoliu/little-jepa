@@ -49,6 +49,7 @@ while true; do
     sleep 15; off=$(wc -c < "$loc" | tr -d ' '); remote "tail -c +$((off + 1)) $L.log" >> "$loc"
     tail -c +$((off + 1)) "$loc" | sed 's/^/  | /'
     if grep -q '^RUN EXIT code 0' "$loc"; then echo "DONE: the run finished cleanly. Local copy: $loc"; exit 0; fi
+    if grep -q '^USER STOP' "$loc"; then echo "STOPPED BY YOU: $(grep '^USER STOP' "$loc" | tail -1). Local copy: $loc"; exit 0; fi
     echo "ALERT the run is not running and did not finish cleanly: $(grep -E '^(RUN EXIT|GUARD|POD)' "$loc" | tail -2 | tr '\n' ' ')"; exit 2
   fi
   [ "$age" -gt $((STALL_MIN * 60)) ] && alert stall "no new log line for $((age / 60)) min"
