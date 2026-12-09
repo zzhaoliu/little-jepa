@@ -782,4 +782,47 @@ made it slower (0.22 s), so it was not used.
       only the end state 25 moves ahead, so near the goal it still plans a 25-move path and drifts away. Untested.
     - Item 15's far-range rank test said the cost barely orders far states; this swap shows that does not stop it
       from steering when futures are true (CEM compares candidates from one start, a local comparison).
+17. **Does our predictor's error compound over the planner's 25 steps? (2026-12-09, the learner: run 1).**
+    `experiments/push_t/e53_horizon.py`, CPU, 81 s, E53 100k. A: 150 fresh trajectories (seed 777, 27 moves), imagined
+    T position (MLP probe, E51 recipe) vs the true state at step k; floor = probe on the real frame; copy = probe on the
+    start frame (nothing moves). B: 20 eval tasks x 300 random candidates; rank correlation of the imagined cost with the
+    cost of the encoded simulated end (what S-latent used), at horizons 5 / 10 / 25.
+    Rule (set before): compounding if B's rho at H 25 < 0.5 while at H 5 >= 0.7 and A's error at k 25 >= 2x at k 5;
+    if rho at H 5 < 0.5 already: wrong at short range too.
+
+    | k | 1 | 5 | 10 | 25 |
+    | - | - | - | - | - |
+    | T error, imagined (u) | 28.5 | 35.4 | 46.4 | **99.9** |
+    | floor (real frame) | 28.4 | 22.0 | 21.0 | 19.7 |
+    | copy (nothing moves) | 29.7 | 33.0 | 56.0 | **117.4** |
+
+    B: rho H 5 **+0.35**, H 10 +0.20, H 25 +0.12 (median over 20 tasks).
+    - **By the rule: wrong at short range too, not only compounding** (rho 0.35 at H 5).
+    - The imagined T tracks the "nothing moves" guess (100 vs 117 u at k 25; real frame 20 u): our predictor barely
+      predicts the T being pushed, so imagined plans hardly differ in what they do to the T.
+    - The error does grow 2.8x from k 5 to 25, so compounding adds to it.
+    - Answer to the learner: item 16's S-true (true futures, true score) succeeded only 35%: the search is a second,
+      model-independent bottleneck (end-state-only scoring, 300 x 30 samples over 50 numbers, far starts). Untested.
+18. **(running) LeWM's predictor with LeWM's optimiser** (`e53_sigreg.py pred2`): AdamW 5e-5, wd 1e-3, warm-up 400 steps
+    from 0, cosine to 0 at 40k (LeWM's LinearWarmupCosineAnnealingLR defaults: 1% warm-up). Rule as item 14. Result: a
+    later entry.
+19. **Our planner vs LeWM's, and S-true with LeWM's move size (2026-12-09, the learner: "with true state, physics and
+    cost only 35%: how can LeWM get 88%? Is there a bug?").** Line-by-line comparison with le-wm (config/eval/pusht.yaml,
+    solver/cem.yaml, stable_worldmodel/solver/cem.py, policy.py, jepa.py criterion): same 300 / 30 / 30, same end-state
+    squared-distance cost, same 25-move plan; LeWM replans every 25 moves (2 plans), ours every 5; LeWM's warm start
+    reuses nothing (the whole plan is executed). **One large difference: move size.** LeWM samples N(0, 1) in the data's
+    standardised units (expert move std 0.21 x 100 u = 21 u), unclipped; ours N(0, 1) clipped to +-1 x 100 u (std 72 u,
+    32% pinned at 100 u). Our exploration data's moves: std 50 u.
+    Test: S-true with the starting spread 0.21 (`e53_sim_swap.py true21`, CPU 3 workers, 20 min). Rule (set before):
+    >= 70% move size is the main cause; <= 45% not (look for a bug); between partly.
+
+    | S-true arm | success | closest D, median | closest D < 2 | end D, median |
+    | - | - | - | - | - |
+    | move spread 1 (72 u) | 35% (7/20) | 1.53 | 60% | 5.04 |
+    | move spread 0.21 (21 u, LeWM's) | 40% (8/20) | 1.28 | 60% | **2.38** |
+
+    - **By the rule: move size is not the main cause** (40%). It stops the drift away from the goal (end D 5.0 -> 2.4)
+      but reaches the goal on about as many tasks; the tasks it wins differ (4 both, 3 only old, 4 only new): small moves
+      lose the far-start tasks (10, 11: start D 21-22).
+    - Next, by the rule: look for a bug. The decisive check is S-true on LeWM's own tasks.
 

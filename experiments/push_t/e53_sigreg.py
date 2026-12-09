@@ -20,6 +20,9 @@ probe: frameskip implicated in LeWM's precision. Control: the E53 40k checkpoint
 lowlr2 (2026-12-08, the learner: B): the 85k checkpoint for 20k more steps at lr 3e-5, rng seed 4. Rule set before: linear
 angle R^2 >= 0.82 at 105k: a low rate keeps helping (slow gain); otherwise not, at this length.
 precision CKPT [fs]: the precision probe on one checkpoint.
+pred2 (2026-12-09, E53 item 18, the learner: run 3): as pred, but LeWM's optimiser: AdamW 5e-5, weight decay 1e-3, linear
+warm-up from 0 over the first 1% of steps (400), then cosine to 0 at 40k (LeWM's LinearWarmupCosineAnnealingLR defaults).
+Same rule as pred (precision T <= 15 u AND angle <= 5 deg at 40k); control: pred (Adam 3e-4) and the E53 run.
 pred (2026-12-09, the learner: run the LeWM predictor test): the E53 setting (LeWM's SIGReg 0.09, batch 128, D 192, fs 1) with
 LeWM's predictor (causal transformer, 6 AdaLN-zero blocks, history 3, 4-frame windows, loss on all 3 next frames), from scratch,
 40k steps, rng 0; checkpoints every 10k with the MLP and precision probes. Rule set before: at 40k, precision probe T median
@@ -67,10 +70,10 @@ def swap():
     return subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout.strip()
 
 
-def model(lr=3e-4, fs=1, predictor="hist"):
+def model(lr=3e-4, fs=1, predictor="hist", optim="adam", wd=0.0):
     torch.manual_seed(0)
     return WorldModel(device=dev, D=192, head="bn", head_hidden=2048, n_dirs=1024, sigreg_kind="lewm", lam=0.09, lr=lr, fs=fs,
-                      predictor=predictor)
+                      predictor=predictor, optim=optim, wd=wd)
 
 
 def main():
@@ -97,19 +100,26 @@ def main():
         fs = int(sys.argv[3]) if len(sys.argv) > 3 else 1; wm = model(fs=fs)
         ck = torch.load(sys.argv[2], map_location=dev); wm.enc.load_state_dict(ck["enc"]); wm.train_mode(False)
         precision(wm, S, sys.argv[2].split("/")[-1]); return
-    fs = 5 if mode == "fs5" else 1; name = {"fs5": "e53_fs5", "pred": "e53_pred"}.get(mode, "e53_sigreg")
-    resume = mode not in ("run", "fs5", "pred"); every = 1000 if mode == "lowlr" else 2000
-    wm = model(3e-5 if mode in ("lowlr", "lowlr2") else 3e-4, fs=fs, predictor="lewm" if mode == "pred" else "hist"); out, t0 = [], time.time()
+    fs = 5 if mode == "fs5" else 1; name = {"fs5": "e53_fs5", "pred": "e53_pred", "pred2": "e53_pred2"}.get(mode, "e53_sigreg")
+    resume = mode not in ("run", "fs5", "pred", "pred2"); every = 1000 if mode == "lowlr" else 2000
+    if mode == "pred2":
+        wm = model(5e-5, predictor="lewm", optim="adamw", wd=1e-3)
+        sched = torch.optim.lr_scheduler.LambdaLR(wm.opt, lambda i: i / 400 if i < 400 else 0.5 * (1 + np.cos(np.pi * (i - 400) / (40000 - 400))))
+    else:
+        wm = model(3e-5 if mode in ("lowlr", "lowlr2") else 3e-4, fs=fs, predictor="lewm" if mode == "pred" else "hist"); sched = None
+    out, t0 = [], time.time()
     first, last, src, seed = {"run": (1, 20000, None, 0), "resume": (20001, 40000, 20000, 1), "resume80": (40001, 80000, 40000, 2),
                               "lowlr": (80001, 85000, 80000, 3), "fs5": (1, 40000, None, 0), "lowlr2": (85001, 105000, 85000, 4),
-                              "pred": (1, 40000, None, 0)}[mode]
+                              "pred": (1, 40000, None, 0), "pred2": (1, 40000, None, 0)}[mode]
     if resume:
         ck = torch.load(f"{C}e53_sigreg_{src}_seed0.pt", map_location=dev); wm.enc.load_state_dict(ck["enc"]); wm.pred.load_state_dict(ck["pred"])
     rng = np.random.default_rng(seed)
-    it = prefetch(windows_seq(tr, 128, n_frames=4, fs=1, rng=rng) if mode == "pred" else
+    it = prefetch(windows_seq(tr, 128, n_frames=4, fs=1, rng=rng) if mode in ("pred", "pred2") else
                   windows_fs(tr, 128, fs=5, rng=rng) if fs == 5 else windows(tr, 128, rng=rng))
     for s in range(first, last + 1):
         f, m = (T(x) for x in next(it)); L = wm.step(f, m, stats=(s % every == 0))
+        if sched is not None:
+            sched.step()
         if s == first + 199:
             torch.mps.synchronize(); print(f"RES speed: {(time.time() - t0) / 200:.3f} s per step; swap {swap()}", flush=True)
         if s % every == 0 or s == last:  # (2026-12-09 fix: lowlr2 ended at 105k, not a multiple of 2k: no final save)
@@ -117,15 +127,15 @@ def main():
             out.append(dict(step=s, r2=r2, err=e, pusher_r2=pr2, dims=dims, mse=L["mse"], sigreg=L["sigreg"], t=time.time() - t0))
             print(f"RES step {s}: angle R2 {r2:.3f}, median error {e:.0f} deg | pusher R2 {pr2:.2f} | dims used {dims:.1f} | "
                   f"mse {L['mse']:.5f} sigreg {L['sigreg']:.3f} | {time.time() - t0:.0f} s", flush=True)
-            json.dump(out, open("out/e52/curve_sigreg" + {"run": "", "resume": "_40k", "resume80": "_80k", "lowlr": "_lowlr", "fs5": "_fs5", "lowlr2": "_lowlr2", "pred": "_pred"}[mode] + ".json", "w"))
-            if (mode in ("resume80", "fs5", "lowlr2", "pred") and s % 10000 == 0) or (mode in ("lowlr", "lowlr2") and s == last):
+            json.dump(out, open("out/e52/curve_sigreg" + {"run": "", "resume": "_40k", "resume80": "_80k", "lowlr": "_lowlr", "fs5": "_fs5", "lowlr2": "_lowlr2", "pred": "_pred", "pred2": "_pred2"}[mode] + ".json", "w"))
+            if (mode in ("resume80", "fs5", "lowlr2", "pred", "pred2") and s % 10000 == 0) or (mode in ("lowlr", "lowlr2") and s == last):
                 torch.save(dict(enc=wm.enc.state_dict(), pred=wm.pred.state_dict()), f"{C}{name}_{s}_seed0.pt")
                 y = lambda st: np.column_stack([st[:, 0], st[:, 1], st[:, 4], st[:, 5], np.cos(st[:, 6]), np.sin(st[:, 6])])
                 r = state_probe(zs(wm, S[0]), y(S[1]), zs(wm, S[2]), y(S[3]), names=["px", "py", "Tx", "Ty", "cos", "sin"], steps=2000)
                 print(f"RES step {s} MLP probe: " + " | ".join(f"{k} {v[1]:.2f}" for k, v in r.items()), flush=True)
-                if mode in ("fs5", "lowlr2", "pred"):
+                if mode in ("fs5", "lowlr2", "pred", "pred2"):
                     wm.train_mode(False); precision(wm, S, f"{name} {s}")
-            if mode in ("resume80", "lowlr", "fs5", "lowlr2", "pred"):
+            if mode in ("resume80", "lowlr", "fs5", "lowlr2", "pred", "pred2"):
                 verdict = None
             elif resume:
                 verdict = ("LENGTH ENOUGH" if r2 >= 0.6 else "PLATEAU" if r2 < 0.45 else None) if s == last else None

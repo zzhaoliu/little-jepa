@@ -10,6 +10,9 @@ pusher and T poses AND velocities (T velocity and spin included, read from the l
 Rule (set before): stage 1 S-true >= 70% -> search adequate, go on; < 30% -> stop (the search is the bottleneck);
 between -> go on, read stage 2 relative to it. Stage 2 S-latent >= 50% -> predictor is the main cause; <= 10% -> the latent
 cost is the cause; between -> both.
+true21 (2026-12-09, E53 item 19, the learner: run it): S-true with LeWM's move size: the starting spread of each move is
+0.21 (x 100 u = 21 u, LeWM's: it samples N(0, 1) in the data's standardised units, std 0.21 of its 100 u scale) instead of 1.
+Rule (set before): >= 70% success -> move size is the main cause of S-true's 35%; <= 45% -> not (look for a bug); between: partly.
 Run: PYTHONPATH=. .venv/bin/python experiments/push_t/e53_sim_swap.py true|latent [n_tasks] [workers] -> out/e53_sim_swap_<arm>.npz"""
 import sys, time
 import numpy as np
@@ -27,9 +30,10 @@ def D(s, g):
 
 def task(args):
     k, arm = args
-    import torch
+    if arm == "latent":
+        import torch
+        torch.set_num_threads(1)
     from jepa.worlds.push_t import PushTWorld, _space, _set, _ticks, _get, TICKS, dino_wm_success
-    torch.set_num_threads(1)
     tasks = dict(np.load(C + "eval_tasks.npz")); g = tasks["goal"][k]
     world = PushTWorld(seed=0)
     if arm == "latent":
@@ -56,11 +60,11 @@ def task(args):
     _set(world._bodies[0][1], world._bodies[0][2], tasks["start"][k])
     traj, hit = [world.true_state()[0]], False
     for _ in range(0, BUDGET, EXEC):
-        mu, sd = np.zeros((H, 2)), np.ones((H, 2))
+        mu, sd = np.zeros((H, 2)), np.full((H, 2), 0.21 if arm == "true21" else 1.0)
         for _ in range(R):
             acts = np.clip(mu + sd * rng.standard_normal((S, H, 2)), -1, 1)
             end = simulate(acts)
-            if arm == "true":
+            if arm in ("true", "true21"):
                 cost = D(end, g)
             else:
                 with torch.no_grad():

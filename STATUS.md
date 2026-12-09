@@ -55,6 +55,15 @@ implicated. B, low learning rate 85k -> 105k: +0.006 angle R^2, T still 28 u: no
 the true distance (closest D 1.40 vs 1.53; our planner 7.93). Success: S-true 35%, S-latent 20%, ours 0%. The search
 also drifts away near the goal (end-state-only scoring suspected).
 
+**E53 item 17 (predictor by horizon):** our predictor barely imagines the T moving (error ~ "nothing moves" guess);
+plan ranking vs true futures rho 0.35 at 5 moves, 0.12 at 25. Wrong at short range, compounding on top.
+
+**E53 item 19 (planner comparison):** our planner = LeWM's except move size (72 vs 21 u); S-true with LeWM's move size
+40% (was 35%): not the main cause; stops the drift. Next by the rule: S-true on LeWM's own tasks (bug or task difficulty).
+
+**Running (2026-12-09):** E53 item 18 `pred2`: LeWM's predictor with LeWM's optimiser (AdamW 5e-5, wd 1e-3, warm-up 400,
+cosine to 0), 40k steps, about 3.3 h, log out/e53_chain5.log. Rule as item 14 (T <= 15 u and angle <= 5 deg at 40k).
+
 **Next: the learner's choice.** Left of LeWM's recipe: its predictor (transformer with AdaLN, 3 targets, history 3) and its
 encoder (ViT, 224 px). Latest checkpoints: out/cache/pusht/e53_sigreg_100000_seed0.pt, e53_fs5_40000_seed0.pt.
 Machine: free memory >= 30%, watchdog at 15%.

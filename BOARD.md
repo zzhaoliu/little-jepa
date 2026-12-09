@@ -158,6 +158,12 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
   100k) gets as close as the true distance does (closest D median 1.40 vs 1.53; our planner 7.93). The search also
   loses the last step: with perfect futures and cost it succeeds 35%, then drifts away (end-state-only scoring is the
   untested suspect) (E53 item 16, 20 tasks). — supported
+- **Our predictor barely imagines the T being pushed**: its imagined T error follows the "nothing moves" guess (100 vs
+  117 u at 25 moves; real frame 20 u), and its plan ranking matches true futures poorly already at 5 moves (rho 0.35)
+  (E53 item 17). — supported (one checkpoint)
+- **Our planner matches LeWM's except in move size** (LeWM 21 u per move, ours 72 u); with true futures and cost, LeWM's
+  move size stops the drift (end D 2.4 vs 5.0) but not the failures (40% vs 35%) (E53 item 19). Why S-true fails 60% of
+  our tasks is open: our tasks or a bug. — supported (20 tasks)
 - **LeWM's failures: the planner imagines reaching the goal equally well in failed and successful runs (sqrt J 1.4 vs 1.3);
   reality differs (latent error 9.0 vs 3.4 at block 5), and not on the recorded moves of the same tasks (2.5 in both)**.
   Suspect: the predictor on planner-chosen moves, above all during contact; encoder and cost are not flagged. Not
