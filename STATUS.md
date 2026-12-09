@@ -71,8 +71,11 @@ broken; all our planning numbers so far are understated. Next: bisect the loop (
 **E53 item 22 (our models in LeWM's planner + cost):** E53 100k 10%, bring-up 30%, LeWM 70%, oracle 90% on the same 20
 tasks. The loop was most of our 0-2%; the rest of the gap is our encoder + predictor (predictor first, item 17).
 
-**Running (2026-12-09):** E53 item 18 `pred2`: LeWM's predictor with LeWM's optimiser (AdamW 5e-5, wd 1e-3, warm-up 400,
-cosine to 0), 40k steps, about 3.3 h, log out/e53_chain5.log. Rule as item 14 (T <= 15 u and angle <= 5 deg at 40k).
+**E53 items 18 + 23 (LeWM's predictor design):** pred2 fails its probe rule (T 37 u, angle 53 deg); in LeWM's planner
+pred 10%, pred2 0% vs E53 10%: the predictor design is not our gap. Next suspect: the encoder (ViT) or LeWM's whole
+recipe, on a cloud GPU (`docs/CLOUD-GPU.md`: the learner chooses provider, GPU, budget).
+
+Nothing is running.
 
 **Next: the learner's choice.** Left of LeWM's recipe: its predictor (transformer with AdaLN, 3 targets, history 3) and its
 encoder (ViT, 224 px). Latest checkpoints: out/cache/pusht/e53_sigreg_100000_seed0.pt, e53_fs5_40000_seed0.pt.

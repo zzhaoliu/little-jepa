@@ -173,6 +173,9 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
 - **With LeWM's planner and cost, our models reach 10-30% where LeWM's reach 70%** (same 20 LeWM tasks; oracle 90%):
   E53 100k 10%, bring-up 30%; neither wins a task LeWM loses. The gap is now our encoder + predictor (E53 item 22).
   — supported (20 tasks)
+- **LeWM's predictor design does not close our gap**: jointly trained with our CNN encoder, it plans at 10% (our Adam)
+  and 0% (LeWM's optimiser, 40k steps) in LeWM's planner, vs 10% with our predictor; probes are worse too (angle 29 /
+  53 deg vs 10) (E53 items 14, 18, 23). The remaining suspect is the encoder or the whole recipe. — supported (one seed)
 - **LeWM's failures: the planner imagines reaching the goal equally well in failed and successful runs (sqrt J 1.4 vs 1.3);
   reality differs (latent error 9.0 vs 3.4 at block 5), and not on the recorded moves of the same tasks (2.5 in both)**.
   Suspect: the predictor on planner-chosen moves, above all during contact; encoder and cost are not flagged. Not

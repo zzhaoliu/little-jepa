@@ -10,6 +10,11 @@ Tasks: item 20/21's 20 LeWM tasks. References on the same tasks: LeWM's whole sy
 Rule (set before): our models with LeWM's planner and cost >= 50% -> close to LeWM's models (work on precision); <= 20% ->
 far worse (work on the predictor first, item 17); between: partly. Limits: 20 tasks; our models never saw expert data;
 our 64 px vs LeWM's 224 px.
+Added (E53 item 23, 2026-12-09, the learner: "do 1 when pred2 finishes"): arms pred / pred2 = the E53 setting with LeWM's
+predictor (item 14: our Adam 3e-4; item 18: LeWM's AdamW 5e-5 + warm-up + cosine), 40k steps. LeWM's predictor is rolled
+out as LeWM's: each step sees the last 3 latents and their moves (causal transformer), its last output is the next latent.
+Rule (set before): a pred arm >= 30 points above E53 100k's 10% (>= 40%) -> LeWM's predictor is a large part of our gap;
+within 10 points of 10% -> it is not (look at the encoder/latent); between: partly.
 Run: PYTHONPATH=. ~/Projects/le-wm/.venv/bin/python experiments/push_t/e53_ours_in_lewm_solver.py ARM [workers]"""
 import sys, time
 from types import SimpleNamespace
@@ -20,7 +25,9 @@ MEAN, STD = np.array([-0.021, 0.013]), np.array([0.209, 0.213])
 H, BLOCK, BUDGET, MOVE = 5, 5, 50, 100.0
 C = "out/cache/pusht/"
 ARMS = {"e53_100k": ("e53_sigreg_100000_seed0.pt", dict(D=192, head="bn", head_hidden=2048)),
-        "bringup": ("bringup_30000_seed0.pt", {})}
+        "bringup": ("bringup_30000_seed0.pt", {}),
+        "pred": ("e53_pred_40000_seed0.pt", dict(D=192, head="bn", head_hidden=2048, predictor="lewm")),
+        "pred2": ("e53_pred2_40000_seed0.pt", dict(D=192, head="bn", head_hidden=2048, predictor="lewm"))}
 
 
 def D(s, g):
@@ -55,6 +62,13 @@ def task(args):
         def get_cost(self, info_dict, cand):
             n = cand.shape[1]
             moves = cand[0].reshape(n, H * BLOCK, 2) * stdT + meanT                 # env units = our predictor's move units
+            if wm.kind == "lewm":                           # LeWM's rollout: last 3 latents + their moves -> next latent
+                zh, ah = st["zh"].expand(n, -1, -1), st["ah"].expand(n, -1, -1)
+                for j in range(H * BLOCK):
+                    ah = torch.cat([ah, moves[:, j:j + 1]], 1)[:, -3:]
+                    nz = wm.pred(zh[:, -3:], ah)[:, -1:]
+                    zh = torch.cat([zh, nz], 1)[:, -3:]; ah = ah[:, -2:] if ah.shape[1] == 3 else ah
+                return ((zh[:, -1] - st["zg"]) ** 2).sum(1)[None]
             roll = wm.rollout(st["zp"].expand(n, -1), st["z"].expand(n, -1), torch.cat([st["ap"].expand(n, 1, 2), moves], 1))
             return ((roll[:, -1] - st["zg"]) ** 2).sum(1)[None]                    # LeWM's criterion
 
@@ -62,15 +76,19 @@ def task(args):
     solver.configure(action_space=gym.spaces.Box(-np.inf, np.inf, (1, 2)), n_envs=1, config=SimpleNamespace(horizon=H, action_block=BLOCK))
     with torch.no_grad():
         s0 = world.true_state()
-        st.update(zg=E(g[None]), z=E(s0), zp=E(s0), ap=torch.zeros(1, 1, 2))
+        st.update(zg=E(g[None]), z=E(s0), zp=E(s0), ap=torch.zeros(1, 1, 2), zh=E(s0)[:, None], ah=torch.zeros(1, 0, 2))
         traj, hit = [s0[0]], False
         for _ in range(BUDGET // (H * BLOCK)):
             plan = solver({"state": torch.zeros(1, 1)})["actions"][0].reshape(H * BLOCK, 2).numpy() * STD + MEAN
+            fr = []
             for i, a in enumerate(plan):
                 if i == len(plan) - 1:
                     st["zp"] = E(world.true_state())
+                if i >= len(plan) - 2:
+                    fr.append(E(world.true_state()))
                 world.respond(a[None] * MOVE); s = world.true_state(); traj.append(s[0]); hit |= bool(D(s[0], g) < 1)
             st.update(z=E(world.true_state()), ap=T_(plan[-1]).view(1, 1, 2))
+            st.update(zh=torch.stack(fr + [st["z"]], 1), ah=T_(plan[-2:]).view(1, 2, 2))   # frames 23-25, moves after 23, 24
     return k, hit, np.array(traj)
 
 

@@ -868,4 +868,27 @@ made it slower (0.22 s), so it was not used.
       the loop; the remaining gap to LeWM (70%) is our models.
     - The bring-up (no angle in its latent) again beats E53 (item 13): the latent with more state information plans
       worse. Consistent with item 17 (E53's predictor barely moves the T). 20 tasks: 6 vs 2 is suggestive, not settled.
+23. **Item 18's result, and LeWM's predictor design in LeWM's planner (2026-12-09, the learner: "do 1 when pred2 finishes").**
+    pred2 (LeWM's predictor design + LeWM's optimiser: AdamW 5e-5, wd 1e-3, warm-up 400, cosine to 0), 40k steps, 0.275 s
+    per step. Probes at 40k (precision probe, MLP, median): T 37.0 u, angle 53.3 deg, pusher 37.6 u; linear angle R2 -0.11
+    throughout (never appeared). **Fails item 14's rule** (T <= 15 u and angle <= 5 deg), and is worse than pred (35 u,
+    29 deg) and the E53 control (28 u, 10 deg). At 40k the cosine schedule has decayed lr to 0, so it would not improve
+    by itself.
+    Planning (`e53_ours_in_lewm_solver.py pred / pred2`, LeWM's CEMSolver + LeWM's cost, same 20 LeWM tasks; LeWM's
+    predictor rolled out on the last 3 latents and moves; CPU, ~25 min per arm). Rule (set before): >= 40% LeWM's
+    predictor design is a large part of our gap; within 10 points of E53's 10%: not; between: partly.
+
+    | world model in LeWM's planner + cost | success | closest D, median |
+    | - | - | - |
+    | LeWM's own encoder + predictor | 70% | |
+    | ours: bring-up (our predictor, D 16) | 30% | 2.52 |
+    | ours: E53 100k (our predictor) | 10% | 2.94 |
+    | ours + LeWM's predictor design, our Adam (pred, 40k) | 10% (2/20) | 2.11 |
+    | ours + LeWM's predictor design, LeWM's optimiser (pred2, 40k) | 0% (0/20) | 4.33 |
+
+    - **By the rule: LeWM's predictor design is not a large part of our gap** (pred 10% = E53's 10%; pred2 0%).
+    - LeWM's optimiser with only 40k steps hurts (lr 6x lower, decayed to 0): LeWM trains ~140k steps.
+    - Joint training means these test the predictor design together with what it does to our encoder; one seed each.
+    - Left from the bisection: the encoder (ViT at higher resolution) or the whole recipe; both need a cloud GPU
+      (`docs/CLOUD-GPU.md`).
 
