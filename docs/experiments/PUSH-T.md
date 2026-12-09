@@ -892,3 +892,32 @@ made it slower (0.22 s), so it was not used.
     - Left from the bisection: the encoder (ViT at higher resolution) or the whole recipe; both need a cloud GPU
       (`docs/CLOUD-GPU.md`).
 
+24. **Cloud GPU bring-up and smoke test (2026-12-09, the learner: RunPod).** Why: item 23 leaves the encoder (ViT at
+    224 px, LeWM's recipe, ~100x our CNN's arithmetic) or the whole recipe; the M1 (~0.23 TFLOPS) is too slow for either.
+    How-to and scripts: `docs/CLOUD-GPU.md`, `experiments/compute/cloud_setup.sh`, `cloud_smoke.py`, `pusht_data.py`;
+    log `out/cloud/smoke_20261209/setup.log`. RunPod On-Demand, 1x RTX 4090 24 GB ($0.89/h), PyTorch 2.8.0 template
+    (torch 2.8.0+cu129, Python 3.12.3); code upload 193 KB; data rebuilt on the Pod from its seeds; tests; then 200 timed
+    steps (after 20 warm-up) of the item 14 setting (`e53_sigreg.py pred`: CNN 64 px, LeWM's predictor, LeWM's SIGReg 0.09,
+    batch 128, D 192, fs 1). Rule (set before): speed-up = M1 s per step / cloud s per step >= 5: the GPU is used properly,
+    plan the ViT runs with the measured price per step; < 5: find out why first.
+
+    | check | result |
+    | - | - |
+    | tests on torch 2.8 | 66 passed, 1 skipped (gym-pusht not installed) |
+    | s per step | **0.0357** (M1 0.275): **7.7x** |
+    | peak GPU memory | 0.76 GB of 24 |
+    | data fingerprint (md5 of frames, states, actions), cloud | explore_s0 724209a3..., held_s777 2dfb1913... |
+    | same, Mac | explore_s0 2833c397..., held_s777 10f7e285... |
+
+    - **By the rule: passes (7.7x).** A 40k-step run of this setting: ~24 min, ~$0.36 (M1 ~3 h). Session cost under $0.50.
+    - 62 GFLOP per step / 0.0357 s = 1.7 TFLOPS, ~2% of the card: overhead-bound (small steps, batches cut in Python), so
+      this speed-up does not predict the ViT's.
+    - **The data differs between machines.** The Mac rebuilds held_s777 bit-identical to its cache (every state, move and
+      pixel), also with the cloud's numpy 2.5.4: not a stale cache, not the numpy version, so the machine (x86 vs ARM;
+      contact physics amplifies last-digit rounding). Size of the difference unknown (Pod terminated first). Rule (the
+      learner; the home network is too slow to move data files): data is built where it is used; cloud numbers are
+      treated like another seed; for effects near seed-to-seed spread the control is rerun on the cloud.
+    - Since: device helper `jepa/tools/device.py` (e52_data.py picked the CPU on the cloud; e53_sigreg.py's torch.mps
+      calls would crash); run guards (nan, stall, time ceiling, Pod self-stop) and a watcher from the Mac, tested only
+      locally with a fake run so far (`docs/CLOUD-GPU.md` section 6). Next: the first real cloud run verifies the
+      self-stop and the watcher over SSH.

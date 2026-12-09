@@ -40,6 +40,7 @@ from jepa.models.world_model import WorldModel
 from jepa.data.push_t import windows, windows_fs, windows_seq, prefetch
 from sklearn.neural_network import MLPRegressor
 from jepa.tools.diagnostics import state_probe
+from jepa.tools.device import sync, gpu_memory_gb
 
 
 def extra(wm, fit_f, fit_s, test_f, test_s):
@@ -67,7 +68,11 @@ def precision(wm, S, tag):
 
 
 def swap():
-    return subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout.strip()
+    """The Mac's swap use (its 8 GB memory rule); "n/a" elsewhere (2026-12-09: no sysctl swap on a cloud machine)."""
+    try:
+        return subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout.strip() or "n/a"
+    except OSError:
+        return "n/a"
 
 
 def model(lr=3e-4, fs=1, predictor="hist", optim="adam", wd=0.0):
@@ -87,9 +92,9 @@ def main():
         t0 = time.time()
         for s in range(50):
             f, m = (T(x) for x in next(it)); wm.step(f, m, stats=False)
-        torch.mps.synchronize()
+        sync(dev)
         print(f"RES memtest: {(time.time() - t0) / 50:.3f} s per step at batch 64; GPU driver memory "
-              f"{torch.mps.driver_allocated_memory() / 2**30:.2f} GB; swap after: {swap()}", flush=True)
+              f"{gpu_memory_gb(dev):.2f} GB; swap after: {swap()}", flush=True)
         return
 
     he = dict(np.load(C + "held_s777.npz"))
@@ -121,7 +126,7 @@ def main():
         if sched is not None:
             sched.step()
         if s == first + 199:
-            torch.mps.synchronize(); print(f"RES speed: {(time.time() - t0) / 200:.3f} s per step; swap {swap()}", flush=True)
+            sync(dev); print(f"RES speed: {(time.time() - t0) / 200:.3f} s per step; swap {swap()}", flush=True)
         if s % every == 0 or s == last:  # (2026-12-09 fix: lowlr2 ended at 105k, not a multiple of 2k: no final save)
             r2, e = probe(wm, *P); pr2, dims = extra(wm, *S)
             out.append(dict(step=s, r2=r2, err=e, pusher_r2=pr2, dims=dims, mse=L["mse"], sigreg=L["sigreg"], t=time.time() - t0))

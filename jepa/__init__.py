@@ -6,5 +6,5 @@
   planning/    cem (planners), costs (cost terms), critics (learned costs + trainers)
   agent.py     the two-frame Agent (point mass, Two-Room)
   evaluation/  task sets and scoring: reaching (point mass, Two-Room), push_t
-  tools/       diagnostics (training checks, probes, rank tests), viewer (episode player)
+  tools/       diagnostics (training checks, probes, rank tests), viewer (episode player), device (cuda/mps/cpu)
 """

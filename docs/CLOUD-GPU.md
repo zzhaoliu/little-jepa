@@ -145,19 +145,12 @@ What it does, in order (it stops at the first failure):
 6. if you add a run after it, e.g. `bash experiments/compute/cloud_setup.sh experiments/push_t/e53_sigreg.py pred`,
    starts it in the background with `nohup` (keeps running if your connection drops), logging to `out/logs/<name>.log`.
 
-**Device: what must change before an e5x script runs on the cloud (not changed yet; your call).** On the Mac the GPU
-is called `"mps"`; on an NVIDIA machine it is `"cuda"`.
-1. `experiments/push_t/e52_data.py` line 15: `dev = "mps" if torch.backends.mps.is_available() else "cpu"`. In the cloud
-   this picks the **CPU**: the run would work but be very slow, silently. Four scripts import `dev` from here
-   (`e53_sigreg.py`, `e53_predictor.py`, `e53_predictor_check.py`, `e53_cheap_half.py`). The change:
-   `dev = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"`.
-2. `experiments/push_t/e53_sigreg.py` lines 90, 91, 124 call `torch.mps.synchronize()` /
-   `torch.mps.driver_allocated_memory()`, which only exist on a Mac: on the cloud they would stop the run at step 200
-   with an error. The change: a `sync()` that calls `torch.cuda.synchronize()` on cuda and `torch.mps.synchronize()` on mps.
-3. `swap()` in the same script reads Mac swap with `sysctl`; on Linux it returns nothing or fails. It is only for the
-   8 GB Mac's memory rule, which does not apply on a 24 GB cloud GPU.
-4. Cleaner than patching each script: one shared helper (say `jepa/tools/device.py` with `pick()` and `sync()`) that new
-   scripts use. It touches shared code, so it waits for your OK. Until then, `cloud_smoke.py` picks the device itself.
+**Device (done 2026-12-09, the learner: the shared helper).** On the Mac the GPU is `"mps"`, on an NVIDIA machine
+`"cuda"`. `jepa/tools/device.py` holds the difference in one place: `pick()` (cuda, else mps, else cpu), `sync(dev)` (wait
+for the GPU, for timing), `gpu_memory_gb(dev)`. Switched to it: `e52_data.py` (its `dev` was mps-or-CPU: on the cloud it
+silently trained on the CPU), so the four scripts importing `dev` from it, `e53_sigreg.py` (its `torch.mps` calls would
+crash at step 200; `swap()` now says "n/a" off the Mac), and `cloud_smoke.py`. Other scripts still write `"mps"` or call
+`torch.mps.*` (e.g. `e53_predictor.py`, `e53_cheap_half.py`): switch each one when it is next rerun on the cloud.
 
 ## 4. Results home, then stop the bill
 
@@ -274,6 +267,6 @@ The numbers are logged in `docs/experiments/PUSH-T.md` (smoke-test entry); this 
    and cost setup time). RunPod's referral bonus needs a $10 load first and is usually $5; not a reason to choose.
 2. GPU type (recommended: one RTX 4090 for the smoke test; A100 only if measured too small or slow).
 3. Budget cap: the prepaid amount (suggested $10-25 to start, auto-top-up off), and a per-run ceiling.
-4. Whether to make the device changes in section 3 (in `e52_data.py` / `e53_sigreg.py`, or a shared helper).
+4. Device changes: **decided and done 2026-12-09** (the shared helper, section 3).
 5. Each upload of the code, each time.
 6. The smoke-test rule in section 5.

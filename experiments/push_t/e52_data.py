@@ -12,8 +12,9 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from jepa.models.world_model import WorldModel
 from jepa.data.push_t import windows, split_episodes
+from jepa.tools.device import pick
 
-dev = "mps" if torch.backends.mps.is_available() else "cpu"
+dev = pick()  # (2026-12-09) was "mps" if available else "cpu": on a cloud machine that silently picked the CPU
 C = "out/cache/pusht/"
 T = lambda x: torch.from_numpy(np.asarray(x, np.float32)).to(dev)
 
