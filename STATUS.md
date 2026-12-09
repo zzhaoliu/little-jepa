@@ -75,6 +75,11 @@ tasks. The loop was most of our 0-2%; the rest of the gap is our encoder + predi
 pred 10%, pred2 0% vs E53 10%: the predictor design is not our gap. Next suspect: the encoder (ViT) or LeWM's whole
 recipe, on a cloud GPU (`docs/CLOUD-GPU.md`: the learner chooses provider, GPU, budget).
 
+**Cloud GPU ready (E53 items 24-26, `docs/CLOUD-GPU.md`):** RunPod set up and verified; setup ~5 min from a 190 KB upload,
+data rebuilt on the Pod. E53 pred setting: RTX 4090 0.036 s/step ($0.89/h), RTX 2000 Ada 0.042-0.046 s/step ($0.24/h),
+M1 0.275. Cloud data differs from the Mac's (machine, not code; same on every Pod): rerun controls on the cloud and
+treat cloud vs Mac like different seeds. No large uploads or downloads: build data where used, bring back logs.
+
 Nothing is running.
 
 **Next: the learner's choice.** Left of LeWM's recipe: its predictor (transformer with AdaLN, 3 targets, history 3) and its
