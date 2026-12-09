@@ -742,4 +742,23 @@ made it slower (0.22 s), so it was not used.
       does not help", not "LeWM's predictor does not help". Untested guesses for the slowness: lr too high for a
       transformer; AdaLN-zero starts as a copy of the input, which rewards slow features; 3-frame history.
     - SIGReg was LeWM's at 0.09 as in the control (code checked; logged SIGReg 0.71-0.90, same range).
+15. **Does the planner's cost order states like the true distance? (2026-12-09, the learner: run C).**
+    `experiments/push_t/e53_cost_geometry.py` (CPU, 22 s, no training). Cost c = ||E(o) - E(o_goal)||^2 (the planner's);
+    true D as in item 13. Spearman rho(c, D) inside D bins, per goal (median over goals; the planner only compares states
+    for one goal). The pooled version (all goals mixed) was the first run; per goal was added after it, both kept.
+    Ours: held_s777 states + our 50 planner runs x the 50 eval goals. LeWM: its 630 recorded runs x own goal + 20 others.
+    Rule (set before): in the approach bin D 5-15, E53 rho < LeWM's - 0.2 -> geometry implicated; within 0.1 -> not.
+
+    | rho(c, D), median per goal | D 2-5 | D 5-15 (approach) | in 5-15, pooled rho of c with: pusher / T / angle |
+    | - | - | - | - |
+    | bring-up 30k | +0.58 | **+0.36** | +0.37 / +0.22 / -0.02 |
+    | E53 100k | +0.29 | **+0.06** | +0.01 / +0.11 / +0.04 |
+    | LeWM | +0.47 | **+0.11** | +0.05 / +0.16 / +0.03 |
+
+    - **By the rule, not implicated** (0.06 vs 0.11). But the cost barely orders far states for LeWM either, so far-range
+      ordering is not what makes LeWM succeed; the test cannot separate us there.
+    - Nearer the goal (D 2-5) LeWM's cost orders states better than E53's (0.47 vs 0.29: the 'unclear' band, not ruled).
+    - The bring-up's cost orders states best, through the pusher; it also plans closer (item 13: closest D 3.3 vs 6.3).
+    - Limits: different state sets for ours and LeWM; rank only, not the cost's local slope; the D 0-2 bin has too few
+      pairs for ours (0-1 goals).
 

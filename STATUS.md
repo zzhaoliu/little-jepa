@@ -48,6 +48,9 @@ implicated. B, low learning rate 85k -> 105k: +0.006 angle R^2, T still 28 u: no
 **E53 item 14 (LeWM's predictor, our optimiser, 40k):** fails its rule: angle 28.9 deg, T 35.0 u (control 9.8 deg,
 27.7 u); linear angle R2 about 0 throughout. Confound: our Adam 3e-4 vs LeWM's AdamW 5e-5 + warm-up.
 
+**E53 item 15 (cost geometry, C):** by its rule not implicated: far-range cost ordering is near zero for E53 (0.06) and LeWM
+(0.11) alike; near the goal LeWM's is better (0.47 vs 0.29). Our tasks start twice as far as LeWM's (D 12 vs 6).
+
 **Next: the learner's choice.** Left of LeWM's recipe: its predictor (transformer with AdaLN, 3 targets, history 3) and its
 encoder (ViT, 224 px). Latest checkpoints: out/cache/pusht/e53_sigreg_100000_seed0.pt, e53_fs5_40000_seed0.pt.
 Machine: free memory >= 30%, watchdog at 15%.
