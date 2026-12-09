@@ -27,7 +27,10 @@ C = "out/cache/pusht/"
 ARMS = {"e53_100k": ("e53_sigreg_100000_seed0.pt", dict(D=192, head="bn", head_hidden=2048)),
         "bringup": ("bringup_30000_seed0.pt", {}),
         "pred": ("e53_pred_40000_seed0.pt", dict(D=192, head="bn", head_hidden=2048, predictor="lewm")),
-        "pred2": ("e53_pred2_40000_seed0.pt", dict(D=192, head="bn", head_hidden=2048, predictor="lewm"))}
+        "pred2": ("e53_pred2_40000_seed0.pt", dict(D=192, head="bn", head_hidden=2048, predictor="lewm")),
+        # E53 item 28 (resolution test): checkpoints copied home from the cloud into out/cache/pusht/
+        "r64": ("e53_res_r64_40000_seed0.pt", dict(D=192, head="bn", head_hidden=2048)),
+        "r224": ("e53_res_r224_40000_seed0.pt", dict(D=192, head="bn", head_hidden=2048, res=224, pool=4))}
 
 
 def D(s, g):
@@ -48,7 +51,7 @@ def task(args):
     ck, kw = ARMS[arm]
     wm = WorldModel(device="cpu", **kw); sd = torch.load(C + ck, map_location="cpu")
     wm.enc.load_state_dict(sd["enc"]); wm.pred.load_state_dict(sd["pred"]); wm.train_mode(False)
-    world = PushTWorld(seed=0)
+    world = PushTWorld(seed=0, res=kw.get("res", 64))
     world.reset(1, start=start[None]); _set(world._bodies[0][1], world._bodies[0][2], start)
     E = lambda st: wm.enc(torch.as_tensor(world.render(st)))
     T_ = lambda x: torch.as_tensor(np.asarray(x), dtype=torch.float32)

@@ -31,11 +31,11 @@ H = 2                                                       # history length of 
 
 class WorldModel:
     def __init__(self, C=3, D=16, width=16, hidden=256, lam=1.0, n_dirs=64, lr=3e-4, clip=1.0, device="cpu",
-                 head="ln", head_hidden=None, fs=1, predictor="hist", sigreg_kind="ours", optim="adam", wd=0.0):
+                 head="ln", head_hidden=None, fs=1, predictor="hist", sigreg_kind="ours", optim="adam", wd=0.0, res=64, pool=None):
         """fs: frameskip (2026-11-23, LeWM uses 5). One predictor step spans fs moves; its action is
         the fs moves concatenated (2 fs numbers), and frames are fs moves apart."""
         self.fs = fs
-        self.enc = FrameEncoder(C, D, width, head_hidden or hidden, head=head).to(device)
+        self.enc = FrameEncoder(C, D, width, head_hidden or hidden, res=res, head=head, pool=pool).to(device)   # res, pool: E53 item 28
         self.kind = predictor                                     # "hist" (ours) or "lewm" (E53: LeWM's transformer predictor)
         if predictor == "lewm":                                   # windows of 4 frames, 3 moves; predicts frames 1..3 from 0..2
             from jepa.models.lewm_predictor import LeWMPredictor

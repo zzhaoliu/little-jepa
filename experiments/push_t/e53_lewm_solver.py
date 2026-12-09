@@ -9,6 +9,8 @@ score D? LeWM's CEMSolver (stable_worldmodel.solver.cem, unmodified, imported fr
 Tasks: item 20's 20 LeWM tasks (LeWM 70%, our loop with D 30%). Success: D < 1 at any move.
 Rule (set before): >= 60% -> our planning loop is at fault (bisect it: replanning, CEM details); <= 40% -> LeWM's loop
 fails with D too, so the score D is at fault; between: both.
+Added (E53 item 28, the resolution test): `latent ARM` = the same, but scored by OUR encoder's latent cost
+||E(o_end) - E(o_goal)||^2 instead of D (the encoder-only arm: true futures, our encoder, no predictor), ARM in r64 / r224.
 Run: PYTHONPATH=. ~/Projects/le-wm/.venv/bin/python experiments/push_t/e53_lewm_solver.py [workers] -> out/e53_lewm_solver.npz"""
 import sys, time
 from types import SimpleNamespace
@@ -24,7 +26,7 @@ def D(s, g):
     return np.maximum(pos / 20, np.degrees(np.abs(np.angle(np.exp(1j * (s[..., 6] - g[6]))))) / 20)
 
 
-def task(k):
+def task(k, enc_arm=None):
     import torch
     import gymnasium as gym
     from stable_worldmodel.solver.cem import CEMSolver
@@ -32,8 +34,16 @@ def task(k):
     torch.set_num_threads(1)
     V = np.load("out/e53_viz_lewm.npz"); idx = np.arange(0, 200, 10)
     start, g = V["state"][idx[k], 0], V["goal"][idx[k]]
-    world = PushTWorld(seed=0)
+    res = 224 if enc_arm == "r224" else 64
+    world = PushTWorld(seed=0, res=res)
     world.reset(1, start=start[None]); _set(world._bodies[0][1], world._bodies[0][2], start)
+    if enc_arm:
+        from jepa.models.world_model import WorldModel
+        wm = WorldModel(device="cpu", D=192, head="bn", head_hidden=2048, res=res, pool=4 if res != 64 else None)
+        wm.enc.load_state_dict(torch.load(f"out/cache/pusht/e53_res_{enc_arm}_40000_seed0.pt", map_location="cpu")["enc"])
+        wm.train_mode(False)
+        with torch.no_grad():
+            zg = wm.enc(torch.as_tensor(world.render(g[None])))
 
     class SimModel(torch.nn.Module):                     # LeWM's Costable protocol: get_cost(info_dict, candidates) -> (B, N)
         def get_cost(self, info_dict, cand):
@@ -46,6 +56,9 @@ def task(k):
                 for a in seq:
                     _ticks(space, pusher, world.target(np.array(pusher.position), a * MOVE), TICKS)
                 ends[i] = _get(pusher, tee)
+            if enc_arm:
+                with torch.no_grad():
+                    return ((wm.enc(torch.as_tensor(world.render(ends))) - zg) ** 2).sum(1)[None]
             return torch.as_tensor(D(ends, g), dtype=torch.float32)[None]
 
     solver = CEMSolver(SimModel(), batch_size=1, num_samples=300, var_scale=1.0, n_steps=30, topk=30, device="cpu", seed=42)
@@ -60,13 +73,18 @@ def task(k):
 
 
 if __name__ == "__main__":
-    w = int(sys.argv[1]) if len(sys.argv) > 1 else 3; t0 = time.time(); res = []
-    V = np.load("out/e53_viz_lewm.npz"); idx = np.arange(0, 200, 10)
+    # usage: e53_lewm_solver.py [workers]            -> score D (item 21)
+    #        e53_lewm_solver.py latent ARM [workers] -> our encoder's latent cost (item 28, ARM r64 / r224)
+    from functools import partial
+    enc_arm = sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == "latent" else None
+    w = int(sys.argv[-1]) if sys.argv[-1].isdigit() else 3; t0 = time.time(); res = []
+    V = np.load("out/e53_viz_lewm.npz"); idx = np.arange(0, 200, 10); tag = f"latent_{enc_arm}" if enc_arm else "D"
     with Pool(w) as pool:
-        for k, hit, traj in pool.imap_unordered(task, range(20)):
+        for k, hit, traj in pool.imap_unordered(partial(task, enc_arm=enc_arm), range(20)):
             d = D(traj, V["goal"][idx[k]]); res.append((k, hit, traj))
-            print(f"RES task {k:2d}: success {hit} (LeWM {bool(V['success'][idx[k]])}) | start D {d[0]:.1f} -> closest {d.min():.2f}, "
-                  f"end {d[-1]:.2f} | {time.time() - t0:.0f} s", flush=True)
+            print(f"RES {tag} task {k:2d}: success {hit} (LeWM {bool(V['success'][idx[k]])}) | start D {d[0]:.1f} -> closest "
+                  f"{d.min():.2f}, end {d[-1]:.2f} | {time.time() - t0:.0f} s", flush=True)
     res.sort(key=lambda r: r[0]); succ = np.array([r[1] for r in res])
-    np.savez("out/e53_lewm_solver.npz", success=succ, states=np.stack([r[2] for r in res]))
-    print(f"RES LeWM solver + our simulator + D: success {succ.mean():.0%} ({succ.sum()}/20) | {time.time() - t0:.0f} s", flush=True)
+    np.savez(f"out/e53_lewm_solver{'' if not enc_arm else '_' + tag}.npz", success=succ, states=np.stack([r[2] for r in res]))
+    print(f"RES LeWM solver + our simulator + {tag}: success {succ.mean():.0%} ({succ.sum()}/20) | closest D median "
+          f"{np.median([D(r[2], V['goal'][idx[r[0]]]).min() for r in res]):.2f} | {time.time() - t0:.0f} s", flush=True)

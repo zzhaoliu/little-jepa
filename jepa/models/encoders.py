@@ -53,6 +53,22 @@ class CNNEncoder(torch.nn.Module):
         return self.head(torch.cat([self.conv(x).flatten(1), prev_push], dim=1))
 
 
+class MatrixPool(torch.nn.Module):
+    """Adaptive average pooling n x n -> k x k as two fixed matrix products (same cells as torch's AdaptiveAvgPool2d), because
+    the Mac's GPU refuses AdaptiveAvgPool2d when k does not divide n (2026-12-09)."""
+
+    def __init__(self, n, k):
+        super().__init__()
+        P = torch.zeros(k, n)
+        for i in range(k):
+            a, b = (i * n) // k, -((-(i + 1) * n) // k)                       # floor(i n / k), ceil((i + 1) n / k)
+            P[i, a:b] = 1.0 / (b - a)
+        self.register_buffer("P", P)
+
+    def forward(self, x):                                                      # (N, C, n, n) -> (N, C, k, k)
+        return self.P @ x @ self.P.T
+
+
 def conv_block(c_in, c_out):
     return [torch.nn.Conv2d(c_in, c_out, 4, stride=2, padding=1), torch.nn.GroupNorm(8, c_out), torch.nn.SiLU()]
 
@@ -61,7 +77,7 @@ class FrameEncoder(torch.nn.Module):
     """o_t (N, C, 64, 64) -> z_t (N, D). Four stride-2 conv blocks (64 -> 4), width x (1, 2, 4, 8)
     channels, then flatten -> Linear -> LayerNorm -> SiLU -> Linear -> z (no norm on z)."""
 
-    def __init__(self, C=3, D=16, width=16, hidden=256, res=64, head="ln"):
+    def __init__(self, C=3, D=16, width=16, hidden=256, res=64, head="ln", pool=None):
         """head="ln": Linear -> LayerNorm -> SiLU -> Linear (bring-up). head="bn": LeWM's projector,
         Linear -> BatchNorm1d -> GELU -> Linear (2026-11-23; LeWM found LayerNorm at the encoder's
         output keeps SIGReg from working). Either way nothing normalises z itself."""
@@ -71,10 +87,14 @@ class FrameEncoder(torch.nn.Module):
             layers += conv_block(c, width * k); c = width * k
         self.conv = torch.nn.Sequential(*layers)
         norm, act = (torch.nn.LayerNorm(hidden), torch.nn.SiLU()) if head == "ln" else (torch.nn.BatchNorm1d(hidden), torch.nn.GELU())
-        self.head = torch.nn.Sequential(torch.nn.Linear(c * (res // 16) ** 2, hidden), norm, act, torch.nn.Linear(hidden, D))
+        # pool (2026-12-09, E53 item 28, the resolution test): average the conv map down to pool x pool cells before the head,
+        # so a 224 px encoder keeps the 64 px encoder's head exactly (pool=4: 64 px gives 4 x 4 cells already). None: as before.
+        self.pool = MatrixPool(res // 16, pool) if pool else torch.nn.Identity()
+        cells = pool ** 2 if pool else (res // 16) ** 2
+        self.head = torch.nn.Sequential(torch.nn.Linear(c * cells, hidden), norm, act, torch.nn.Linear(hidden, D))
 
     def forward(self, o):
-        return self.head(self.conv(o).flatten(1))
+        return self.head(self.pool(self.conv(o)).flatten(1))
 
 
 class FrameViT(torch.nn.Module):
