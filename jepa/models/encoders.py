@@ -75,3 +75,28 @@ class FrameEncoder(torch.nn.Module):
 
     def forward(self, o):
         return self.head(self.conv(o).flatten(1))
+
+
+class FrameViT(torch.nn.Module):
+    """o_t (N, C, res, res) -> z_t (N, D): a Vision Transformer (2026-12-09, E53 item 27, the ViT speed test).
+    Patches of patch x patch pixels -> linear embedding (width) + learned position + a CLS token -> depth pre-norm
+    transformer blocks (heads, MLP 4 x width, GELU) -> final LayerNorm -> CLS -> LeWM's projector (Linear -> BatchNorm1d ->
+    GELU -> Linear) -> z. LeWM's encoder is this with res 224, patch 14, width 192, depth 12, heads 3 (ViT-tiny)."""
+
+    def __init__(self, C=3, D=192, res=64, patch=8, width=192, depth=12, heads=3, hidden=2048):
+        super().__init__()
+        n = (res // patch) ** 2
+        self.embed = torch.nn.Conv2d(C, width, patch, stride=patch)
+        self.cls = torch.nn.Parameter(torch.zeros(1, 1, width))
+        self.pos = torch.nn.Parameter(torch.randn(1, n + 1, width) * 0.02)
+        layer = torch.nn.TransformerEncoderLayer(width, heads, 4 * width, dropout=0.0, activation="gelu", batch_first=True,
+                                                 norm_first=True)
+        self.blocks = torch.nn.TransformerEncoder(layer, depth, enable_nested_tensor=False)
+        self.norm = torch.nn.LayerNorm(width)
+        self.head = torch.nn.Sequential(torch.nn.Linear(width, hidden), torch.nn.BatchNorm1d(hidden), torch.nn.GELU(),
+                                        torch.nn.Linear(hidden, D))
+
+    def forward(self, o):
+        x = self.embed(o).flatten(2).transpose(1, 2)                        # (N, patches, width)
+        x = torch.cat([self.cls.expand(len(x), -1, -1), x], 1) + self.pos
+        return self.head(self.norm(self.blocks(x))[:, 0])
