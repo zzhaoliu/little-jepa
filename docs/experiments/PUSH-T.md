@@ -850,4 +850,22 @@ made it slower (0.22 s), so it was not used.
     - Differences left: execution (all 25 moves then replan vs 5 then replan), plan end aligned with the budget end,
       unclipped standardised moves with the data's mean, no spread floor, current mean kept as candidate 0. Lead:
       execution (elite-mean first moves of an end-scored plan are barely constrained). Untested.
+22. **Our encoder + predictor inside LeWM's planner and cost (2026-12-09, the learner).**
+    `experiments/push_t/e53_ours_in_lewm_solver.py` (le-wm venv): LeWM's CEMSolver and eval config unmodified (as item 21),
+    LeWM's cost ||last imagined latent - E(goal)||^2; the world-model slot holds our encoder + predictor (frames: our
+    renderer at 64 px; our predictor chained 25 single moves; start history = start frame, move 0). Same 20 LeWM tasks.
+    CPU, 10-14 s per arm. Rule (set before): >= 50% close to LeWM's models; <= 20% far worse (predictor first).
+
+    | world model in LeWM's planner + cost | success | closest D, median | vs LeWM per task |
+    | - | - | - | - |
+    | simulator + true D (oracle, item 21) | 90% (18/20) | ~0.05 | |
+    | LeWM's encoder + predictor | 70% (14/20) | | |
+    | **ours, bring-up 30k** | **30% (6/20)** | 2.52 | all 6 also LeWM wins |
+    | **ours, E53 100k** | **10% (2/20)** | 2.94 | both also LeWM wins |
+
+    - **By the rule: E53 is far worse (predictor first); the bring-up is in between.** Neither solves a task LeWM fails.
+    - In LeWM's loop our models plan far better than in ours (our loop: 0-2% on our own tasks), so the 0-2% was mostly
+      the loop; the remaining gap to LeWM (70%) is our models.
+    - The bring-up (no angle in its latent) again beats E53 (item 13): the latent with more state information plans
+      worse. Consistent with item 17 (E53's predictor barely moves the T). 20 tasks: 6 vs 2 is suggestive, not settled.
 

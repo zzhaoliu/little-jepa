@@ -68,6 +68,9 @@ all sit on this loop.
 **E53 item 21 (LeWM's solver + our simulator + D):** 90% vs our loop's 30% on the same tasks: our planning loop is
 broken; all our planning numbers so far are understated. Next: bisect the loop (B: execute 25 then replan; C: CEM details).
 
+**E53 item 22 (our models in LeWM's planner + cost):** E53 100k 10%, bring-up 30%, LeWM 70%, oracle 90% on the same 20
+tasks. The loop was most of our 0-2%; the rest of the gap is our encoder + predictor (predictor first, item 17).
+
 **Running (2026-12-09):** E53 item 18 `pred2`: LeWM's predictor with LeWM's optimiser (AdamW 5e-5, wd 1e-3, warm-up 400,
 cosine to 0), 40k steps, about 3.3 h, log out/e53_chain5.log. Rule as item 14 (T <= 15 u and angle <= 5 deg at 40k).
 
