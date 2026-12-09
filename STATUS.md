@@ -75,6 +75,10 @@ tasks. The loop was most of our 0-2%; the rest of the gap is our encoder + predi
 pred 10%, pred2 0% vs E53 10%: the predictor design is not our gap. Next suspect: the encoder (ViT) or LeWM's whole
 recipe, on a cloud GPU (`docs/CLOUD-GPU.md`: the learner chooses provider, GPU, budget).
 
+**E53 item 28 (resolution test, cloud), 20k:** 224 px = far better encoder by probes (angle 3.7 vs 12.7 deg), but planning
+is limited by the PREDICTOR: with true futures our 64 px encoder plans at 90% (= the true distance); with our predictor
+5% (r224 0%). r224 training to 40k on the Pod for the rule's verdict. Item 29: LeWM's planner ported, bit-identical.
+
 **Cloud GPU ready (E53 items 24-26, `docs/CLOUD-GPU.md`):** RunPod set up and verified; setup ~5 min from a 190 KB upload,
 data rebuilt on the Pod. E53 pred setting: RTX 4090 0.036 s/step ($0.89/h), RTX 2000 Ada 0.042-0.046 s/step ($0.24/h),
 M1 0.275. Cloud data differs from the Mac's (machine, not code; same on every Pod): rerun controls on the cloud and

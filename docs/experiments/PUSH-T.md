@@ -960,3 +960,63 @@ made it slower (0.22 s), so it was not used.
     - Setup was slower on this Pod (explore_s0 built in 127 s vs 52 s; shared CPUs vary by machine); smoke test
       0.0464 s per step (item 25's Pod: 0.0415): same card, ~10% spread between machines. Fingerprints identical again.
     - Launching a background job over SSH returns at once when wrapped in a subshell: `ssh -n ... '(setsid nohup ... &)'`.
+27. **ViT speed test on the cheap card (2026-12-09, the learner).** `experiments/compute/vit_speed.py` (new `FrameViT` in
+    `jepa/models/encoders.py`), RunPod RTX 2000 Ada (16 GB), torch 2.8, E53 pred setting (LeWM's predictor, batch 128 x 4
+    frames, D 192), synthetic frames, 30 timed steps after 5 warm-up; run while the 224 px data built on the CPU.
+
+    | encoder | fp32 s/step | bf16 s/step | h per 100k steps (best) | GPU GB | encoder params |
+    | - | - | - | - | - | - |
+    | our CNN, 64 px | 0.039 | 0.032 | 0.9 | 0.7 | 4.8 M |
+    | our CNN, 224 px (unpooled head) | 0.284 | 0.181 | 5.0 | 3.6 | 52 M |
+    | **LeWM's ViT-tiny, 224 px, patch 14** | out of memory | **0.773** | **21.5** | 11.3 | 6.3 M |
+    | ViT 12 x 192, 64 px, patch 8 | 0.447 | 0.205 | 5.7 | 3.2 | 6.2 M |
+    | ViT 6 x 192, 64 px, patch 8 | 0.240 | 0.115 | 3.2 | 1.8 | 3.5 M |
+
+    - LeWM's encoder at LeWM's ~140k steps: ~30 h on this card (~$7), bf16 only (fp32 does not fit 16 GB).
+    - The M1 ran ViT 6 x 192 at 64 px in 16.5 s/step (local check): ~70x slower than this card in fp32; the Mac was
+      swapping (3.7 GB swap used, 4.3 GB GPU memory held), so its number is memory-bound, not a clean speed.
+    - bf16 halves ViT time; LeWM trains in bf16 (config precision: bf16).
+28. **Resolution test: 64 vs 224 px (2026-12-09/10, the learner; RunPod RTX 2000 Ada).** `experiments/push_t/e53_resolution.py`:
+    the E53 setting (our CNN, LeWM's SIGReg 0.09, batch 128, D 192, BatchNorm head, our HistPredictor, Adam 3e-4, seed 0),
+    one change: frame size. At 224 px the CNN's 14 x 14 map is averaged to 4 x 4 (`MatrixPool`, exact; the Mac's GPU
+    refuses AdaptiveAvgPool2d 14 -> 4), so the head is identical (4.77 M params both). Same states and moves (the 224 px
+    frames redrawn from the 64 px data's stored states: explore()'s frames are exactly render(state), checked byte-equal).
+    Rule (set before): resolution is a culprit if r224 beats r64 by >= 25 points in either planning arm (full: our encoder
+    + predictor; enc_only: simulator futures + our latent cost; both in LeWM's ported planner, item 29), or halves the
+    precision probe's T median; not shown if within 10 points and T within 20%. Stop rule added at 20k (before results):
+    stop r224 at 20k only if the full arm is already decisive.
+    Speeds: r64 0.018 s/step (alone), r224 0.245 s/step (sharing the GPU with r64). Both runs agree with the Mac where
+    comparable: r64 40k precision T 28.1 u / angle 9.5 deg / pusher 38.6 u (Mac E53 40k: 27.7 / 9.8 / 38.6).
+
+    | 20k, median (MLP probe) | T position | angle | pusher | linear angle R2 |
+    | - | - | - | - | - |
+    | r64 | 28.6 u | 12.7 deg | 35.6 u | 0.43 |
+    | **r224** | **17.0 u** | **3.7 deg** | **19.9 u** | **0.975** (0.954 already at 4k) |
+    | LeWM's latent (item 11) | 6-7 u | 2.2 deg | 10-13 u | |
+
+    | planning at 20k, LeWM's planner, 20 LeWM tasks | full (our encoder + predictor) | enc_only (true futures + our latent cost) |
+    | - | - | - |
+    | r64 | 5% (closest D 3.68) | **90% (18/20), closest D median 0.07** |
+    | r224 | 0% (closest D 2.88) | not run (see below) |
+    | references | LeWM 70% | simulator + true D 90% (item 21) |
+
+    - **224 px makes a far better encoder by every probe** (angle 3.4x, pusher 1.8x, T 1.7x: just short of "halved").
+    - **But the encoder is not what limits planning: with true futures, our 64 px encoder at 20k already plans at 90%,
+      the same as the true distance.** So r224 cannot beat r64 by 25 points there (ceiling); the r224 enc_only arm was
+      stopped as unable to change the decision (the learner's rule: don't run what cannot change a decision).
+    - **The predictor is the bottleneck:** with our predictor the same encoders plan at 0-5%. This also re-reads item 16:
+      its S-latent (20%) ran in our broken loop; in LeWM's loop our latent cost is as good as the truth.
+    - Item 11's "64 px is not the limit" holds for planning with true futures, not for probe precision (the angle needs
+      the pixels: 3.7 vs 12.7 deg).
+    - r224 continues to 40k (rule's step count); full arms at 40k for both arms then.
+    - Run notes (method lessons, PLAYBOOK 7): the Pod is 5.1 cores and 28 GB (read the cgroup files; `nproc` and `free`
+      show the host); 46 render workers hit the memory limit (44 OOM kills, the first r64 run among them); a run started
+      inside an SSH command's `&&` list dies with the connection (use `setsid nohup`, all streams redirected); `pkill -f`
+      with a pattern in the same command line kills its own shell; sklearn probes pause GPU training for minutes (probe
+      on the GPU or after training); GPU runs of the same seed differ (R2 +-0.05 at 10-20k): treat as seeds.
+29. **LeWM's planning loop ported into our code (2026-12-10).** `jepa/planning/cem_lewm.py` (`LeWMCEM`, `to_moves`), from
+    stable_worldmodel 0.1.1 (MIT): CEMSolver.solve's loop and the execute-the-whole-plan schedule; no gymnasium/loguru/
+    stable_pretraining needed. `experiments/push_t/e53_cem_port_check.py`: two consecutive plans with the same seed are
+    identical to the original (max diff 0.0). Reproduces item 22's encoder-only success on task 0 (E53 40k: closest D 0.01).
+    `experiments/push_t/e53_res_planning.py` uses it (full / enc_only arms, any encoder checkpoint, cuda or DEV=cpu).
+
