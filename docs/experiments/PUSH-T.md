@@ -1087,4 +1087,21 @@ made it slower (0.22 s), so it was not used.
     - Run notes: the 25k checkpoints were left on the Pod (no download approved in time) and are lost; logs home in
       out/cloud/e53_lrec/. RunPod showed an "OOM detected" banner after the Pod stopped: the confirmed OOM is from item 28
       (46 render workers); a later one during A's planning (2-3 planning workers while B trained) cannot be ruled out.
+32. **Step 0: can our data path and training loop teach our MLP predictor to use the moves? (2026-12-10, the learner).**
+    `experiments/push_t/e53_truth_predictor.py`: our HistPredictor (MLP: Linear 20 -> 256, LayerNorm, SiLU, Linear 256 ->
+    256, LayerNorm, SiLU, Linear 256 -> 8; output = x_t + correction) trained on the TRUE state (8 numbers: pusher x, y,
+    vx, vy, T x, y, cos, sin of the angle, standardised) instead of the latent, with our `windows()` loader and move
+    alignment, moves / 100, Adam 3e-4, batch 128, 5,000 steps, CPU, 1 min. Rule (set before): uses the moves if the
+    error with real moves < 0.8 x with zero moves; if not, our data path or loop is broken.
+
+    | held-out (400 episodes, 4,000 windows), median | real moves | zero moves | shuffled | copy x_t |
+    | - | - | - | - | - |
+    | squared error (standardised units) | **0.009** | 1.627 | 2.545 | 0.607 |
+    | next pusher position error | **1.2 u** | 19.5 u | | 26.3 u |
+    | next T position error | 3.9 u | 4.8 u | | 0.0 u (the T is still in most steps) |
+
+    - **By the rule: it uses the moves (180x lower error).** Our data loader, move alignment and training loop can teach
+      this MLP the moves' effect. So the "ignores the moves" failure (items 30-31) comes from what it predicts: the jointly
+      trained latent, not from the loop or data. (The joint step, `WorldModel.step`, is not covered: the encoder-side
+      parts still need the audit against le-wm/train.py.)
 

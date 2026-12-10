@@ -189,6 +189,9 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
 - **With LeWM's predictor recipe our encoder keeps the pusher and loses the T** (angle never appears; T 39-41 u at 100k)
   and planning stays at 10% (best 30% at 224 px, 25k, then falling as training goes on) (E53 item 31). The recipe was
   copied except the move z-scoring and the pixel normalisation, and the data is exploration, not expert. — supported (one seed)
+- **Our data path and loop can teach our MLP predictor the moves**: on the true state it predicts the next pusher position
+  to 1.2 u with the real moves vs 19.5 u with zero moves (E53 item 32). The failure is in the jointly learned latent.
+  — supported
 - **LeWM's failures: the planner imagines reaching the goal equally well in failed and successful runs (sqrt J 1.4 vs 1.3);
   reality differs (latent error 9.0 vs 3.4 at block 5), and not on the recorded moves of the same tasks (2.5 in both)**.
   Suspect: the predictor on planner-chosen moves, above all during contact; encoder and cost are not flagged. Not

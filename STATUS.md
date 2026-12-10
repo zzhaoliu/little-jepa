@@ -15,7 +15,9 @@
 4. **LeWM's predictor recipe with our encoder (item 31):** the predictor uses the moves, but the encoder keeps the pusher
    and loses the T; 10% at 100k (best 30% at 224 px, 25k, then falling). Moves and pixels were not normalised as LeWM's.
 
-**Open:** our training code is not yet audited against LeWM's (two normalisation gaps found 2026-12-10).
+**Step 0 (item 32):** on the TRUE state our MLP predictor learns the moves (pusher 1.2 u vs 19.5 u with zero moves): the data
+path and loop are fine; the failure is in the jointly learned latent. Open: audit of the joint step against LeWM's
+(two normalisation gaps found 2026-12-10).
 
 **Next (the learner chooses):** option 1, fix how the moves reach our HistPredictor (proposal in chat 2026-12-10); a
 line-by-line audit of our training step against le-wm/train.py.
