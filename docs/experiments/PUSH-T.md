@@ -1034,4 +1034,57 @@ made it slower (0.22 s), so it was not used.
       0.09 (H 25); r224: 37.0 / 109.0 vs 41.5 / 123.2 (its part B hit the 15-min timeout; its probe used 2,000 fit
       frames, so its floor reads 21-30 u). **Our predictor barely imagines the T moving at either size.**
     - Logs: out/cloud/e53_res/ (copied home); checkpoints r64/r224 at 20k home (out/cache/pusht/), 40k on the Pod only.
+31. **Our CNN encoder + LeWM's predictor with LeWM's recipe, 64 vs 224 px (2026-12-09/10, the learner: "go for A, run both").**
+    `experiments/push_t/e53_lewm_recipe.py`, RunPod RTX 2000 Ada, both arms on one GPU at once, 100k steps each.
+    - **Model:** encoder = our CNN (4 conv blocks, width 16 -> 16/32/64/128 channels, stride 2; head Linear -> BatchNorm 2048
+      -> GELU -> Linear -> 192 numbers; at 224 px the 14 x 14 map averaged to 4 x 4). Predictor = LeWM's (jepa/models/
+      lewm_predictor.py): action encoder (1x1 conv 10 -> 10, Linear 10 -> 768, SiLU, Linear 768 -> 192), transformer of 6
+      blocks (AdaLN-zero conditioning on the action embedding, 16 heads of 64, MLP 2048, dropout 0.1), output projector
+      (Linear 192 -> 2048, BatchNorm, GELU, Linear 2048 -> 192); 11.7 M parameters.
+    - **Recipe copied from LeWM:** history 3, frameskip 5 (one predictor step = 5 moves = 10 numbers), 4-frame windows,
+      loss on all 3 next frames, AdamW 5e-5, weight decay 1e-3, warm-up 1% then cosine to 0, bf16, batch 128, SIGReg 0.09,
+      gradient clip 1.0. **Not copied (found after the run, 2026-12-10, le-wm train.py + utils.py):** LeWM z-scores the moves
+      with the data's mean and std per dimension (ours: divided by 100) and normalises pixels with ImageNet mean and std
+      (ours: divided by 255). Data: our exploration (600 episodes), not expert demonstrations.
+    - Speeds: A (64 px) 0.059 s/step, B (224 px) 0.353 s/step (both sharing the GPU while both ran).
+    - Rule (set before): full planning arm >= 40% at 100k -> LeWM's predictor recipe works with our encoder; <= 15% -> not.
+    - **Move-usage check** (`e53_action_use.py`: median squared latent error of the next-latent prediction with the real
+      moves, zero moves, shuffled moves, and "copy the last latent"; a predictor that uses the moves: real << zero):
+
+      | checkpoint | real | zero | shuffled | copy |
+      | - | - | - | - | - |
+      | A 25k / 50k / 100k | 30.9 / 33.5 / 34.7 | 51.6 / 55.6 / 56.8 | 83.4 / 86.1 / 80.6 | 51.4 / 56.6 / 55.8 |
+      | B 25k / 50k / 100k | 12.0 / 13.5 / 15.0 | 150.7 / 150.0 / 148.9 | 208.9 / 206.9 / 197.2 | 155.8 / 156.6 / 151.6 |
+      | our HistPredictor, E53-setting r64 20k (same check, frameskip 1) | 2.12 | 2.07 | 2.69 | 2.25 |
+
+      Compare within a row only (different latents and step lengths). **LeWM's predictor uses the moves; ours does not.**
+    - **Planning** (LeWM's planner, 20 LeWM tasks; full = our encoder + this predictor; enc_only = true futures + our
+      latent cost):
+
+      | | 25k | 50k | 100k |
+      | - | - | - | - |
+      | A full | 15% (D 3.97) | 10% (3.22) | 10% (3.77) |
+      | B full | **30% (D 2.11)** | 10% (6.68) | 10% (10.04) |
+      | A enc_only | | | 60% (12/20), D 0.10 |
+
+      (D = median over tasks of the closest approach to the goal, in success units: < 1 is success.)
+    - **Encoder probes at 100k** (median error; linear probe each 10k flat from ~20k on):
+
+      | | T position | angle | pusher |
+      | - | - | - | - |
+      | A (MLP probe) | 38.8 u | 48.7 deg (linear R2 -0.05) | 33.8 u |
+      | B (MLP / linear) | 40.8 u | 61.3 deg (linear R2 0.01) | 20.1 / 15.9 u (linear R2 0.98) |
+      | E53 setting at 224 px, 40k (item 30) | 19.5 u | 3.9 deg | 21.3 u |
+
+    - **By the rule: LeWM's predictor recipe does not work here** (both 10% at 100k).
+    - **The two setups each get half right:** our setup (HistPredictor, Adam 3e-4, frameskip 1) learns a precise encoder and
+      a predictor that ignores the moves; this recipe learns a predictor that uses the moves and an encoder that keeps the
+      pusher (which the moves predict directly) and loses the T (angle never appears; T 39-41 u). Its compass is worse too
+      (enc_only 60% vs 90% for the E53-setting encoder).
+    - **B's planning falls as it trains (30 -> 10 -> 10%, closest D 2.1 -> 6.7 -> 10.0) while its prediction error falls**
+      (0.017 at 20k -> 0.008 at 100k): lower loss, worse planning.
+    - Limits: one seed each; the move and pixel normalisations above were not copied; exploration data, not expert.
+    - Run notes: the 25k checkpoints were left on the Pod (no download approved in time) and are lost; logs home in
+      out/cloud/e53_lrec/. RunPod showed an "OOM detected" banner after the Pod stopped: the confirmed OOM is from item 28
+      (46 render workers); a later one during A's planning (2-3 planning workers while B trained) cannot be ruled out.
 

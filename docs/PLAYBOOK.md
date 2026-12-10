@@ -275,6 +275,21 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
    4090: about 1.7 TFLOPS, 2% of the card; launching small GPU steps and cutting batches in Python cost more than the
    maths. *How:* compute s per step x arithmetic per step before expecting a card's headline speed-up; the GPU usage
    log (`nvidia-smi ... -l 2`) shows the waiting on runs longer than a few seconds.
+6. **Read a rented machine's real limits from its control groups, size workers to them, and check for memory kills after
+   each stage.** *Why:* E53 item 28: `nproc` said 48 cores and `free` 251 GB (the host); the Pod had 5.1 cores and 28 GB.
+   46 render workers hit the limit: 44 kills, one of them a training run. *How:* `/sys/fs/cgroup/cpu/cpu.cfs_quota_us`
+   / `cfs_period_us` (cores), `memory.limit_in_bytes`, `memory.oom_control` (its `oom_kill` count: read it after each
+   stage); workers <= cores - 1, each worker's memory x workers < limit - running jobs.
+7. **Start Pod jobs fully detached and never kill by a pattern your own command contains.** *Why:* E53 item 28: a run
+   started inside an SSH command's `&` list died with the connection; `pkill -f "data\(224"` killed the SSH shell that
+   carried the pattern (twice). *How:* `setsid nohup CMD > log 2>&1 < /dev/null &`; kill by process id.
+8. **For a run over ~2 h, measure s/step on the candidate cards first and pick the cheapest per run.** *Why:* cost of a
+   run = hours x price; a card 3.7x the price is cheaper if it is > 3.7x faster (RTX 4090 vs RTX 2000 Ada), which depends
+   on whether the step waits on the GPU or on the CPU (E53 item 31: 224 px at 0.353 s/step = 9.8 h on the cheap card).
+   *How:* 200 steps per card, with the GPU usage log: near 100% busy = GPU-bound (a bigger card helps).
+9. **Before each run, name the decision it changes and what you would do under each outcome; skip it if none.** *Why:*
+   E53 item 28: four planning arms queued at once where two decided; the 224 px encoder-only arm could not beat a ceiling
+   already reached (stopped). *How:* one line in the proposal: "decides X: outcome a -> do P, outcome b -> do Q".
 
 ## 8. Organising a project worked on with an agent (2026-11-24)
 

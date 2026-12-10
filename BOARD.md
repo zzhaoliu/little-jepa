@@ -184,6 +184,11 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
   items 28, 30). — supported (one seed)
 - **The encoder-only planning test discriminates**: an untrained encoder steers in ~1/15 tasks where the trained one
   steers in 18/20 (E53 item 30). — supported
+- **Our HistPredictor ignores the moves** (prediction error with zero moves = with real moves, 2.07 vs 2.12); **LeWM's
+  predictor, trained with our encoder, uses them** (12 vs 151 at 224 px) (E53 items 30-31). — supported
+- **With LeWM's predictor recipe our encoder keeps the pusher and loses the T** (angle never appears; T 39-41 u at 100k)
+  and planning stays at 10% (best 30% at 224 px, 25k, then falling as training goes on) (E53 item 31). The recipe was
+  copied except the move z-scoring and the pixel normalisation, and the data is exploration, not expert. — supported (one seed)
 - **LeWM's failures: the planner imagines reaching the goal equally well in failed and successful runs (sqrt J 1.4 vs 1.3);
   reality differs (latent error 9.0 vs 3.4 at block 5), and not on the recorded moves of the same tasks (2.5 in both)**.
   Suspect: the predictor on planner-chosen moves, above all during contact; encoder and cost are not flagged. Not
