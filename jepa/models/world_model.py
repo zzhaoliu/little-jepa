@@ -31,7 +31,8 @@ H = 2                                                       # history length of 
 
 class WorldModel:
     def __init__(self, C=3, D=16, width=16, hidden=256, lam=1.0, n_dirs=64, lr=3e-4, clip=1.0, device="cpu",
-                 head="ln", head_hidden=None, fs=1, predictor="hist", sigreg_kind="ours", optim="adam", wd=0.0, res=64, pool=None):
+                 head="ln", head_hidden=None, fs=1, predictor="hist", sigreg_kind="ours", optim="adam", wd=0.0, res=64, pool=None,
+                 a_mean=None, a_std=None):
         """fs: frameskip (2026-11-23, LeWM uses 5). One predictor step spans fs moves; its action is
         the fs moves concatenated (2 fs numbers), and frames are fs moves apart."""
         self.fs = fs
@@ -40,6 +41,9 @@ class WorldModel:
         if predictor == "lewm":                                   # windows of 4 frames, 3 moves; predicts frames 1..3 from 0..2
             from jepa.models.lewm_predictor import LeWMPredictor
             self.pred = LeWMPredictor(D, num_frames=3, action_dim=2 * fs).to(device)
+        elif predictor == "hist_emb":                             # E53 item 33: moves z-scored (a_mean, a_std) and embedded
+            from jepa.models.predictors import HistEmbPredictor
+            self.pred = HistEmbPredictor(D, hidden, action_dim=2 * fs, a_mean=a_mean, a_std=a_std).to(device)
         else:
             self.pred = HistPredictor(D, hidden, action_dim=2 * fs).to(device)
         self.D, self.lam, self.n_dirs, self.clip, self.device = D, lam, n_dirs, clip, device
@@ -58,7 +62,7 @@ class WorldModel:
     def rollout(self, z_prev, z, moves):
         """Chain the predictor on its own outputs. z_prev, z: (B, D); moves (B, K+1, 2) =
         a_{t-1}, a_t, ..., a_{t+K-1}. -> (B, K, D): z^_{t+1} .. z^_{t+K}."""
-        assert self.kind == "hist", "rollout is written for HistPredictor"
+        assert self.kind in ("hist", "hist_emb"), "rollout is written for HistPredictor"
         out = []
         for k in range(1, moves.shape[1]):
             z_prev, z = z, self.pred(z_prev, z, moves[:, k - 1], moves[:, k])

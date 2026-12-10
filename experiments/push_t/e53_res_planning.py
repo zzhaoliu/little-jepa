@@ -9,7 +9,8 @@ Rule (set before, item 28): r224 beats r64 by >= 25 points in either arm -> reso
 Added (E53 item 31): RES lr64 / lr224 = the LeWM-recipe arms (e53_lrec_*): LeWM's predictor at frameskip 5, rolled out as
 LeWM: one step per 5-move block, on the last 3 latents (5 moves apart) and their blocks; after a plan, the history is the
 frames at moves 15, 20, 25 and the blocks of moves 15-19 and 20-24.
-Run: PYTHONPATH=. python experiments/push_t/e53_res_planning.py ARM(full|enc_only) RES(r64|r224|lr64|lr224) STEP [workers]"""
+Added (E53 item 33): RES mv_emb / mv_ctrl = the move-input test (e53_mv_*): 64 px, HistPredictor with embedded moves / unchanged.
+Run: PYTHONPATH=. python experiments/push_t/e53_res_planning.py ARM(full|enc_only) RES(r64|r224|lr64|lr224|mv_emb|mv_ctrl) STEP [workers]"""
 import sys, json, time, numpy as np
 import multiprocessing as mp
 
@@ -31,10 +32,11 @@ def task(args):
     import os
     torch.set_num_threads(1); dev = os.environ.get("DEV") or pick()   # DEV=cpu: the Mac's CPU (GPU memory is small)
     Tk = json.load(open("experiments/push_t/lewm_tasks20.json")); start, g = np.array(Tk["start"][k]), np.array(Tk["goal"][k])
-    lrec = resn.startswith("lr"); res = int(resn[2:] if lrec else resn[1:])
+    lrec = resn.startswith("lr"); mv = resn.startswith("mv_"); res = 64 if mv else int(resn[2:] if lrec else resn[1:])
     wm = WorldModel(device=dev, D=192, head="bn", head_hidden=2048, res=res, pool=4 if res != 64 else None,
-                    **(dict(predictor="lewm", fs=5) if lrec else {}))
-    sd = torch.load(f"out/cache/pusht/{'e53_lrec' if lrec else 'e53_res'}_{resn}_{step}_seed0.pt", map_location=dev, weights_only=False)   # lrec: optimiser state
+                    **(dict(predictor="lewm", fs=5) if lrec else dict(predictor="hist_emb") if resn == "mv_emb" else {}))
+    pre = "e53_lrec" if lrec else "e53_mv" if mv else "e53_res"; name = resn[3:] if mv else resn
+    sd = torch.load(f"out/cache/pusht/{pre}_{name}_{step}_seed0.pt", map_location=dev, weights_only=False)   # lrec: optimiser state
     wm.enc.load_state_dict(sd["enc"]); wm.pred.load_state_dict(sd["pred"]); wm.train_mode(False)
     world = PushTWorld(seed=0, res=res); world.reset(1, start=start[None]); _set(world._bodies[0][1], world._bodies[0][2], start)
     E = lambda st: wm.enc(torch.as_tensor(world.render(st), device=dev))

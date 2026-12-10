@@ -290,6 +290,15 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
 9. **Before each run, name the decision it changes and what you would do under each outcome; skip it if none.** *Why:*
    E53 item 28: four planning arms queued at once where two decided; the 224 px encoder-only arm could not beat a ceiling
    already reached (stopped). *How:* one line in the proposal: "decides X: outcome a -> do P, outcome b -> do Q".
+10. **On a rented GPU, keep CPU-only work (sklearn probes, planning) out of the training loop, and watch GPU use, not only
+   completion.** *Why:* E53 item 33: the precision probe (sklearn MLP, CPU) ran inside both training scripts at 20k; the GPU
+   sat at 0% for ~20 min while I watched only for "done"; the learner saw it on the RunPod page. *How:* save the checkpoint
+   and probe it after training (or in a separate CPU process); the watcher also reads the GPU log and reports 0% for > 2 min.
+11. **Work on a rented machine as in a local terminal: one task, one tmux session, one live tab; unfiltered output, a copy
+   to a log for home.** *Why:* E53 item 33: a `grep` in the chain threw away every non-result line; a hidden wait-and-download
+   job failed silently for 20 min (zsh does not split a command held in `$R`); the learner, watching the RunPod page, saw the
+   idle GPU before I did. *How:* `docs/CLOUD-GPU.md`, "How to work on the Pod"; results home and checked (md5), then stop
+   the Pod in the same step.
 
 ## 8. Organising a project worked on with an agent (2026-11-24)
 

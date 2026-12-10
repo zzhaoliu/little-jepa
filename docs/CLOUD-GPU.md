@@ -264,6 +264,36 @@ The numbers are logged in `docs/experiments/PUSH-T.md` (smoke-test entry); this 
 6. **A small model barely uses a big GPU** (2% of the 4090's arithmetic; Python cutting batches dominates): the
    speed-up is set by overhead, not by the card. Expect more from the ViT runs (about 100x the arithmetic per step).
 
+## How to work on the Pod: the same as working locally (2026-12-10, E53 items 28-33)
+
+What went wrong across three Pod sessions, and the rule each one gives. The learner's frame: working on the cloud should
+feel like working in a local terminal; the only extra is a copy of the output, kept to take home.
+
+| what happened | rule |
+|---|---|
+| a chain script piped steps through `grep RES`: every other line (warnings, errors) was thrown away | never filter a task's output; filter only what you *read* |
+| one live tab mixed all logs and the hardware line | **one task = one tmux session on the Pod = one terminal tab on the Mac** |
+| hidden "wait, then download, then stop" jobs on the Mac failed silently (zsh does not split `$R` into words: every check was "command not found") | no hidden waiting jobs; watch the live tab, run short steps directly and read their output |
+| the GPU sat idle 23 min while a CPU probe ran inside both training loops; noticed by the learner on the RunPod page | training scripts train and save; probes and planning are separate tasks after, each in its own session; a `hw` session shows GPU busy %, GPU memory, CPU cores used of the Pod's limit, RAM of its limit |
+| 46 workers on a 5-core Pod: 44 memory kills (item 28) | read the Pod's real limits from its cgroup (`cpu.cfs_quota_us`, `memory.limit_in_bytes`), not `nproc`/`free` |
+| a checkpoint lost when the Pod stopped before download (item 31) | download every checkpoint, load-test it on the Mac, *then* stop the Pod |
+| the Pod idled after work was done | stop the Pod in the same step as the last check: nothing runs = no Pod |
+| we already had tested tools (`cloud_run.sh` guards, `cloud_watch.sh`) and bypassed them with ad-hoc scripts | use and improve the tools; do not improvise a new chain each session |
+
+**The procedure:**
+1. **Up:** upload the code archive (`jepa experiments tests pytest.ini`, ~200 KB); `cloud_setup.sh` (packages, data, tests,
+   smoke test). Read the limits: `cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us /sys/fs/cgroup/memory/memory.limit_in_bytes`.
+2. **Start each task in its own tmux session**, full output on screen and copied to a log:
+   `tmux new-session -d -s NAME "CMD 2>&1 | tee out/logs/NAME.log; echo FINISHED; sleep infinity"`.
+   Plus `hw`: `tmux new-session -d -s hw "bash live_hw.sh | tee out/logs/hw.log"`.
+3. **Watch each in its own tab:** `ssh -t -p PORT root@IP tmux attach -t NAME` (detach: Ctrl-b then d; scroll: Ctrl-b then
+   `[`, q to leave). Anyone can attach the same session at once; a dropped connection stops nothing.
+4. **GPU tasks first, CPU tasks after** (probes, planning): never CPU work inside a GPU loop.
+5. **Results home in a visible tab:** `scp` without `-q` shows file, %, speed; home Wi-Fi does ~2-7 MB/min, so a 20 MB
+   checkpoint takes 3-10 min: start downloads as soon as each file exists. Load-test each file on the Mac.
+6. **Stop the Pod immediately** after the last file checks out (`cloud_podstop.sh`), and keep a hard ceiling timer
+   (`sleep N; cloud_podstop.sh`) armed from the start in case the Mac or the agent is not there.
+
 ## Decisions that are yours
 
 1. Provider: **decided 2026-12-09, RunPod** (the learner: free options such as Kaggle's ~30 GPU h/week save little money

@@ -1104,4 +1104,42 @@ made it slower (0.22 s), so it was not used.
       this MLP the moves' effect. So the "ignores the moves" failure (items 30-31) comes from what it predicts: the jointly
       trained latent, not from the loop or data. (The joint step, `WorldModel.step`, is not covered: the encoder-side
       parts still need the audit against le-wm/train.py.)
+33. **Option 1: feed the moves to our MLP predictor as LeWM does (2026-12-10, the learner: "run both together first").**
+    `experiments/push_t/e53_move_input.py`, RunPod RTX 2000 Ada, both arms on one GPU at once, 40k steps, seed 0.
+    - **Both arms:** the E53 setting at 64 px (our CNN, width 16, BatchNorm head 2048, D 192, 4.77 M; LeWM's SIGReg 0.09 with
+      1024 directions; batch 128; Adam 3e-4; frameskip 1).
+      - **ctrl:** our HistPredictor unchanged: cat[z_{t-1}, z_t, a_{t-1}/100, a_t/100] (388) -> Linear 388->256, LayerNorm,
+        SiLU, Linear 256->256, LayerNorm, SiLU, Linear 256->192, plus z_t; 216 k.
+      - **emb:** `HistEmbPredictor` (jepa/models/predictors.py): each move z-scored with the data's per-dimension mean and std
+        (0.0053 / 0.0161, std 0.505 / 0.507 in units of /100), then an action encoder Linear 2->768, SiLU, Linear 768->192;
+        MLP input cat[z_{t-1}, z_t, e(a_{t-1}), e(a_t)] (768), first layer 768->256; 463 k. Two changes together (z-scoring,
+        embedding), by the learner's choice.
+    - Rule (set before): moves USED if real-move error < 0.8 x zero-move error; planning WORKS if >= 40% at 40k, NOT if <= 15%.
+    - **Move-usage** (`e53_action_use.py`, 1,000 held-out windows, median squared latent error):
+
+      | | real | zero | ratio real/zero | shuffled | copy |
+      | - | - | - | - | - | - |
+      | emb 20k | 1.926 | 2.300 | 0.84 | 3.155 | 2.462 |
+      | emb 40k | 1.789 | 2.014 | **0.89** | 2.728 | 2.298 |
+      | ctrl 20k | 2.047 | 2.037 | 1.00 | 2.476 | 2.225 |
+      | ctrl 40k | 1.837 | 1.860 | **0.99** | 2.397 | 2.055 |
+      | (item 32, true states) | 0.009 | 1.627 | 0.006 | | |
+
+    - **Planning** (LeWM's planner, 20 LeWM tasks, full arm): emb 5% (D 3.91) at 20k, **10% (2/20, D 2.75)** at 40k; ctrl
+      0% (D 3.50), **10% (2/20, D 2.65)**. (D = median over tasks of the closest approach; < 1 = success.)
+    - **Encoder** (precision probe, MLP / linear, median): at 40k emb T 27.0 u, angle 9.3 deg, pusher 35.9 u; ctrl 27.7 u,
+      8.8 deg, 36.1 u; at 20k within 1 u / 0.5 deg of each other. Training curves the same (angle R2 0.725 vs 0.712 at 40k).
+    - **By the rule: moves not used (0.89 > 0.8) and planning not fixed (10% = ctrl).** The move pathway is not the
+      bottleneck: embedding the moves buys ~11% lower error with real moves, the encoder learns the same thing, planning the
+      same.
+    - **Pointer (a hypothesis, not tested):** what a move changes first is the pusher, and this latent reads the pusher to
+      ~36 u (median) where a typical move is ~50 u; the LeWM-recipe encoder (item 31) read the pusher to 16-20 u and its
+      predictor used the moves strongly (12 vs 151). The predictor may ignore the moves because the latent barely holds
+      what they move. E48 (SIGReg ~0.1x) read the pusher to 3.6 u.
+    - Limits: one seed; the two changes are not separated (moot: no effect).
+    - Run notes: the 20k precision probe (scikit-learn, CPU) ran inside both training loops: GPU idle 23 min (32.6 of 57 min
+      logged at < 5%); the 40k probe was moved to the Mac (peak 367 MB). The post-training chain at first piped through
+      `grep` (output lost) and a hidden download job failed silently (zsh `$R`); redone with one tmux session per task, a
+      terminal tab each. Checkpoints home (md5 equal to the Pod's), Pod stopped right after. Pod time ~1.5 h, ~$0.36.
+      Logs: out/cloud/e53_mv/. How to work on the Pod: `docs/CLOUD-GPU.md`, new section.
 

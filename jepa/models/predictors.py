@@ -67,3 +67,28 @@ class HistPredictor(torch.nn.Module):
 
     def forward(self, z_prev, z, a_prev, a):
         return z + self.net(torch.cat([z_prev, z, a_prev, a], 1))
+
+
+class HistEmbPredictor(torch.nn.Module):
+    """E53 item 33 (option 1): HistPredictor with the moves z-scored and embedded, as LeWM feeds its predictor.
+    Each move a (2 numbers, in units of MOVE_SCALE) -> z-score with the data's per-dimension mean and std (buffers) -> action
+    encoder Linear 2 -> 4 E, SiLU, Linear 4 E -> E (LeWM's Embedder without its 1x1 conv, a 2 -> 2 linear map) -> e(a), E numbers.
+    z^_{t+1} = z_t + MLP(cat[z_{t-1}, z_t, e(a_{t-1}), e(a_t)]), MLP = Linear (2 D + 2 E) -> 256, LayerNorm, SiLU,
+    Linear 256 -> 256, LayerNorm, SiLU, Linear 256 -> D (as HistPredictor). Same call signature as HistPredictor."""
+
+    def __init__(self, D=16, hidden=256, action_dim=2, emb=None, a_mean=None, a_std=None):
+        super().__init__()
+        emb = emb or D
+        self.register_buffer("a_mean", torch.zeros(action_dim) if a_mean is None else torch.as_tensor(a_mean, dtype=torch.float32))
+        self.register_buffer("a_std", torch.ones(action_dim) if a_std is None else torch.as_tensor(a_std, dtype=torch.float32))
+        self.act = torch.nn.Sequential(torch.nn.Linear(action_dim, 4 * emb), torch.nn.SiLU(), torch.nn.Linear(4 * emb, emb))
+        self.net = torch.nn.Sequential(torch.nn.Linear(2 * D + 2 * emb, hidden), torch.nn.LayerNorm(hidden), torch.nn.SiLU(),
+                                       torch.nn.Linear(hidden, hidden), torch.nn.LayerNorm(hidden), torch.nn.SiLU(),
+                                       torch.nn.Linear(hidden, D))
+
+    def embed(self, a):
+        return self.act((a - self.a_mean) / self.a_std)
+
+    def forward(self, z_prev, z, a_prev, a):
+        return z + self.net(torch.cat([z_prev, z, self.embed(a_prev), self.embed(a)], 1))
+

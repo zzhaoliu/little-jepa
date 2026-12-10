@@ -98,7 +98,7 @@ knob has been checked with 5 seeds yet.
 | latent size D | 16 (bring-up), 192 tried | `WorldModel(D=)` | partly (E48) | D 192 + LeWM's projector: angle still absent, z uses 5.5 of 192 dims |
 | encoder head | "ln" (LayerNorm + SiLU) or "bn" (LeWM's BatchNorm + GELU) | `FrameEncoder(head=)` | partly (E48) | no change for the angle |
 | encoder width | 16 (channels 16-32-64-128) | `WorldModel(width=)` | never | supervised, the same CNN learns the angle (R^2 0.97) |
-| predictor | residual MLP, history 2, 2 x 256 | `HistPredictor` | partly (E47: on true states) | learns contact only slowly |
+| predictor | residual MLP, history 2, 2 x 256 | `HistPredictor` | partly (E47, E53 items 32-33) | learns contact only slowly; on true states uses the moves (E53 item 32); moves z-scored + embedded 2->768->192 (`HistEmbPredictor`): no planning gain, real/zero 0.89 vs 0.99 (E53 item 33) |
 | SIGReg weight λ | 1 | `WorldModel(lam=)` | **yes** (E47, E53) | 0.1 collapses (3 dims), 10 loses the pusher (D 16). LeWM's form (`sigreg_kind="lewm"`, x batch size) at 0.09, batch 128, D 192 = our lam ~12: angle R^2 0.36 at 20k, 0.66 at 40k, 0.77 at 80k (levels off); pusher MLP 0.83 (E53 items 7-10) |
 | SIGReg directions | 64 | `WorldModel(n_dirs=)` | never | LeWM: 1024 |
 | frameskip | 1 | `WorldModel(fs=)` | **yes** (E49, E53 item 12) | 5: no angle (E49, lam 1); at LeWM's SIGReg strength, 5 is worse on every readout (T 39 vs 28 u, angle 18 vs 10 deg at 40k) |

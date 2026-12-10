@@ -192,6 +192,10 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
 - **Our data path and loop can teach our MLP predictor the moves**: on the true state it predicts the next pusher position
   to 1.2 u with the real moves vs 19.5 u with zero moves (E53 item 32). The failure is in the jointly learned latent.
   — supported
+- **How the moves enter our MLP predictor is not the bottleneck**: z-scored + embedded moves (LeWM's action encoder) give
+  real/zero error 0.89 vs 0.99 and planning 10% vs 10% at 40k; the encoder learns the same (E53 item 33). — supported (one seed)
+- **Lead: the E53-setting latent barely holds the pusher** (36 u median vs ~50 u per move), the thing a move changes; the
+  LeWM-recipe encoder held it to 16-20 u and its predictor used the moves (items 31, 33). — open
 - **LeWM's failures: the planner imagines reaching the goal equally well in failed and successful runs (sqrt J 1.4 vs 1.3);
   reality differs (latent error 9.0 vs 3.4 at block 5), and not on the recorded moves of the same tasks (2.5 in both)**.
   Suspect: the predictor on planner-chosen moves, above all during contact; encoder and cost are not flagged. Not
