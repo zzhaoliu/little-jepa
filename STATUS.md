@@ -13,10 +13,11 @@
    planning 10% = control (item 33).
 4. **LeWM's predictor recipe with our encoder (item 31):** uses the moves, but the encoder loses the T; 10%.
 
-**Lead (open):** the predictor may ignore the moves because our latent barely holds the pusher, which is what a move
-changes first (36 u vs ~50 u per move; item 31's encoder held it to 16-20 u and its predictor used the moves).
+**Lead (item 34, inconclusive by its rule, consistent):** the predictor uses the moves only when the latent holds the
+pusher. Bring-up (SIGReg ~12x weaker, D 16): pusher 9.6 u, moves used 20x, planning 30%, no angle. E53 setting: pusher
+40-67 u (worse with training), moves ignored, planning 5-10%, angle present. SIGReg strength looks like the trade.
 
-**Next (the learner chooses):** test the lead (e.g. the move-usage check against pusher precision across our saved
-checkpoints, no training); option 2, freeze the encoder and train a predictor on top; audit of the joint training step.
+**Next (the learner chooses):** a causal test, one knob: SIGReg strength at the E53 setting (e.g. lam 1 / 3 / 12 in our
+units), reading pusher error, move ratio, angle and planning (Pod, ~30 min); or option 2 (freeze encoder, train predictor).
 
 **Cloud:** RunPod, `docs/CLOUD-GPU.md` (new: "How to work on the Pod"). No Pod up.

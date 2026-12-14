@@ -1142,4 +1142,34 @@ made it slower (0.22 s), so it was not used.
       `grep` (output lost) and a hidden download job failed silently (zsh `$R`); redone with one tmux session per task, a
       terminal tab each. Checkpoints home (md5 equal to the Pod's), Pod stopped right after. Pod time ~1.5 h, ~$0.36.
       Logs: out/cloud/e53_mv/. How to work on the Pod: `docs/CLOUD-GPU.md`, new section.
+34. **The pusher lead: does the predictor use the moves where the latent holds the pusher? (2026-12-10, the learner: "test
+    the pusher lead").** `experiments/push_t/e53_pusher_lead.py`, Mac CPU/MPS, 9 min, peak 495 MB (`experiments/compute/
+    mac_guard.sh`: start at >= 30% free, kill below 15%). No training: 9 saved checkpoints (64 px, our HistPredictor,
+    frameskip 1). Pusher error = median |pusher read from z - true| (u) on 4,800 held-out frames, scikit-learn MLP probe
+    (2 x 256) fit on 6,600 training frames, pusher only (so a little different from the 6-target precision probe); move
+    ratio = median latent error with real / zero moves, 1,000 held-out windows.
+    Rule (set before): SUPPORTED if Spearman's rho (pusher error vs ratio, trained checkpoints) >= +0.6 and a checkpoint
+    with pusher <= 15 u has ratio <= 0.8; REFUTED if one with pusher <= 15 u has ratio >= 0.95; else inconclusive.
+
+    | checkpoint | pusher error | move ratio | planning (20 LeWM tasks) |
+    | - | - | - | - |
+    | untrained (E53 setting) | 99.1 u | 0.988 | |
+    | **bring-up 30k** (D 16, LayerNorm head, our SIGReg lam 1) | **9.6 u** | **0.046** | 30% (item 23) |
+    | E52 bring-up on LeWM's frames 20k (see below) | 97.6 u | 1.143 | |
+    | E53 sigreg 20k / 40k / 100k | 40.5 / 51.9 / 66.5 u | 1.036 / 1.026 / 1.081 | 5% at 100k (item 23) |
+    | E53 r64 20k (item 28) | 41.8 u | 1.035 | 5% |
+    | item 33 ctrl / emb 40k | 53.4 / 51.3 u | 0.989 / 0.888 | 10% / 10% |
+
+    - **By the rule: inconclusive.** rho = +0.595 over the 8 trained checkpoints (just under +0.6); the one checkpoint with a
+      precise pusher (bring-up, 9.6 u) uses the moves strongly (ratio 0.046: real-move error 20x lower), so the second
+      condition holds and nothing refutes.
+    - **What the data show:** two groups, not a slope. The bring-up holds the pusher (9.6 u) and its predictor uses the moves
+      (0.046) and plans best of ours (30%). Every E53-setting checkpoint holds the pusher only to 40-67 u (about one typical
+      move of ~50 u) and ignores the moves (0.89-1.08); inside that group the order does not matter (rho +0.03). In the E53
+      setting the pusher gets *worse* with training (40.5 -> 66.5 u, 20k -> 100k) while the angle gets better (items 8-10).
+    - **Not shown:** that the pusher is the cause. The bring-up differs in four ways (D 16, LayerNorm head, SIGReg strength
+      ~12x weaker, batch 256), one point carries the result.
+    - **Protocol slip (found after the run):** the E52 checkpoint was trained on LeWM-rendered frames and is probed here on
+      ours, so its 97.6 u is out of distribution (like untrained); it should not have been in the list. Without it rho =
+      +0.39 (still inconclusive; decided after seeing the data, so reported only as a check).
 

@@ -194,8 +194,10 @@ docs/milestones/MILESTONE-2.md; Push-T's in F.
   — supported
 - **How the moves enter our MLP predictor is not the bottleneck**: z-scored + embedded moves (LeWM's action encoder) give
   real/zero error 0.89 vs 0.99 and planning 10% vs 10% at 40k; the encoder learns the same (E53 item 33). — supported (one seed)
-- **Lead: the E53-setting latent barely holds the pusher** (36 u median vs ~50 u per move), the thing a move changes; the
-  LeWM-recipe encoder held it to 16-20 u and its predictor used the moves (items 31, 33). — open
+- **Lead: the predictor uses the moves only when the latent holds the pusher.** Bring-up: pusher 9.6 u, real/zero 0.046,
+  planning 30%; every E53-setting checkpoint: pusher 40-67 u (worsening with training), real/zero 0.89-1.08, planning 5-10%;
+  LeWM-recipe encoder: pusher 16-20 u, moves used (items 31, 33, 34). Rule verdict inconclusive (rho 0.595 vs 0.6); one
+  precise-pusher point, confounded (D, head, SIGReg strength). — open, consistent so far
 - **LeWM's failures: the planner imagines reaching the goal equally well in failed and successful runs (sqrt J 1.4 vs 1.3);
   reality differs (latent error 9.0 vs 3.4 at block 5), and not on the recorded moves of the same tasks (2.5 in both)**.
   Suspect: the predictor on planner-chosen moves, above all during contact; encoder and cost are not flagged. Not
