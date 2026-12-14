@@ -125,6 +125,14 @@ E encoder, P predictor, D latent size, lam SIGReg weight.
 | Is the cost honest where it matters? | critic profile: value vs distance at the states in question | E18, E29 |
 | Does the search exploit the model? | flattery: real minus imagined cost of the chosen plan vs a random plan | E20, E21, E26 |
 | Did a fix work for the right reason? | a mechanism measurement next to the score | E26 |
+| How many dimensions does z use? | `latent_shape` (jepa/models/world_model.py) | E48 |
+| How precisely does z hold the pusher, T and angle? | `precision` in e53_sigreg.py: median probe error in units and degrees | E51, E53 |
+| Does the predictor use the move? | e53_action_use.py: error with real, zero and shuffled moves, and copying | E53 item 31 |
+| Does imagined error grow with the horizon? | e53_horizon.py: open-loop rollout vs "nothing moves" | E53 item 17 |
+| Encoder, predictor or planner? | one real part at a time: true futures + our encoder (e53_res_planning.py `enc_only`), true states + our predictor (e53_truth_predictor.py), true physics + true distance (e53_sim_swap.py) | E53 items 16, 28, 32 |
+| Does the latent cost order states like the true distance? | e53_cost_geometry.py: rank correlation per goal | E53 item 15 |
+| What does the cost look like around an expert plan? Does the planner converge, and how do samples and rounds matter? | not built | |
+| Is the model surprised by impossible events? | not built | |
 
 ## 2. Bringing up a new world or architecture (in this order)
 

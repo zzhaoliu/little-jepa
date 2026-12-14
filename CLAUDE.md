@@ -11,13 +11,23 @@ docs/PLAYBOOK.md (how we work). Then only what the task needs.
 
 | lifetime | file | rule |
 |---|---|---|
-| stable | GOALS.md (the learner's), docs/PLAYBOOK.md (methods), docs/MINDSET.md (methods for the person: motivation dips, pinned answers), docs/ARCHITECTURE.md, docs/KNOBS.md, docs/worlds/*.md | keep current |
+| stable | GOALS.md (the learner's), docs/PLAYBOOK.md (methods), docs/MINDSET.md (methods for the person: motivation dips, pinned answers), docs/COLLABORATION.md (who does what, and why), docs/ARCHITECTURE.md, docs/KNOBS.md, docs/worlds/*.md | keep current |
 | current state | STATUS.md | overwrite, one page, never append |
 | knowledge | BOARD.md | conclusions with status words + evidence; refuted lines move to "Refuted" |
 | log | docs/experiments/<WORLD>.md | append only; old entries never edited (dated "Update:" pointer at most) |
 | parking lot | docs/IDEAS.md | not decided; remove an item once decided, with a pointer |
 | frozen | docs/milestones/, docs/archive/, docs/explainers/ | records; paths may be fixed, content not |
 | reading | reading/ | belongs to the reading-tutor session; don't edit |
+
+## Who does what (why: docs/COLLABORATION.md)
+- The learner owns hypotheses, diagnosis, interpretation and what to test next. Claude builds, measures, reports, and
+  challenges: confounds, missing controls, data that contradicts a hypothesis, tests that can't separate two causes.
+- Before a run, the learner writes the hypothesis and a prediction for both outcomes. No prediction, no run.
+- Claude may propose hypotheses, labelled as proposals and ranked by how cheaply each can be tested.
+- Report in three labelled parts: **observed** (raw numbers), **interpretation** (Claude's, tentative), **proposal** (ranked
+  by cost to test). Never present a guess as a diagnosis.
+- When stuck, say so, list what is ruled out, and give the cheapest tests that separate the remaining causes. Don't keep
+  trying variants.
 
 ## After every experiment (same turn)
 1. Entry in docs/experiments/<WORLD>.md (template: docs/experiments/README.md).
@@ -26,8 +36,7 @@ why with evidence, how with the tool). 4. docs/KNOBS.md if a knob was checked. 5
 STATUS.md.
 
 ## Working rules
-- The learner decides what to test and why. Claude proposes with a recommendation, writes the
-  code, runs, explains slowly: numbered steps, one idea each, maths with every symbol defined.
+- Claude writes the code, runs, and explains slowly: numbered steps, one idea each, maths with every symbol defined.
 - Before asking for a go-ahead on a measurement, give in one message: exact counts, a symbol table,
   each quantity's formula with one real worked example and how to read it, the rule, the limits, the
   time, and which decision it changes. Nothing undefined. Run the smallest evidence that can change the
