@@ -1,10 +1,10 @@
 __pycache__/
 .claude
 .pytest_cache/
+.venv/
 out/
 *.pt
 .DS_Store
-.venv/
 reading/
 docs/MINDSET.md
-concept_graph.md
+docs/CLOUD-GPU.md
