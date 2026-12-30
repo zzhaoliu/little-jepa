@@ -2,6 +2,61 @@
 
 Template: README.md. World: docs/worlds/PUSH-T.md.
 
+## Index (added 2026-12-14; a finding aid, the entries below are the record)
+
+Line links are refreshed by `.venv/bin/python docs/experiments/reindex.py` after an entry is added.
+
+| entry | question | verdict | line |
+|---|---|---|---|
+| Build log | Build the world, data, viewer and evaluation; first single-frame model | Works; first model reads the pusher and T position, not the T angle; plans 2% | [60](#L60) |
+| E46 | Does the first world model describe the world? | No: the encoder ignored the images (its CNN units were dead) | [119](#L119) |
+| E47 | Is the missing angle due to SIGReg weight or too little contact? | Neither, at 10k steps. An MLP learns the contact physics from true states, slowly | [167](#L167) |
+| E48 | Is our latent too small? | No: 192 numbers instead of 16, still no angle (SIGReg was later found ~120x weaker than LeWM's: E53 item 6) | [215](#L215) |
+| E49 | Frameskip 5, turning exploration, 5x data? | None brings the angle; the turning data did not turn the T more, so that stays untested | [241](#L241) |
+| E50 | Is the method a dead end? Run LeWM's released model | It plans: 87.6% (paper 96%). Angle is in its latent. Seen vs unseen demos (88 vs 82%): inconclusive | [274](#L274) |
+| E51 | Which part makes LeWM fail? | Suspect: the predictor, on the plans the search picks. Paused, no swap run | [440](#L440) |
+| E52 | Is the training data why our latent lacks the angle? | Ruled out at 30k moves and 20k steps | [535](#L535) |
+| E53 | Does LeWM's predictor bring the angle in? (grew into 34 items, below) | Closed 2026-12-14 | [582](#L582) |
+
+E53, item by item (24-27 are cloud tools, kept here because old entries don't move):
+
+| entry | question | verdict | line |
+|---|---|---|---|
+| E53.1 | Port LeWM's predictor (plan) | Plan only | [584](#L584) |
+| E53.2 | The rule (plan) | Plan only | [590](#L590) |
+| E53.3 | First run, stopped at 2k steps | No result | [592](#L592) |
+| E53.4 | Change six LeWM settings together (plan) | Never run (item 5) | [593](#L593) |
+| E53.5 | That run: killed for memory | No result | [600](#L600) |
+| E53.6 | How strong is LeWM's SIGReg in our units? | Its 0.09 acts like our lam ~12 | [602](#L602) |
+| E53.7 | LeWM's SIGReg strength, 20k steps | Angle appears (R² 0.36) for the first time; in between by the rule | [613](#L613) |
+| E53.8 | Same, to 40k steps | Angle R² 0.66: passes; the pusher gets less precise | [643](#L643) |
+| E53.9 | Does that model plan? Same probe for all models | Plans 0% in our faulty planner (item 21), despite the angle | [658](#L658) |
+| E53.10 | To 80k steps; predictor check; lower learning rate | Angle levels off at 0.77; plans 0-2% in our faulty planner | [678](#L678) |
+| E53.11 | How precise is our latent next to LeWM's? | T and angle ~4x less precise than LeWM's | [716](#L716) |
+| E53.12 | Frameskip 5; low learning rate for longer | Frameskip 5 is worse; no slow gain | [736](#L736) |
+| E53.13 | Pictures: how far from success are we? | At its best moment a median run is still 6x outside the success line (in our old planner) | [764](#L764) |
+| E53.14 | LeWM's predictor, our optimiser | Fails the rule: T and angle worse than our predictor's | [781](#L781) |
+| E53.15 | Does the latent cost order states like the true distance? | Not implicated, for LeWM's cost either | [800](#L800) |
+| E53.16 | Swap in the simulator: search, predictor or cost? | Predictor is the main gap; ran in our faulty planner (item 21), so read with item 28 | [819](#L819) |
+| E53.17 | Does the predictor's error grow over 25 moves? | Wrong already at 5 moves, and it grows | [840](#L840) |
+| E53.18 | LeWM's predictor, LeWM's optimiser (setup) | Result in item 23 | [861](#L861) |
+| E53.19 | Is our planner's move size the problem? | Not the main cause (35% to 40%) | [864](#L864) |
+| E53.20 | True physics and distance on LeWM's own tasks | 30% vs LeWM's 70%: something in our planner is wrong | [883](#L883) |
+| E53.21 | LeWM's planner with true physics and distance | 90%: **our planning loop was at fault**; our planning results before this item are understated | [894](#L894) |
+| E53.22 | Our models in LeWM's planner | Bring-up 30%, E53 100k 10%, LeWM 70% | [908](#L908) |
+| E53.23 | Result of item 18, and planning with it | Fails; plans 0% (item 14's model: 10%) | [926](#L926) |
+| E53.24 | Cloud GPU smoke test | Passes: 7.7x the Mac | [950](#L950) |
+| E53.25 | Cloud run tools on a real Pod | Watcher and early stop pass; self-stop works | [979](#L979) |
+| E53.26 | Pod self-stop timing | Results get home before the stop | [1000](#L1000) |
+| E53.27 | ViT speed on the cheap card | LeWM's encoder: 0.773 s per step | [1018](#L1018) |
+| E53.28 | Image size 64 vs 224 px, 20k steps | 224 px is more precise; with true futures 64 px already plans 90% | [1034](#L1034) |
+| E53.29 | Port LeWM's planner | Identical to the original | [1072](#L1072) |
+| E53.30 | Image size at 40k; is the encoder-only test too easy? | Image size not shown to matter for planning (5% vs 5%); the test is not too easy | [1077](#L1077) |
+| E53.31 | Our CNN + LeWM's predictor recipe, 100k steps | Does not work (10%): uses the moves, loses the T | [1092](#L1092) |
+| E53.32 | Can our loop teach our predictor the moves, on true states? | Yes: the data path and loop are fine | [1145](#L1145) |
+| E53.33 | Feed the moves in as LeWM does | Moves still not used (ratio 0.89); plans 10%, same as control | [1162](#L1162) |
+| E53.34 | Does the predictor use the moves where the latent holds the pusher? | Inconclusive | [1200](#L1200) |
+
 ## Build log (2026-11-21 to 2026-11-23: world, data, viewer, bring-up, planning evaluation)
 
 - 2026-11-21: `jepa/worlds/push_t.py` (the world: gym-pusht's physics through pymunk; our renderer, 64 x
@@ -1173,3 +1228,5 @@ made it slower (0.22 s), so it was not used.
       ours, so its 97.6 u is out of distribution (like untrained); it should not have been in the list. Without it rho =
       +0.39 (still inconclusive; decided after seeing the data, so reported only as a check).
 
+**Update 2026-12-14: E53 is closed.** Its 34 items outgrew its question. Open ends are in STATUS.md; every new question
+gets its own entry, from E54 (template: README.md).

@@ -14,18 +14,26 @@ Scripts: `experiments/<world>/<name>.py`, run from the repo folder with
 `PYTHONPATH=. .venv/bin/python experiments/<world>/<name>.py`. Single seed unless stated, so
 single-seed results are hints, not laws. Method rules: docs/PLAYBOOK.md (their one home).
 
-## Entry template (from E30 on; older entries keep their format)
+## Entry template (from E54 on; agreed 2026-12-14)
 
-1. **Problem seen**: what went wrong, with numbers and the experiment that showed it.
-2. **Suspected cause**: the root-cause guess and the evidence for it so far.
-3. **Proposed change or test**, and **my prediction** (written before running).
-4. **Rule set before running**: pass / drop / stop, in meaningful units.
-5. **What was done**: design, branches and controls, seeds x tasks, run time.
-6. **Result**: numbers, per seed where it matters.
-7. **Conclusion**: verdict against the rule; what is now settled, what stays open; next step.
-8. **Method lesson** (only if there is one): what I'd do differently in any project.
+| part | who writes it |
+|---|---|
+| **Question and hypothesis** | the learner |
+| **Prediction**: what we will see if it is true, and if it is false | the learner, before the run |
+| **The one change, the control, the rule** (pass / fail / stop, in meaningful units) | agreed before the run |
+| **Observed**: numbers, per seed where it matters; run time and cost in one line | Claude |
+| **Interpretation and diagnosis** | the learner; Claude's is marked tentative |
+| **Next step** | the learner |
 
-A diagnosis entry may stop at 2 (it ends with a cause). A fix entry starts from a known cause.
+Rules:
+- **One question, one entry, one number.** A follow-up question is a new entry, never another item in the old one.
+- **At most one page** (about 60 lines). Pictures and full tables go to out/, with the path in the entry.
+- **Cloud and tool notes go to docs/CLOUD-GPU.md**, method lessons to docs/PLAYBOOK.md, not here.
+- Add a row to the log's index (question, verdict), then run `.venv/bin/python docs/experiments/reindex.py`.
+
+*Why:* E53 broke all of these. It grew to 34 items and over half of PUSH-T.md, its title no longer said what was in it, and
+the learner's prediction went missing. Older entries (E30-E53) used an 8-part template, now in git history, and keep
+their format.
 
 ## Terms used in the point-mass and Two-Room logs (read first)
 

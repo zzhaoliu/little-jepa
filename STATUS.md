@@ -14,10 +14,10 @@
    Not differences: both use SIGReg, and both have one latent vector per frame.
 4. **Explain** each factor that matters: mechanism, what it prevents, failure signature, prediction.
 
-**Waiting for:** the learner's first hypothesis (which difference breaks our recipe, and why).
+**Waiting for:** the learner's first hypothesis (which difference breaks our recipe, and why). It becomes E54; E53 is closed.
 **Before any run:** LeWM's training file is 43 GB; our Pods had a 50 GB disk. Plan disk, download and cost first.
 
-**Observed so far (E53, docs/experiments/PUSH-T.md):**
+**Observed so far (E53, docs/experiments/PUSH-T.md, index at the top):**
 - Planner: LeWM's loop is ported, bit-identical (item 29). Perfect physics + true distance: 90% on the 20 tasks.
 - Our encoder with true futures: 90% (items 28, 30). With our own predictor: 5-10% (items 30, 33).
 - Our MLP predictor uses the moves on true states (item 32), not on the E53 latent (real/zero error 0.99; with embedded
